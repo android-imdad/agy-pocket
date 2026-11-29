@@ -12,6 +12,7 @@ Recorded in Phase 0 with `mac/tools/capture` (`agy-capture`) from real agy
 | `idle-finished/` | s1 | Auto-mode turn that ran `echo hello` unasked, bell + `ready for input` |
 | `command-approval/` | s1 | `Run this command?` card, Down, `1`, command ran, bell |
 | `command-approval-sync/` | s3 | same card with synchronized output on, still open |
+| `command-approval-wrapped/` | synthetic | a card whose option 3 wrapped onto a row at column 0 (`settings.json)`), still open. Rows 25-39 are verbatim from the M1 emulator run; `generate.py` builds the rest |
 | `idle-interrupted/` | s3 | that card answered with Esc: turn interrupted, no bell |
 | `file-create-approval/` | s1 | `Allow creation of this file?` card, Enter, file created, bell |
 | `question/` | s1 | question card, `5` (Write-in), `Teal`, Enter, agent reply, bell |

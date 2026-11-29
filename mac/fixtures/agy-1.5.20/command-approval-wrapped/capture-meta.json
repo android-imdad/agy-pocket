@@ -1,0 +1,7 @@
+{
+  "synthetic": true,
+  "generator": "generate.py",
+  "cols": 120,
+  "rows": 40,
+  "source": "rows 25-39 of a live screen from the M1 Android-emulator run"
+}

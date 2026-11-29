@@ -115,6 +115,7 @@ within 15 minutes, that address is blocked for 15 minutes (`rate_limited`).
       "started_at": 1795955930322,
       "state": "card",
       "card": {"id": "c3", "kind": "command", "title": "Command", "question": "Run this command?",
+               "summary": "echo hello",
                "detail": ["Requesting permission for:", "echo hello"],
                "options": [{"index": 1, "label": "Yes, run command", "highlighted": true, "write_in": false},
                            {"index": 4, "label": "No, cancel", "highlighted": false, "write_in": false}],
@@ -183,6 +184,7 @@ write-in box opened, text typed). A changed card keeps its `id`.
     "kind": "question",
     "title": "Question",
     "question": "Question 1/1: Which colour do you prefer?",
+    "summary": "Question 1/1: Which colour do you prefer?",
     "detail": [],
     "options": [
       {"index": 1, "label": "(Recommended) Blue", "highlighted": true, "write_in": false},
@@ -202,9 +204,11 @@ write-in box opened, text typed). A changed card keeps its `id`.
 | --- | --- |
 | `kind` | `command` (Run this command?), `file` (create, edit or delete file), `question` (question tool), `trust` (workspace trust dialog), `approval` (any other numbered approval), `unknown` (agy rang for input but the card could not be parsed; `detail` then holds the bottom screen rows) |
 | `title` | the card title row (`Command`, `Create file`, `Question`, ...) |
-| `question` | the line above the options |
-| `detail` | rows between the title rule and the question: command text, file path, diff rows |
+| `question` | the line above the options, with rows agy wrapped joined by one space |
+| `summary` | the one line that says what the card is about: the command (`command`), the file path (`file`; when agy cut the path off at the right edge, the path from the tool line above the title, with its middle elided), the folder (`trust`), otherwise the question. `null` for `unknown`. Phones use it as the headline |
+| `detail` | rows between the title rule and the question: command text, file path, diff rows. A wrapped command or path is joined into one entry |
 | `options[].index` | the number agy shows (1-based). Trust options are not numbered on screen. They get their 1-based position |
+| `options[].label` | the option text; a label agy wrapped onto more rows is joined with one space |
 | `options[].highlighted` | the row with agy's `>` marker |
 | `options[].write_in` | this option opens a free-text box |
 | `write_in` | the card has a write-in option |

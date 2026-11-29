@@ -398,6 +398,7 @@ impl Engine {
             kind: CardKind::Unknown,
             title: "agy needs input".into(),
             question: "Antigravity CLI needs tool confirmation".into(),
+            summary: None,
             detail: tail,
             options: vec![],
             write_in: false,

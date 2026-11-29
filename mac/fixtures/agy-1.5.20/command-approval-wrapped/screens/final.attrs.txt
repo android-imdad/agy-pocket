@@ -1,0 +1,18 @@
+r12 c000-059 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────|
+r13 c000-000 fg=BrightBlue bg=- Flags(0x0) |>|
+r23 c000-000 fg=Yellow bg=- Flags(0x0) |●|
+r23 c002-005 fg=Yellow bg=- Flags(BOLD) |Bash|
+r23 c006-044 fg=White bg=- Flags(0x0) |(echo hello from the phone > hello.txt)|
+r23 c046-063 fg=White bg=- Flags(0x0) |(ctrl+o to expand)|
+r25 c000-006 fg=Yellow bg=- Flags(BOLD) |Command|
+r26 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r31 c000-016 fg=- bg=- Flags(BOLD) |Run this command?|
+r32 c000-020 fg=BrightBlue bg=- Flags(0x0) |> 1. Yes, run command|
+r38 c002-004 fg=BrightBlue bg=- Flags(BOLD) |↑/↓|
+r38 c005-016 fg=BrightBlack bg=- Flags(0x0) | Navigate · |
+r38 c017-019 fg=BrightBlue bg=- Flags(BOLD) |tab|
+r38 c020-028 fg=BrightBlack bg=- Flags(0x0) | Amend · |
+r38 c029-034 fg=BrightBlue bg=- Flags(BOLD) |ctrl+g|
+r38 c035-054 fg=BrightBlack bg=- Flags(0x0) | edit/expand command|
+r39 c000-012 fg=BrightBlack bg=- Flags(0x0) |esc to cancel|
+r39 c099-119 fg=- bg=- Flags(DIM) |Gemini 4 Neon · xhigh|

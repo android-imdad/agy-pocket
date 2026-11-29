@@ -1,0 +1,155 @@
+{
+  "bell_events": [
+    {
+      "ev": "bell",
+      "off": 2722,
+      "t_ms": 6000
+    }
+  ],
+  "bytes": 4300,
+  "dec_private_modes_raw": {
+    "?1049h": 1,
+    "?2004h": 1,
+    "?2026h": 3,
+    "?2026l": 3,
+    "?25l": 1
+  },
+  "inputs": [],
+  "mode_changes": [
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": false,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": true
+      },
+      "off": 0,
+      "t_ms": 0
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": true
+      },
+      "off": 7,
+      "t_ms": 0
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": false
+      },
+      "off": 13,
+      "t_ms": 0
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": false
+      },
+      "off": 21,
+      "t_ms": 0
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": false,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": false
+      },
+      "off": 26,
+      "t_ms": 0
+    }
+  ],
+  "osc_and_titles": [
+    {
+      "ev": "osc",
+      "off": 2766,
+      "params": [
+        "9",
+        "Antigravity CLI needs tool confirmation"
+      ],
+      "response": "",
+      "t_ms": 6000
+    }
+  ],
+  "osc_terminator_or_other_0x07": 1,
+  "queries": [],
+  "screens": [
+    {
+      "name": "bell-01-at",
+      "off": 2722,
+      "t_ms": 6000
+    },
+    {
+      "name": "bell-01-settled",
+      "off": 4299,
+      "t_ms": 6001
+    },
+    {
+      "name": "final",
+      "off": 4299,
+      "t_ms": 6001
+    }
+  ],
+  "standalone_bells": [
+    2722
+  ],
+  "total_0x07_bytes": 2,
+  "unhandled_seqs_first_seen": [
+    "CSI >5u",
+    "CSI ?2026h",
+    "CSI ?2026l"
+  ]
+}

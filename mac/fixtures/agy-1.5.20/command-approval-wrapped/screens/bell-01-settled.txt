@@ -1,0 +1,41 @@
+# bell-01-settled off=4299 t_ms=6001 alt=true cursor=(37, 2) show_cursor=false kitty=5 sync_pending=0
+00|
+01|
+02|
+03|
+04|
+05|
+06|
+07|
+08|
+09|
+10|
+11|
+12|────────────────────────────────────────────────────────────
+13|> Run `echo hello from the phone > hello.txt` in the terminal.
+14|
+15|  I'll run that command for you.
+16|
+17|
+18|
+19|
+20|
+21|
+22|
+23|● Bash(echo hello from the phone > hello.txt) (ctrl+o to expand)
+24|
+25|Command
+26|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+27|
+28|Requesting permission for:
+29|   echo hello from the phone > hello.txt
+30|
+31|Run this command?
+32|> 1. Yes, run command
+33|  2. Yes, and always allow in this conversation for commands that start with 'echo hello from the phone > hello.txt'
+34|  3. Yes, and always allow for commands that start with 'echo hello from the phone > hello.txt' (Persist to
+35|settings.json)
+36|  4. No, cancel
+37|
+38|  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command
+39|esc to cancel                                                                                      Gemini 4 Neon · xhigh

@@ -41,6 +41,10 @@ pub struct Card {
     pub kind: CardKind,
     pub title: String,
     pub question: String,
+    /// What the card is about in one line: the command, the file path, the
+    /// question, or the folder (trust). Phones show it as the headline.
+    #[serde(default)]
+    pub summary: Option<String>,
     pub detail: Vec<String>,
     pub options: Vec<CardOption>,
     pub write_in: bool,

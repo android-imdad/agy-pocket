@@ -1,0 +1,13 @@
+r12 c000-059 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────|
+r13 c000-000 fg=BrightBlue bg=- Flags(0x0) |>|
+r23 c000-000 fg=Yellow bg=- Flags(0x0) |●|
+r23 c002-005 fg=Yellow bg=- Flags(BOLD) |Bash|
+r23 c006-044 fg=White bg=- Flags(0x0) |(echo hello from the phone > hello.txt)|
+r23 c046-063 fg=White bg=- Flags(0x0) |(ctrl+o to expand)|
+r34 c003-012 fg=BrightBlue bg=- Flags(0x0) |Working...|
+r35 c000-040 fg=BrightBlack bg=- Flags(0x0) |└ Tip: Press ? to see keyboard shortcuts.|
+r36 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r37 c000-000 fg=BrightBlue bg=- Flags(0x0) |>|
+r38 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r39 c000-012 fg=BrightBlack bg=- Flags(0x0) |esc to cancel|
+r39 c099-119 fg=- bg=- Flags(DIM) |Gemini 4 Neon · xhigh|

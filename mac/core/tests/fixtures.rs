@@ -148,6 +148,7 @@ fn trust_prompt() {
         "{:?}",
         c.detail
     );
+    assert_eq!(c.summary.as_deref(), Some(c.detail[0].as_str()));
     assert_eq!(
         trace(&msgs),
         ["state:card", "card:c1", "resolved:c1", "state:idle"]
@@ -190,6 +191,7 @@ fn command_approval() {
     let c = cs.iter().find(|c| c.kind == CardKind::Command).unwrap();
     assert_eq!(c.title, "Command");
     assert_eq!(c.question, "Run this command?");
+    assert_eq!(c.summary.as_deref(), Some("echo hello"));
     assert_eq!(c.detail, ["Requesting permission for:", "   echo hello"]);
     assert_eq!(
         labels(c),
@@ -221,6 +223,37 @@ fn command_approval() {
     let st = states(&msgs);
     let card_at = st.iter().rposition(|s| *s == SessionState::Card).unwrap();
     assert_eq!(st[card_at - 1], SessionState::Working);
+}
+
+#[test]
+fn command_approval_wrapped() {
+    // Synthetic, with rows 25-39 verbatim from the M1 emulator run.
+    let (msgs, e) = replay("command-approval-wrapped");
+    let expected: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(fixture_dir("command-approval-wrapped").join("fixture.json"))
+            .unwrap(),
+    )
+    .unwrap();
+    let want = &expected["expected"];
+    let cs = cards(&msgs);
+    assert_eq!(cs.len(), 1);
+    let c = &cs[0];
+    assert_eq!(c.kind, CardKind::Command);
+    assert_eq!(c.title, want["title"]);
+    assert_eq!(c.question, want["question"]);
+    assert_eq!(c.summary.as_deref(), want["summary"].as_str());
+    assert_eq!(serde_json::to_value(&c.detail).unwrap(), want["detail"]);
+    for (o, w) in c.options.iter().zip(want["options"].as_array().unwrap()) {
+        assert_eq!(o.index as u64, w["index"].as_u64().unwrap());
+        assert_eq!(o.label, w["label"].as_str().unwrap());
+        assert_eq!(o.highlighted, w["highlighted"].as_bool().unwrap());
+    }
+    assert_eq!(c.options.len(), 4);
+    assert_eq!(e.state(), SessionState::Card);
+    assert_eq!(
+        trace(&msgs),
+        ["state:idle", "state:working", "state:card", "card:c1"]
+    );
 }
 
 #[test]
@@ -259,6 +292,13 @@ fn file_create_approval() {
         .unwrap();
     assert_eq!(c.title, "Create file");
     assert_eq!(c.question, "Allow creation of this file?");
+    let path = c.summary.as_deref().unwrap();
+    // The path row is clipped at 120 columns; the tool line keeps the name.
+    assert!(
+        path.starts_with("/private/tmp/claude-501/")
+            && path.ends_with("/agy-fixtures-ws/hello.txt"),
+        "{path}"
+    );
     assert_eq!(labels(&c), ["Yes, allow creation", "No, deny creation"]);
     assert!(c.detail.iter().any(|d| d == "  1  +  hi"), "{:?}", c.detail);
     assert!(c.detail[0].starts_with("/private/tmp/claude-501/"));
@@ -276,6 +316,7 @@ fn question_with_write_in() {
     let q = &qs[0];
     assert_eq!(q.title, "Question");
     assert_eq!(q.question, "Question 1/1: Which colour do you prefer?");
+    assert_eq!(q.summary.as_deref(), Some(q.question.as_str()));
     assert_eq!(
         labels(q),
         [
@@ -345,6 +386,7 @@ fn final_screens_classify_as_expected() {
         ("idle-finished", SessionState::Idle),
         ("command-approval", SessionState::Idle),
         ("command-approval-sync", SessionState::Card),
+        ("command-approval-wrapped", SessionState::Card),
         ("idle-interrupted", SessionState::Interrupted),
         ("file-create-approval", SessionState::Idle),
         ("question", SessionState::Idle),
@@ -371,6 +413,7 @@ fn every_fixture_has_a_test() {
         [
             "command-approval",
             "command-approval-sync",
+            "command-approval-wrapped",
             "file-create-approval",
             "idle-finished",
             "idle-finished-appleterm",
