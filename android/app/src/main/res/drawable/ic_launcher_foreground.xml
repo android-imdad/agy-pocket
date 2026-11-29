@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon foreground (108dp canvas, 66dp safe zone): a terminal prompt ">_". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFB5C4FF"
+        android:pathData="M36,38L41,33L60,52L41,71L36,66L50,52Z" />
+    <path
+        android:fillColor="#FFE5E5E5"
+        android:pathData="M58,66h16v6h-16z" />
+</vector>

@@ -1,0 +1,410 @@
+package io.github.androidimdad.agypocket.hub
+
+import io.github.androidimdad.agypocket.data.KeystoreSecretBox
+import io.github.androidimdad.agypocket.data.MacRecord
+import io.github.androidimdad.agypocket.data.MacStore
+import io.github.androidimdad.agypocket.data.SealedSecret
+import io.github.androidimdad.agypocket.data.SecretBox
+import io.github.androidimdad.agypocket.net.LinkStatus
+import io.github.androidimdad.agypocket.net.MacConnection
+import io.github.androidimdad.agypocket.net.PairingClient
+import io.github.androidimdad.agypocket.protocol.CardOpened
+import io.github.androidimdad.agypocket.protocol.CardResolved
+import io.github.androidimdad.agypocket.protocol.ErrorMessage
+import io.github.androidimdad.agypocket.protocol.Event
+import io.github.androidimdad.agypocket.protocol.Finished
+import io.github.androidimdad.agypocket.protocol.HostPort
+import io.github.androidimdad.agypocket.protocol.Input
+import io.github.androidimdad.agypocket.protocol.InputMessage
+import io.github.androidimdad.agypocket.protocol.PairingInfo
+import io.github.androidimdad.agypocket.protocol.Screen
+import io.github.androidimdad.agypocket.protocol.Session
+import io.github.androidimdad.agypocket.protocol.SessionEnded
+import io.github.androidimdad.agypocket.protocol.SessionStarted
+import io.github.androidimdad.agypocket.protocol.SessionState
+import io.github.androidimdad.agypocket.protocol.StateChanged
+import io.github.androidimdad.agypocket.protocol.Welcome
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import java.util.concurrent.ConcurrentHashMap
+
+/** A paired Mac as the UI shows it. */
+data class MacView(
+    val macId: String,
+    val name: String,
+    val addrs: List<HostPort>,
+    val status: LinkStatus,
+    val sessionCount: Int,
+    val openCardCount: Int,
+)
+
+data class SessionKey(val macId: String, val sessionId: String)
+
+/** One-off things the UI may want to show (snackbars). */
+sealed interface HubNotice {
+    val macId: String
+
+    data class ServerError(override val macId: String, val code: String, val message: String?) : HubNotice
+}
+
+/**
+ * Owns one [MacConnection] per paired Mac while the connection service runs, and the
+ * live state built from `welcome` and events: sessions per Mac, screen mirrors, and the
+ * bookkeeping for notifications.
+ *
+ * All mutable state is confined to a single-threaded dispatcher; public methods hop onto
+ * it. Notifications for replayed events (queued while the phone was away) are held until
+ * the replay is done and posted only if still relevant, so a card answered at the Mac in
+ * the meantime does not buzz the phone.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class MacHub(
+    private val store: MacStore,
+    private val secrets: SecretBox,
+    private val baseClient: OkHttpClient,
+    private val notifier: Notifier,
+) : MacConnection.Host {
+
+    private val dispatcher = Dispatchers.Default.limitedParallelism(1)
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+
+    private data class ConnectionKey(
+        val deviceId: String,
+        val pin: String,
+        val addrs: List<String>,
+        val secret: SealedSecret,
+        val blockedCode: String?,
+    )
+
+    private class Entry(val connection: MacConnection, val key: ConnectionKey)
+
+    private enum class AlertKind { NEW_SESSION, NEEDS_INPUT, FINISHED }
+
+    private data class PendingAlert(val kind: AlertKind, val sessionId: String, val cardId: String?)
+
+    // Confined to [dispatcher].
+    private var reconcileJob: Job? = null
+    private val connections = HashMap<String, Entry>()
+    private val macNames = HashMap<String, String>()
+    private val subscriptionCounts = HashMap<SessionKey, Int>()
+    private val notifiedCards = HashMap<SessionKey, String>()
+    private val pendingAlerts = HashMap<String, LinkedHashMap<Pair<String, AlertKind>, PendingAlert>>()
+
+    private val statuses = MutableStateFlow<Map<String, LinkStatus>>(emptyMap())
+    private val sessionsByMac = MutableStateFlow<Map<String, Map<String, Session>>>(emptyMap())
+    private val endedSessions = MutableStateFlow<Map<SessionKey, Int?>>(emptyMap())
+    private val screens = ConcurrentHashMap<SessionKey, MutableStateFlow<Screen?>>()
+    private val noticeFlow = MutableSharedFlow<HubNotice>(extraBufferCapacity = 32)
+
+    val macs: Flow<List<MacView>> = combine(store.records, statuses, sessionsByMac) { records, status, sessions ->
+        records.sortedBy { it.pairedAt }.map { record ->
+            val macSessions = sessions[record.macId].orEmpty().values
+            MacView(
+                macId = record.macId,
+                name = record.macName,
+                addrs = record.dialOrder(),
+                status = status[record.macId]
+                    ?: record.blockedCode?.let { LinkStatus.Blocked(it) }
+                    ?: LinkStatus.Stopped,
+                sessionCount = macSessions.size,
+                openCardCount = macSessions.count { it.card != null },
+            )
+        }
+    }
+
+    val connectedCount: Flow<Int> =
+        statuses.map { all -> all.values.count { it is LinkStatus.Connected } }.distinctUntilChanged()
+
+    val notices: SharedFlow<HubNotice> = noticeFlow.asSharedFlow()
+
+    fun status(macId: String): Flow<LinkStatus> =
+        statuses.map { it[macId] ?: LinkStatus.Stopped }.distinctUntilChanged()
+
+    fun sessions(macId: String): Flow<List<Session>> =
+        sessionsByMac.map { all -> all[macId].orEmpty().values.sortedByDescending { it.startedAt } }
+            .distinctUntilChanged()
+
+    fun session(macId: String, sessionId: String): Flow<Session?> =
+        sessionsByMac.map { it[macId]?.get(sessionId) }.distinctUntilChanged()
+
+    /** True once a `session_ended` for this session arrived in this process. */
+    fun ended(macId: String, sessionId: String): Flow<Boolean> =
+        endedSessions.map { SessionKey(macId, sessionId) in it }.distinctUntilChanged()
+
+    fun screen(macId: String, sessionId: String): StateFlow<Screen?> =
+        screens.getOrPut(SessionKey(macId, sessionId)) { MutableStateFlow(null) }
+
+    /** Starts connecting to every paired Mac. Called by the connection service. */
+    fun start() {
+        scope.launch {
+            if (reconcileJob?.isActive == true) return@launch
+            reconcileJob = launch { store.records.collect { reconcile(it) } }
+        }
+    }
+
+    /** Closes every connection. Called when the connection service stops. */
+    fun stop() {
+        scope.launch {
+            reconcileJob?.cancel()
+            reconcileJob = null
+            connections.values.forEach { it.connection.stop() }
+            connections.clear()
+            pendingAlerts.clear()
+            statuses.value = emptyMap()
+        }
+    }
+
+    /** Network changed: retry now; with [dropExisting], also replace links that look connected. */
+    fun onNetworkChanged(dropExisting: Boolean) {
+        scope.launch { connections.values.forEach { it.connection.reconnectNow(dropExisting) } }
+    }
+
+    fun subscribe(macId: String, sessionId: String) {
+        scope.launch {
+            val key = SessionKey(macId, sessionId)
+            val count = (subscriptionCounts[key] ?: 0) + 1
+            subscriptionCounts[key] = count
+            if (count == 1) connections[macId]?.connection?.subscribe(sessionId)
+        }
+    }
+
+    fun unsubscribe(macId: String, sessionId: String) {
+        scope.launch {
+            val key = SessionKey(macId, sessionId)
+            val count = (subscriptionCounts[key] ?: 0) - 1
+            if (count > 0) {
+                subscriptionCounts[key] = count
+            } else {
+                subscriptionCounts.remove(key)
+                connections[macId]?.connection?.unsubscribe(sessionId)
+            }
+        }
+    }
+
+    /** Sends [input] to a session. Returns false when the Mac is not connected. */
+    suspend fun sendInput(macId: String, sessionId: String, input: Input): Boolean = withContext(dispatcher) {
+        connections[macId]?.connection?.send(InputMessage(sessionId, input)) ?: false
+    }
+
+    /** Stores a newly paired Mac. The hub connects to it once the service runs. */
+    suspend fun addPairedMac(info: PairingInfo, success: PairingClient.Outcome.Success, now: Long) {
+        val paired = success.paired
+        val sealed = withContext(Dispatchers.IO) {
+            secrets.seal(paired.deviceSecret, KeystoreSecretBox.aadFor(paired.macId, paired.deviceId))
+        }
+        store.upsert(
+            MacRecord(
+                macId = paired.macId,
+                macName = paired.macName.ifBlank { info.name },
+                addrs = info.addrs.map { it.toString() },
+                pin = info.pin,
+                deviceId = paired.deviceId,
+                deviceSecret = sealed,
+                lastGoodAddr = success.addr.toString(),
+                epoch = success.welcome?.epoch,
+                ack = 0,
+                pairedAt = now,
+            ),
+        )
+    }
+
+    /** Removes a paired Mac from this phone. The daemon keeps the device until it is revoked there. */
+    suspend fun forget(macId: String) {
+        store.remove(macId)
+        withContext(dispatcher) { dropRuntime(macId) }
+    }
+
+    // -----------------------------------------------------------------------
+    // Connection lifecycle
+    // -----------------------------------------------------------------------
+
+    private fun reconcile(records: List<MacRecord>) {
+        val ids = records.mapTo(HashSet()) { it.macId }
+        connections.keys.filter { it !in ids }.forEach { macId ->
+            connections.remove(macId)?.connection?.stop()
+            dropRuntime(macId)
+        }
+        for (record in records) {
+            macNames[record.macId] = record.macName
+            val key = ConnectionKey(record.deviceId, record.pin, record.addrs, record.deviceSecret, record.blockedCode)
+            val existing = connections[record.macId]
+            if (existing != null && existing.key == key) continue
+            existing?.connection?.stop()
+            val connection = MacConnection(
+                macId = record.macId,
+                initialEpoch = record.epoch,
+                initialAck = record.ack,
+                host = this,
+                baseClient = baseClient,
+                scope = scope,
+            )
+            connections[record.macId] = Entry(connection, key)
+            connection.start()
+        }
+    }
+
+    private fun dropRuntime(macId: String) {
+        statuses.update { it - macId }
+        sessionsByMac.update { it - macId }
+        endedSessions.update { all -> all.filterKeys { it.macId != macId } }
+        screens.keys.removeAll { it.macId == macId }
+        notifiedCards.keys.removeAll { it.macId == macId }
+        subscriptionCounts.keys.removeAll { it.macId == macId }
+        pendingAlerts.remove(macId)
+        macNames.remove(macId)
+        notifier.cancelAll(macId)
+    }
+
+    // -----------------------------------------------------------------------
+    // MacConnection.Host (called on [dispatcher])
+    // -----------------------------------------------------------------------
+
+    override suspend fun credentials(macId: String): MacConnection.Credentials? {
+        val record = store.get(macId) ?: return null
+        val secret = withContext(Dispatchers.IO) {
+            secrets.open(record.deviceSecret, KeystoreSecretBox.aadFor(record.macId, record.deviceId))
+        }
+        return MacConnection.Credentials(
+            addrs = record.dialOrder(),
+            pin = record.pin,
+            deviceId = record.deviceId,
+            secret = secret,
+            blockedCode = record.blockedCode,
+        )
+    }
+
+    override suspend fun saveCursor(macId: String, epoch: String, ack: Long) {
+        store.update(macId) { if (it.epoch == epoch && it.ack == ack) it else it.copy(epoch = epoch, ack = ack) }
+    }
+
+    override suspend fun saveLastGoodAddr(macId: String, addr: HostPort) {
+        val text = addr.toString()
+        store.update(macId) { if (it.lastGoodAddr == text) it else it.copy(lastGoodAddr = text) }
+    }
+
+    override suspend fun saveBlocked(macId: String, code: String) {
+        store.update(macId) { it.copy(blockedCode = code) }
+    }
+
+    override fun subscriptions(macId: String): Collection<String> =
+        subscriptionCounts.keys.filter { it.macId == macId }.map { it.sessionId }
+
+    override fun onStatus(macId: String, status: LinkStatus) {
+        statuses.update { it + (macId to status) }
+    }
+
+    override fun onWelcome(macId: String, welcome: Welcome, epochChanged: Boolean) {
+        val sessions = LinkedHashMap<String, Session>()
+        welcome.sessions.forEach { sessions[it.id] = it }
+        sessionsByMac.update { it + (macId to sessions) }
+        if (epochChanged) {
+            // Card ids restart with the daemon, so an old id must not suppress a new alert.
+            notifiedCards.keys.removeAll { it.macId == macId }
+            pendingAlerts.remove(macId)
+        }
+        notifiedCards.entries.removeAll { (key, cardId) ->
+            key.macId == macId && sessions[key.sessionId]?.card?.id != cardId
+        }
+        notifier.retainNeedsInput(macId, sessions.values.filter { it.card != null }.mapTo(HashSet()) { it.id })
+        if (welcome.macName.isNotBlank() && welcome.macName != macNames[macId]) {
+            macNames[macId] = welcome.macName
+            scope.launch { store.update(macId) { it.copy(macName = welcome.macName) } }
+        }
+    }
+
+    override fun onEvent(macId: String, event: Event, replayed: Boolean) {
+        val key = SessionKey(macId, event.sessionId)
+        when (event) {
+            is SessionStarted -> {
+                sessionsByMac.update { all -> all + (macId to (all[macId].orEmpty() + (event.session.id to event.session))) }
+                endedSessions.update { it - key }
+                alert(macId, AlertKind.NEW_SESSION, event.session.id, null, replayed)
+            }
+            is StateChanged -> updateSession(macId, event.sessionId) { it.copy(state = event.state) }
+            is CardOpened -> {
+                updateSession(macId, event.sessionId) { it.copy(state = SessionState.CARD, card = event.card) }
+                if (notifiedCards[key] != event.card.id) {
+                    notifiedCards[key] = event.card.id
+                    alert(macId, AlertKind.NEEDS_INPUT, event.sessionId, event.card.id, replayed)
+                }
+            }
+            is CardResolved -> {
+                updateSession(macId, event.sessionId) { if (it.card?.id == event.cardId) it.copy(card = null) else it }
+                pendingAlerts[macId]?.remove(event.sessionId to AlertKind.NEEDS_INPUT)
+                notifier.cancelNeedsInput(macId, event.sessionId)
+            }
+            is Finished -> alert(macId, AlertKind.FINISHED, event.sessionId, null, replayed)
+            is SessionEnded -> {
+                sessionsByMac.update { all -> all + (macId to (all[macId].orEmpty() - event.sessionId)) }
+                endedSessions.update { it + (key to event.exitCode) }
+                pendingAlerts[macId]?.remove(event.sessionId to AlertKind.NEEDS_INPUT)
+                notifiedCards.remove(key)
+                notifier.cancelNeedsInput(macId, event.sessionId)
+            }
+        }
+    }
+
+    override fun onCaughtUp(macId: String) {
+        pendingAlerts.remove(macId)?.values?.forEach { postAlert(macId, it) }
+    }
+
+    override fun onScreen(macId: String, screen: Screen) {
+        screens.getOrPut(SessionKey(macId, screen.sessionId)) { MutableStateFlow(null) }.value = screen
+    }
+
+    override fun onServerError(macId: String, error: ErrorMessage) {
+        noticeFlow.tryEmit(HubNotice.ServerError(macId, error.code, error.message))
+    }
+
+    // -----------------------------------------------------------------------
+    // Alerts
+    // -----------------------------------------------------------------------
+
+    private fun updateSession(macId: String, sessionId: String, transform: (Session) -> Session) {
+        sessionsByMac.update { all ->
+            val macSessions = all[macId] ?: return@update all
+            val session = macSessions[sessionId] ?: return@update all
+            all + (macId to (macSessions + (sessionId to transform(session))))
+        }
+    }
+
+    private fun alert(macId: String, kind: AlertKind, sessionId: String, cardId: String?, replayed: Boolean) {
+        val alert = PendingAlert(kind, sessionId, cardId)
+        if (!replayed) {
+            postAlert(macId, alert)
+            return
+        }
+        val pending = pendingAlerts.getOrPut(macId) { LinkedHashMap() }
+        pending.remove(sessionId to kind) // keep the newest, in arrival order
+        pending[sessionId to kind] = alert
+    }
+
+    private fun postAlert(macId: String, alert: PendingAlert) {
+        val session = sessionsByMac.value[macId]?.get(alert.sessionId) ?: return
+        val macName = macNames[macId].orEmpty()
+        when (alert.kind) {
+            AlertKind.NEW_SESSION -> notifier.newSession(macId, macName, session)
+            AlertKind.NEEDS_INPUT -> {
+                val card = session.card?.takeIf { it.id == alert.cardId } ?: return
+                notifier.needsInput(macId, macName, session, card)
+            }
+            AlertKind.FINISHED -> notifier.finished(macId, macName, session)
+        }
+    }
+}

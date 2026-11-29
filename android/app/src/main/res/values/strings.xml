@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">agy-pocket</string>
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+
+    <!-- Notification channels -->
+    <string name="channel_new_session">New session</string>
+    <string name="channel_new_session_description">An agy session started on a paired Mac.</string>
+    <string name="channel_needs_input">Needs input</string>
+    <string name="channel_needs_input_description">agy is waiting for an answer to a prompt.</string>
+    <string name="channel_finished">Finished</string>
+    <string name="channel_finished_description">An agy turn ended and the session is ready for input.</string>
+    <string name="channel_service">Connection</string>
+    <string name="channel_service_description">Shows while the app keeps a connection to your Macs.</string>
+
+    <!-- Notifications -->
+    <string name="notif_new_session_title">New session: %1$s</string>
+    <string name="notif_new_session_text">%1$s · %2$s</string>
+    <string name="notif_needs_input_title">%1$s: %2$s</string>
+    <string name="notif_finished_title">%1$s finished</string>
+    <string name="notif_finished_text">Ready for input on %1$s</string>
+    <plurals name="service_connected">
+        <item quantity="one">Connected to %d Mac</item>
+        <item quantity="other">Connected to %d Macs</item>
+    </plurals>
+    <plurals name="service_not_connected">
+        <item quantity="one">Not connected (%d Mac paired)</item>
+        <item quantity="other">Not connected (%d Macs paired)</item>
+    </plurals>
+
+    <!-- Connection status -->
+    <string name="status_stopped">Not connected</string>
+    <string name="status_not_connected">Not connected</string>
+    <string name="status_connecting">Connecting to %1$s…</string>
+    <string name="status_connected">Connected (%1$s)</string>
+    <string name="status_retrying">%1$s. Retrying in %2$d s</string>
+    <string name="status_rate_limited">Too many failed attempts. Retrying at %1$s</string>
+    <string name="blocked_revoked">This phone was removed on the Mac. Forget this Mac and pair again.</string>
+    <string name="blocked_auth_failed">The Mac no longer knows this phone. Forget this Mac and pair again.</string>
+    <string name="blocked_version">The Mac uses a different protocol version. Update agy-pocket on both sides.</string>
+    <string name="blocked_secret">The saved credentials can\'t be read. Forget this Mac and pair again.</string>
+    <string name="blocked_other">The Mac refused the connection (%1$s).</string>
+    <string name="problem_unreachable">Mac not reachable</string>
+    <string name="problem_timeout">Timed out</string>
+    <string name="problem_pin_mismatch">Certificate doesn\'t match the paired Mac</string>
+    <string name="problem_tls">Secure connection failed</string>
+    <string name="problem_protocol">Unexpected reply from the Mac</string>
+    <string name="problem_dropped">Connection lost</string>
+
+    <!-- Session states -->
+    <string name="state_starting">Starting</string>
+    <string name="state_idle">Idle</string>
+    <string name="state_working">Working</string>
+    <string name="state_card">Needs input</string>
+    <string name="state_interrupted">Interrupted</string>
+    <string name="state_exit_pending">Exiting</string>
+    <string name="state_unknown">Other</string>
+
+    <!-- Macs list -->
+    <string name="macs_title">Macs</string>
+    <string name="macs_pair">Pair a Mac</string>
+    <string name="macs_empty_title">No Macs paired yet</string>
+    <string name="macs_empty_text">Show a pairing code on your Mac, then tap Pair a Mac.</string>
+    <plurals name="mac_sessions">
+        <item quantity="one">%d session</item>
+        <item quantity="other">%d sessions</item>
+    </plurals>
+    <plurals name="mac_waiting">
+        <item quantity="one">%d needs input</item>
+        <item quantity="other">%d need input</item>
+    </plurals>
+    <string name="mac_sessions_waiting">%1$s · %2$s</string>
+    <string name="banner_notifications">Notifications are off, so prompts from your Macs won\'t reach you.</string>
+    <string name="banner_notifications_action">Turn on</string>
+    <string name="banner_battery">Battery optimisation can cut the connection while the phone sleeps. Let agy-pocket run in the background to get prompts on time.</string>
+    <string name="banner_battery_action">Allow</string>
+    <string name="forget_action">Forget %1$s</string>
+    <string name="forget_title">Forget %1$s?</string>
+    <string name="forget_text">This phone stops connecting to the Mac. To remove the phone from the Mac too, revoke it there.</string>
+    <string name="forget_confirm">Forget</string>
+
+    <!-- Pairing -->
+    <string name="pair_title">Pair a Mac</string>
+    <string name="pair_instructions">Point the camera at the pairing code on your Mac, or paste the pairing link below.</string>
+    <string name="pair_camera_needed">Camera access is needed to scan the code. You can paste the pairing link instead.</string>
+    <string name="pair_camera_allow">Allow camera</string>
+    <string name="pair_paste_label">Pairing link</string>
+    <string name="pair_paste_button">Pair</string>
+    <string name="pair_connecting">Pairing with %1$s at %2$s…</string>
+    <string name="pair_done">Paired with %1$s</string>
+    <string name="pair_retry">Try again</string>
+    <string name="pair_unreachable">Couldn\'t reach the Mac. Check that the phone is on the same network.</string>
+    <string name="pair_invalid_not_pairing">This isn\'t an agy-pocket pairing code.</string>
+    <string name="pair_invalid_missing">The pairing code is incomplete (missing %1$s).</string>
+    <string name="pair_invalid_version">The pairing code is for a different protocol version. Update agy-pocket.</string>
+    <string name="pair_invalid_name">The pairing code has an invalid Mac name.</string>
+    <string name="pair_invalid_address">The pairing code has an invalid address: %1$s</string>
+    <string name="pair_invalid_pin">The pairing code has an invalid certificate fingerprint.</string>
+    <string name="pair_invalid_token">The pairing code has an invalid token.</string>
+    <string name="pair_rejected_used">This pairing code was already used. Make a new one on the Mac.</string>
+    <string name="pair_rejected_expired">This pairing code expired. Make a new one on the Mac.</string>
+    <string name="pair_rejected_bad_token">The Mac doesn\'t know this pairing code. Make a new one on the Mac.</string>
+    <string name="pair_rejected_rate_limited">Too many failed attempts. Wait 15 minutes and try again.</string>
+    <string name="pair_rejected_other">The Mac refused pairing: %1$s</string>
+
+    <!-- Sessions -->
+    <string name="sessions_empty">No running sessions on this Mac.</string>
+    <string name="sessions_empty_offline">Not connected. Sessions show here once the Mac is reachable.</string>
+    <string name="session_row_detail">%1$s · started %2$s</string>
+    <string name="session_needs_input">Needs input</string>
+
+    <!-- Session -->
+    <string name="session_title">Session</string>
+    <string name="session_ended">This session has ended.</string>
+    <string name="session_not_running">This session isn\'t running.</string>
+    <string name="session_not_connected">Not connected to the Mac</string>
+    <string name="session_error_unknown">The Mac no longer has this session.</string>
+    <string name="session_error_other">The Mac reported an error: %1$s</string>
+    <string name="session_input_hint">Send text and Enter</string>
+    <string name="session_send">Send</string>
+    <string name="terminal_waiting">Waiting for the screen…</string>
+    <string name="card_hide_detail">Hide details</string>
+    <plurals name="card_show_detail">
+        <item quantity="one">Show details (%d line)</item>
+        <item quantity="other">Show details (%d lines)</item>
+    </plurals>
+    <string name="card_answer_open">Answer box open on the Mac: %1$s</string>
+    <string name="card_write_in_label">Your answer</string>
+    <string name="card_write_in_send">Send answer</string>
+
+    <!-- Keys bar -->
+    <string name="key_enter">Enter</string>
+    <string name="key_enter_description">Press Enter</string>
+    <string name="key_esc">Esc</string>
+    <string name="key_esc_description">Press Escape</string>
+    <string name="key_up">↑</string>
+    <string name="key_up_description">Press Up arrow</string>
+    <string name="key_down">↓</string>
+    <string name="key_down_description">Press Down arrow</string>
+    <string name="key_tab">Tab</string>
+    <string name="key_tab_description">Press Tab</string>
+    <string name="key_shift_tab">Shift-Tab</string>
+    <string name="key_shift_tab_description">Press Shift and Tab</string>
+    <string name="key_ctrl_c">Ctrl-C</string>
+    <string name="key_ctrl_c_description">Press Control and C</string>
+</resources>

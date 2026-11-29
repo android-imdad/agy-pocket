@@ -1,0 +1,264 @@
+package io.github.androidimdad.agypocket.ui.macs
+
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.androidimdad.agypocket.R
+import io.github.androidimdad.agypocket.appGraph
+import io.github.androidimdad.agypocket.hub.MacView
+import io.github.androidimdad.agypocket.net.LinkStatus
+import io.github.androidimdad.agypocket.ui.linkStatusText
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MacsScreen(onPair: () -> Unit, onOpenMac: (String) -> Unit) {
+    val context = LocalContext.current
+    val graph = context.appGraph
+    val macs by graph.hub.macs.collectAsStateWithLifecycle(initialValue = null)
+    val scope = rememberCoroutineScope()
+    var forgetTarget by remember { mutableStateOf<MacView?>(null) }
+
+    var notificationsAllowed by remember { mutableStateOf(notificationsAllowed(context)) }
+    var batteryExempt by remember { mutableStateOf(isBatteryExempt(context)) }
+    var askedForNotifications by rememberSaveable { mutableStateOf(false) }
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted -> notificationsAllowed = granted }
+
+    LifecycleResumeEffect(Unit) {
+        notificationsAllowed = notificationsAllowed(context)
+        batteryExempt = isBatteryExempt(context)
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationsAllowed && !askedForNotifications) {
+            askedForNotifications = true
+            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    Scaffold(
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.macs_title)) }) },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onPair,
+                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                text = { Text(stringResource(R.string.macs_pair)) },
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = padding.calculateTopPadding() + 8.dp,
+                bottom = padding.calculateBottomPadding() + 88.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (!notificationsAllowed) {
+                item(key = "notifications") {
+                    Banner(
+                        text = stringResource(R.string.banner_notifications),
+                        action = stringResource(R.string.banner_notifications_action),
+                        onAction = { openNotificationSettings(context) },
+                    )
+                }
+            }
+            if (!macs.isNullOrEmpty() && !batteryExempt) {
+                item(key = "battery") {
+                    Banner(
+                        text = stringResource(R.string.banner_battery),
+                        action = stringResource(R.string.banner_battery_action),
+                        onAction = { requestBatteryExemption(context) },
+                    )
+                }
+            }
+            val list = macs
+            when {
+                list == null -> Unit
+                list.isEmpty() -> item(key = "empty") { EmptyMacs() }
+                else -> items(list, key = { it.macId }) { mac ->
+                    MacCard(mac, onClick = { onOpenMac(mac.macId) }, onForget = { forgetTarget = mac })
+                }
+            }
+        }
+    }
+
+    forgetTarget?.let { mac ->
+        AlertDialog(
+            onDismissRequest = { forgetTarget = null },
+            title = { Text(stringResource(R.string.forget_title, mac.name)) },
+            text = { Text(stringResource(R.string.forget_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    forgetTarget = null
+                    scope.launch { graph.hub.forget(mac.macId) }
+                }) { Text(stringResource(R.string.forget_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { forgetTarget = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun MacCard(mac: MacView, onClick: () -> Unit, onForget: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            StatusDot(mac.status)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(mac.name, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    linkStatusText(mac.status),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (mac.status is LinkStatus.Connected) {
+                    val sessions = pluralStringResource(R.plurals.mac_sessions, mac.sessionCount, mac.sessionCount)
+                    val text = if (mac.openCardCount > 0) {
+                        stringResource(
+                            R.string.mac_sessions_waiting,
+                            sessions,
+                            pluralStringResource(R.plurals.mac_waiting, mac.openCardCount, mac.openCardCount),
+                        )
+                    } else {
+                        sessions
+                    }
+                    Text(text, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            IconButton(onClick = onForget) {
+                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.forget_action, mac.name))
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusDot(status: LinkStatus) {
+    val color = when (status) {
+        is LinkStatus.Connected -> Color(0xFF2E7D32)
+        is LinkStatus.Connecting -> Color(0xFFF9A825)
+        is LinkStatus.Blocked -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.outline
+    }
+    Surface(shape = CircleShape, color = color, modifier = Modifier.size(12.dp)) { }
+}
+
+@Composable
+private fun EmptyMacs() {
+    Box(Modifier.fillMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.macs_empty_title), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.size(8.dp))
+            Text(
+                stringResource(R.string.macs_empty_text),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Banner(text: String, action: String, onAction: () -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = onAction, modifier = Modifier.align(Alignment.End)) { Text(action) }
+        }
+    }
+}
+
+private fun notificationsAllowed(context: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
+
+private fun isBatteryExempt(context: Context): Boolean =
+    context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
+
+private fun openNotificationSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    try {
+        context.startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+        )
+    }
+}
+
+// The app must hold a live LAN socket to the Mac to deliver prompts in real time; there is
+// no push service (FCM is banned by design), which is the case the exemption exists for.
+private fun requestBatteryExemption(context: Context) {
+    val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null))
+    try {
+        context.startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+    }
+}
