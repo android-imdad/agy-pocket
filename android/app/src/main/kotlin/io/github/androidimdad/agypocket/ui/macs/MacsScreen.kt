@@ -54,6 +54,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -96,10 +98,14 @@ fun MacsScreen(onPair: () -> Unit, onOpenMac: (String) -> Unit) {
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.macs_title)) }) },
         floatingActionButton = {
+            val pairLabel = stringResource(R.string.macs_pair)
             ExtendedFloatingActionButton(
                 onClick = onPair,
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text(stringResource(R.string.macs_pair)) },
+                text = { Text(pairLabel) },
+                // Without this the FAB's clickable node has no label (uiautomator: NAF),
+                // so TalkBack could not name it. The description is read instead of the text.
+                modifier = Modifier.semantics { contentDescription = pairLabel },
             )
         },
     ) { padding ->
