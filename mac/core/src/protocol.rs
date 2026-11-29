@@ -80,9 +80,42 @@ pub enum Key {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Input {
-    Option { index: u32 },
-    Text { text: String, submit: bool },
-    Key { key: Key },
+    /// Answer an option. `card_id` names the card it answers: the wrapper
+    /// applies it only while that card is still the open, unanswered one.
+    Option {
+        index: u32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        card_id: Option<String>,
+    },
+    /// Type text (and Enter when `submit`). With `card_id` it answers that
+    /// card's write-in box and is gated like an option.
+    Text {
+        text: String,
+        submit: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        card_id: Option<String>,
+    },
+    Key {
+        key: Key,
+    },
+}
+
+impl Input {
+    /// An option without a card id (protocol M1 phones). Tests use it.
+    pub fn option(index: u32) -> Input {
+        Input::Option {
+            index,
+            card_id: None,
+        }
+    }
+
+    /// The card this input answers, if it names one.
+    pub fn card_id(&self) -> Option<&str> {
+        match self {
+            Input::Option { card_id, .. } | Input::Text { card_id, .. } => card_id.as_deref(),
+            Input::Key { .. } => None,
+        }
+    }
 }
 
 fn is_false(b: &bool) -> bool {
@@ -123,10 +156,17 @@ pub enum LocalMsg {
     WrapperHello {
         v: u32,
         session: SessionInfo,
+        /// The wrapper registered this session before, with a daemon that went
+        /// away; `session` holds its current state and card.
+        #[serde(default, skip_serializing_if = "is_false")]
+        resumed: bool,
     },
     /// Daemon to phone: a wrapper registered this session.
     SessionStarted {
         session: SessionInfo,
+        /// A running session registered again after a daemon restart.
+        #[serde(default, skip_serializing_if = "is_false")]
+        resumed: bool,
     },
     State {
         session_id: String,
@@ -155,9 +195,20 @@ pub enum LocalMsg {
         session_id: String,
         exit_code: Option<i32>,
     },
-    /// Daemon to wrapper: phone input for this session.
+    /// Daemon to wrapper: phone input for this session. With `req`, the
+    /// wrapper answers with `input_result`.
     Input {
         input: Input,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        req: Option<u64>,
+    },
+    /// Wrapper to daemon: what became of the input with this `req`. `error`
+    /// is `card_stale` when it named a card that is no longer the open,
+    /// unanswered one (no keys were sent).
+    InputResult {
+        req: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
     },
     /// CLI to daemon.
     Control {
@@ -228,6 +279,8 @@ pub enum PhoneMsg {
         session_id: String,
         input: Input,
     },
+    /// Forget this phone on the Mac (the phone's "Forget").
+    Unpair,
 }
 
 /// Daemon to phone control messages. Session events and screens are sent as
@@ -245,14 +298,37 @@ pub enum ServerMsg {
         v: u32,
         mac_id: String,
         mac_name: String,
+        /// The Mac's current addresses (`ip:port`), in the pairing link's
+        /// order. Phones merge them into what they stored at pairing.
+        #[serde(default)]
+        addrs: Vec<String>,
         epoch: String,
         last_seq: u64,
         sessions: Vec<SessionInfo>,
     },
+    /// Reply to `unpair`; the daemon closes the connection after it.
+    Unpaired,
     Error {
         code: String,
         message: String,
+        /// For `card_stale`: the session and the card the input named.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        session_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        card_id: Option<String>,
     },
+}
+
+impl ServerMsg {
+    /// An `error` without session or card.
+    pub fn error(code: &str, message: &str) -> ServerMsg {
+        ServerMsg::Error {
+            code: code.into(),
+            message: message.into(),
+            session_id: None,
+            card_id: None,
+        }
+    }
 }
 
 /// Serialise a session event for the phone link, adding `seq`.
@@ -271,12 +347,28 @@ mod tests {
     #[test]
     fn input_round_trips() {
         for (json, want) in [
-            (r#"{"kind":"option","index":4}"#, Input::Option { index: 4 }),
+            (r#"{"kind":"option","index":4}"#, Input::option(4)),
+            (
+                r#"{"kind":"option","index":4,"card_id":"c3"}"#,
+                Input::Option {
+                    index: 4,
+                    card_id: Some("c3".into()),
+                },
+            ),
             (
                 r#"{"kind":"text","text":"Teal","submit":true}"#,
                 Input::Text {
                     text: "Teal".into(),
                     submit: true,
+                    card_id: None,
+                },
+            ),
+            (
+                r#"{"kind":"text","text":"Teal","submit":true,"card_id":"c4"}"#,
+                Input::Text {
+                    text: "Teal".into(),
+                    submit: true,
+                    card_id: Some("c4".into()),
                 },
             ),
             (
@@ -321,8 +413,19 @@ mod tests {
             m,
             PhoneMsg::Input {
                 session_id: "x".into(),
-                input: Input::Option { index: 2 }
+                input: Input::option(2)
             }
+        );
+        let m: PhoneMsg = serde_json::from_str(r#"{"type":"unpair"}"#).unwrap();
+        assert_eq!(m, PhoneMsg::Unpair);
+        assert_eq!(Input::option(2).card_id(), None);
+        assert_eq!(
+            Input::Option {
+                index: 2,
+                card_id: Some("c1".into())
+            }
+            .card_id(),
+            Some("c1")
         );
     }
 
@@ -362,13 +465,30 @@ mod tests {
 
     #[test]
     fn server_messages_serialise() {
-        let m = ServerMsg::Error {
-            code: "token_used".into(),
-            message: "m".into(),
-        };
+        let m = ServerMsg::error("token_used", "m");
         assert_eq!(
             serde_json::to_string(&m).unwrap(),
             r#"{"type":"error","code":"token_used","message":"m"}"#
         );
+        let m = ServerMsg::Error {
+            code: "card_stale".into(),
+            message: "m".into(),
+            session_id: Some("s".into()),
+            card_id: Some("c1".into()),
+        };
+        assert_eq!(
+            serde_json::to_string(&m).unwrap(),
+            r#"{"type":"error","code":"card_stale","message":"m","session_id":"s","card_id":"c1"}"#
+        );
+        assert_eq!(
+            serde_json::to_string(&ServerMsg::Unpaired).unwrap(),
+            r#"{"type":"unpaired"}"#
+        );
+        // A welcome from an M1 daemon has no addrs.
+        let w: ServerMsg = serde_json::from_str(
+            r#"{"type":"welcome","v":1,"mac_id":"m","mac_name":"n","epoch":"e","last_seq":0,"sessions":[]}"#,
+        )
+        .unwrap();
+        assert!(matches!(w, ServerMsg::Welcome { addrs, .. } if addrs.is_empty()));
     }
 }

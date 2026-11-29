@@ -65,14 +65,14 @@ fn every_example_matches_the_rust_types() {
         types.insert(ty.clone());
         let mut body = ex.clone();
         let back = match ty.as_str() {
-            "pair" | "hello" | "ack" | "subscribe" | "unsubscribe" => {
+            "pair" | "hello" | "ack" | "subscribe" | "unsubscribe" | "unpair" => {
                 serde_json::to_value(serde_json::from_value::<PhoneMsg>(body).unwrap()).unwrap()
             }
             // Phone input carries a session id; the local-link input does not.
             "input" if body.get("session_id").is_some() => {
                 serde_json::to_value(serde_json::from_value::<PhoneMsg>(body).unwrap()).unwrap()
             }
-            "paired" | "welcome" | "error" => {
+            "paired" | "welcome" | "error" | "unpaired" => {
                 serde_json::to_value(serde_json::from_value::<ServerMsg>(body).unwrap()).unwrap()
             }
             _ => {
@@ -115,6 +115,9 @@ fn every_example_matches_the_rust_types() {
         "pair_payload",
         "status",
         "ok",
+        "unpair",
+        "unpaired",
+        "input_result",
     ] {
         assert!(types.contains(ty), "PROTOCOL.md has no example for {ty}");
     }

@@ -45,6 +45,11 @@ async fn pair(h: &Handle) -> (Phone, PairUri, String, String) {
     assert_eq!(paired["mac_name"], "Test Mac");
     let welcome = phone.recv_type("welcome").await;
     assert_eq!(welcome["v"], 1);
+    assert_eq!(
+        welcome["addrs"],
+        json!(p.addrs),
+        "welcome repeats the addresses"
+    );
     let id = paired["device_id"].as_str().unwrap().to_string();
     let secret = paired["device_secret"].as_str().unwrap().to_string();
     assert_eq!(secret.len(), 43);
@@ -552,4 +557,286 @@ async fn terminal_size_resize_and_restore() {
     assert_eq!(after.c_lflag, before.c_lflag, "terminal restored on exit");
     assert_eq!(after.c_iflag, before.c_iflag);
     assert_eq!(after.c_oflag, before.c_oflag);
+}
+
+/// The wrapper on the fake agy, headless at 120x40, in `cwd`.
+fn wrapper(
+    socket: &Path,
+    agy: &Path,
+    cwd: &Path,
+    args: &[&std::ffi::OsStr],
+) -> tokio::process::Child {
+    tokio::process::Command::new(BIN)
+        .args(["run", "--socket"])
+        .arg(socket)
+        .arg("--agy")
+        .arg(agy)
+        .args(["--no-caffeinate", "--headless", "--size", "120x40", "--"])
+        .args(args)
+        .current_dir(cwd)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap()
+}
+
+fn answer(sid: &str, index: u32, card_id: &str) -> Value {
+    json!({"type":"input","session_id":sid,"input":{"kind":"option","index":index,"card_id":card_id}})
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_phones_answer_one_card_and_only_the_first_counts() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = start(tmp.path(), 600_000).await;
+    let (mut first, ..) = pair(&h).await;
+    let (mut second, ..) = pair(&h).await;
+    let log = tmp.path().join("received");
+    let agy = fake_agy(tmp.path());
+    let mut child = wrapper(
+        h.socket_path(),
+        &agy,
+        tmp.path(),
+        &["--linger".as_ref(), log.as_os_str()],
+    );
+
+    let card = first.recv_type("card").await;
+    let sid = card["session_id"].as_str().unwrap().to_string();
+    let cid = card["card"]["id"].as_str().unwrap().to_string();
+    assert_eq!(second.recv_type("card").await["card"]["id"], cid.as_str());
+
+    // An answer naming a card that is not open is refused at once.
+    second.send(answer(&sid, 1, "c999")).await;
+    let err = second.recv_type("error").await;
+    assert_eq!(err["code"], "card_stale");
+    assert_eq!(err["session_id"], sid.as_str());
+    assert_eq!(err["card_id"], "c999");
+
+    // Both answer the open card; the first answer reaches the Mac first.
+    first.send(answer(&sid, 2, &cid)).await;
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    second.send(answer(&sid, 2, &cid)).await;
+    let err = second.recv_type("error").await;
+    assert_eq!(err["code"], "card_stale", "{err}");
+    assert_eq!(err["card_id"], cid.as_str());
+
+    let resolved = first.recv_type("card_resolved").await;
+    assert_eq!(resolved["card_id"], cid.as_str());
+    first.recv_type("session_ended").await;
+    assert!(
+        !first.seen.iter().any(|m| m["type"] == "error"),
+        "the first answer was accepted: {:?}",
+        first.seen
+    );
+    assert_eq!(child.wait().await.unwrap().code(), Some(3));
+    assert_eq!(
+        std::fs::read(&log).unwrap(),
+        b"2",
+        "agy received exactly one digit"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn unpair_forgets_the_phone_on_the_mac() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = start(tmp.path(), 600_000).await;
+    let (mut phone, p, device_id, secret) = pair(&h).await;
+    let (mut other, ..) = pair(&h).await;
+    assert_eq!(h.devices().len(), 2);
+
+    phone.send(json!({"type":"unpair"})).await;
+    phone.recv_type("unpaired").await;
+    assert!(
+        phone.recv(Duration::from_secs(2)).await.is_none(),
+        "the daemon closes the connection"
+    );
+    assert!(h.devices().iter().all(|d| d.device_id != device_id));
+    assert_eq!(h.devices().len(), 1, "the other phone stays paired");
+    let stored = std::fs::read_to_string(tmp.path().join("state/devices.json")).unwrap();
+    assert!(!stored.contains(&device_id));
+
+    let mut again = Phone::connect(&p.addrs[0], &p.fp).await.unwrap();
+    again
+        .send(json!({"type":"hello","v":1,"device_id":device_id,"secret":secret}))
+        .await;
+    assert_eq!(again.recv_type("error").await["code"], "auth_failed");
+    assert!(
+        other.recv(Duration::from_millis(300)).await.is_none(),
+        "nothing for the other phone: {:?}",
+        other.seen
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn advertised_addresses_can_be_overridden_for_tests() {
+    let tmp = tempfile::tempdir().unwrap();
+    let fake = vec![
+        "10.255.255.1:47348".to_string(),
+        "100.101.102.103:47348".to_string(),
+    ];
+    let mut opts = Options::new(tmp.path().join("state"));
+    opts.port = Some(0);
+    opts.bind = Some("127.0.0.1".into());
+    opts.mac_name = Some("Test Mac 2".into());
+    opts.advertise = Some(fake.clone());
+    let h = daemon::start(opts).await.unwrap();
+    assert_eq!(h.advertised_addrs(), fake);
+    let (uri, _) = h.pair_payload();
+    let p = PairUri::parse(&uri).unwrap();
+    assert_eq!(p.addrs, fake);
+    assert_eq!(p.name, "Test Mac 2");
+
+    let mut phone = Phone::connect(&format!("127.0.0.1:{}", h.port()), &p.fp)
+        .await
+        .unwrap();
+    phone
+        .send(json!({"type":"pair","v":1,"token":p.token,"device_name":"t"}))
+        .await;
+    assert_eq!(phone.recv_type("paired").await["mac_name"], "Test Mac 2");
+    assert_eq!(phone.recv_type("welcome").await["addrs"], json!(fake));
+}
+
+/// A daemon in its own process, so a test can kill it.
+struct DaemonProc {
+    child: tokio::process::Child,
+    port: u16,
+    pin: String,
+}
+
+async fn spawn_daemon(dir: &Path) -> DaemonProc {
+    use tokio::io::AsyncBufReadExt;
+    let mut child = tokio::process::Command::new(BIN)
+        .args(["daemon", "--dir"])
+        .arg(dir)
+        .args(["--port", "0", "--bind", "127.0.0.1", "--name", "Test Mac"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    let mut lines = tokio::io::BufReader::new(child.stderr.take().unwrap()).lines();
+    let line = tokio::time::timeout(Duration::from_secs(10), lines.next_line())
+        .await
+        .expect("daemon started")
+        .unwrap()
+        .expect("startup line");
+    tokio::spawn(async move { while let Ok(Some(_)) = lines.next_line().await {} });
+    // "agy-pocket daemon: socket ... · wss port N · pin P · addrs A"
+    let field = |name: &str| -> String {
+        line.split(" · ")
+            .find_map(|part| part.strip_prefix(name))
+            .unwrap_or_else(|| panic!("no {name} in {line}"))
+            .to_string()
+    };
+    DaemonProc {
+        port: field("wss port ").parse().unwrap(),
+        pin: field("pin "),
+        child,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_survives_a_daemon_restart() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("state");
+    let mut first = spawn_daemon(&dir).await;
+
+    let out = tokio::process::Command::new(BIN)
+        .args(["pair", "--dir"])
+        .arg(&dir)
+        .output()
+        .await
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout);
+    let uri = text
+        .lines()
+        .find(|l| l.starts_with("agypocket://"))
+        .unwrap();
+    let p = PairUri::parse(uri).unwrap();
+    assert_eq!(p.fp, first.pin);
+    let mut phone = Phone::connect(&p.addrs[0], &p.fp).await.unwrap();
+    phone
+        .send(json!({"type":"pair","v":1,"token":p.token,"device_name":"test phone"}))
+        .await;
+    let paired = phone.recv_type("paired").await;
+    let (device_id, secret) = (
+        paired["device_id"].as_str().unwrap().to_string(),
+        paired["device_secret"].as_str().unwrap().to_string(),
+    );
+
+    let log = tmp.path().join("received");
+    let agy = fake_agy(tmp.path());
+    let mut child = wrapper(
+        &agy_pocket::state::socket_path(&dir),
+        &agy,
+        tmp.path(),
+        &[log.as_os_str()],
+    );
+    let started = phone.recv_type("session_started").await;
+    let sid = started["session"]["id"].as_str().unwrap().to_string();
+    let started_at = started["session"]["started_at"].clone();
+    let card = phone.recv_type("card").await;
+    let cid = card["card"]["id"].as_str().unwrap().to_string();
+
+    // The menu-bar app goes away; agy keeps running in the wrapper.
+    first.child.kill().await.unwrap();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    while phone.recv(Duration::from_millis(500)).await.is_some() {
+        assert!(tokio::time::Instant::now() < deadline, "link stayed up");
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(child.try_wait().unwrap().is_none(), "agy is still running");
+
+    // A new daemon on the same state directory and socket path.
+    let second = spawn_daemon(&dir).await;
+    assert_eq!(second.pin, p.fp, "same certificate");
+    let mut phone = Phone::connect(&format!("127.0.0.1:{}", second.port), &p.fp)
+        .await
+        .unwrap();
+    phone
+        .send(json!({"type":"hello","v":1,"device_id":device_id,"secret":secret}))
+        .await;
+    phone.recv_type("welcome").await;
+    let again = phone.recv_type("session_started").await;
+    assert_eq!(again["resumed"], true);
+    let session = &again["session"];
+    assert_eq!(session["id"], sid.as_str(), "same session id");
+    assert_eq!(session["started_at"], started_at);
+    assert_eq!(session["state"], "card");
+    assert_eq!(session["card"]["id"], cid.as_str(), "the open card");
+    assert_eq!(session["card"]["question"], "Run this command?");
+
+    // The answer still reaches agy.
+    phone.send(answer(&sid, 2, &cid)).await;
+    assert_eq!(
+        phone.recv_type("card_resolved").await["card_id"],
+        cid.as_str()
+    );
+    assert_eq!(phone.recv_type("session_ended").await["exit_code"], 3);
+    assert_eq!(child.wait().await.unwrap().code(), Some(3));
+    assert_eq!(std::fs::read(&log).unwrap(), b"2");
+}
+
+#[test]
+fn help_marks_the_test_only_daemon_flags() {
+    let out = std::process::Command::new(BIN)
+        .arg("--help")
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(text.contains("testing only"), "{text}");
+    assert!(text.contains("--advertise IP:PORT,..."));
+    assert!(text.contains("--name NAME"));
+
+    let tmp = tempfile::tempdir().unwrap();
+    let out = std::process::Command::new(BIN)
+        .args(["daemon", "--dir"])
+        .arg(tmp.path())
+        .args(["--port", "0", "--advertise", "not-an-address"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("not ipv4:port"));
 }

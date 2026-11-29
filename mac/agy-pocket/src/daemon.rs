@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use agy_pocket_core::addrs::{self, IfaceAddr};
 use agy_pocket_core::ids;
 use agy_pocket_core::pairing::{Device, DeviceStore, PairingTokens, TOKEN_TTL_MS};
 use agy_pocket_core::protocol::{
@@ -34,6 +35,8 @@ pub const QUEUE_LIMIT: usize = 1000;
 pub const PING_INTERVAL: Duration = Duration::from_secs(20);
 pub const AUTH_TIMEOUT: Duration = Duration::from_secs(10);
 pub const MAX_MESSAGE: usize = 1 << 20;
+/// Inputs waiting for the wrapper's `input_result`; older ones are dropped.
+pub const PENDING_INPUT_LIMIT: usize = 256;
 
 pub fn now_ms() -> u64 {
     SystemTime::now()
@@ -48,6 +51,9 @@ pub struct Options {
     pub bind: Option<String>,
     pub pair_ttl_ms: u64,
     pub mac_name: Option<String>,
+    /// Testing only: advertise these `ip:port` addresses instead of the
+    /// interfaces' (`agy-pocket daemon --advertise`).
+    pub advertise: Option<Vec<String>>,
 }
 
 impl Options {
@@ -58,6 +64,7 @@ impl Options {
             bind: None,
             pair_ttl_ms: TOKEN_TTL_MS,
             mac_name: None,
+            advertise: None,
         }
     }
 }
@@ -77,6 +84,23 @@ struct Session {
     info: SessionInfo,
     screen: Option<String>,
     input: mpsc::UnboundedSender<String>,
+    /// The wrapper connection that registered it. A wrapper that reconnects
+    /// registers the same id again from a new connection.
+    local: u64,
+}
+
+/// Phone input sent to a wrapper, until its `input_result` comes back.
+struct PendingInput {
+    conn_id: u64,
+    session_id: String,
+    card_id: Option<String>,
+}
+
+/// Why the daemon refused phone input.
+#[derive(Debug, PartialEq, Eq)]
+enum InputError {
+    UnknownSession,
+    CardStale,
 }
 
 type ChangeFn = Arc<dyn Fn() + Send + Sync>;
@@ -94,12 +118,21 @@ struct Hub {
     tokens: PairingTokens,
     limiter: RateLimiter,
     on_change: Option<ChangeFn>,
+    next_local: u64,
+    next_req: u64,
+    pending: BTreeMap<u64, PendingInput>,
 }
 
 fn error_json(code: &str, message: &str) -> String {
+    serde_json::to_string(&ServerMsg::error(code, message)).expect("serialises")
+}
+
+fn card_stale_json(session_id: &str, card_id: Option<String>) -> String {
     serde_json::to_string(&ServerMsg::Error {
-        code: code.into(),
-        message: message.into(),
+        code: "card_stale".into(),
+        message: "this card was already answered".into(),
+        session_id: Some(session_id.to_string()),
+        card_id,
     })
     .expect("serialises")
 }
@@ -127,11 +160,12 @@ impl Hub {
         }
     }
 
-    fn welcome(&self) -> String {
+    fn welcome(&self, addrs: Vec<String>) -> String {
         serde_json::to_string(&ServerMsg::Welcome {
             v: PROTOCOL_VERSION,
             mac_id: self.mac_id.clone(),
             mac_name: self.mac_name.clone(),
+            addrs,
             epoch: self.epoch.clone(),
             last_seq: self.seq,
             sessions: self.sessions.values().map(|s| s.info.clone()).collect(),
@@ -146,11 +180,12 @@ impl Hub {
         device_id: &str,
         tx: mpsc::UnboundedSender<WsOut>,
         ack: Option<u64>,
+        addrs: Vec<String>,
     ) -> u64 {
         if let Some(ack) = ack {
             self.ack(device_id, ack);
         }
-        let _ = tx.send(WsOut::Text(self.welcome()));
+        let _ = tx.send(WsOut::Text(self.welcome(addrs)));
         if let Some(q) = self.queues.get(device_id) {
             for (_, json) in q {
                 let _ = tx.send(WsOut::Text(json.clone()));
@@ -184,7 +219,16 @@ impl Hub {
         }
     }
 
-    fn add_session(&mut self, info: SessionInfo, input: mpsc::UnboundedSender<String>) {
+    /// A wrapper registered a session. `resumed`: it ran before, under a
+    /// daemon that went away (or on a wrapper connection that broke), and
+    /// `info` holds its current state and card.
+    fn add_session(
+        &mut self,
+        info: SessionInfo,
+        input: mpsc::UnboundedSender<String>,
+        local: u64,
+        resumed: bool,
+    ) {
         let id = info.id.clone();
         self.sessions.insert(
             id,
@@ -192,9 +236,13 @@ impl Hub {
                 info: info.clone(),
                 screen: None,
                 input,
+                local,
             },
         );
-        self.broadcast(&LocalMsg::SessionStarted { session: info });
+        self.broadcast(&LocalMsg::SessionStarted {
+            session: info,
+            resumed,
+        });
         self.changed();
     }
 
@@ -219,6 +267,7 @@ impl Hub {
             LocalMsg::Finished { session_id } if session_id == sid => {}
             LocalMsg::SessionEnded { session_id, .. } if session_id == sid => {
                 self.sessions.remove(sid);
+                self.pending.retain(|_, p| p.session_id != sid);
             }
             _ => return,
         }
@@ -226,8 +275,10 @@ impl Hub {
         self.changed();
     }
 
-    fn end_session(&mut self, sid: &str) {
-        if self.sessions.contains_key(sid) {
+    /// The wrapper connection `local` closed without `session_ended`. A
+    /// session that a newer connection registered again is left alone.
+    fn end_session(&mut self, sid: &str, local: u64) {
+        if self.sessions.get(sid).is_some_and(|s| s.local == local) {
             self.apply(
                 sid,
                 LocalMsg::SessionEnded {
@@ -262,12 +313,86 @@ impl Hub {
         true
     }
 
-    fn input(&mut self, sid: &str, input: Input) -> bool {
+    /// Forward phone input to the session's wrapper. An answer naming a card
+    /// that is not the session's open card is refused here; the wrapper,
+    /// which knows whether the card was already answered, checks again.
+    fn input(&mut self, conn_id: u64, sid: &str, input: Input) -> Result<(), InputError> {
         let Some(s) = self.sessions.get(sid) else {
-            return false;
+            return Err(InputError::UnknownSession);
         };
-        let line = serde_json::to_string(&LocalMsg::Input { input }).expect("serialises");
-        s.input.send(line).is_ok()
+        let card_id = input.card_id().map(str::to_string);
+        if let Some(id) = &card_id {
+            if s.info.card.as_ref().map(|c| &c.id) != Some(id) {
+                return Err(InputError::CardStale);
+            }
+        }
+        self.next_req += 1;
+        let req = self.next_req;
+        let line = serde_json::to_string(&LocalMsg::Input {
+            input,
+            req: Some(req),
+        })
+        .expect("serialises");
+        if s.input.send(line).is_err() {
+            return Err(InputError::UnknownSession);
+        }
+        self.pending.insert(
+            req,
+            PendingInput {
+                conn_id,
+                session_id: sid.to_string(),
+                card_id,
+            },
+        );
+        while self.pending.len() > PENDING_INPUT_LIMIT {
+            self.pending.pop_first();
+        }
+        Ok(())
+    }
+
+    /// The wrapper's verdict on input `req`: a refusal goes back to the
+    /// phone connection that sent it.
+    fn input_result(&mut self, sid: &str, req: u64, error: Option<String>) {
+        let Some(p) = self.pending.remove(&req) else {
+            return;
+        };
+        if p.session_id != sid {
+            return;
+        }
+        if let (Some(code), Some(c)) = (error, self.conns.get(&p.conn_id)) {
+            let json = if code == "card_stale" {
+                card_stale_json(sid, p.card_id)
+            } else {
+                error_json(&code, "the Mac refused this input")
+            };
+            let _ = c.tx.send(WsOut::Text(json));
+        }
+    }
+
+    /// The phone asked to be forgotten: revoke it, acknowledge on this
+    /// connection, and close every connection of the device.
+    fn unpair(&mut self, conn_id: u64, device_id: &str) -> io::Result<()> {
+        self.devices.remove(device_id)?;
+        self.queues.remove(device_id);
+        let doomed: Vec<u64> = self
+            .conns
+            .iter()
+            .filter(|(_, c)| c.device_id == device_id)
+            .map(|(id, _)| *id)
+            .collect();
+        for id in doomed {
+            if let Some(c) = self.conns.remove(&id) {
+                let json = if id == conn_id {
+                    serde_json::to_string(&ServerMsg::Unpaired).expect("serialises")
+                } else {
+                    error_json("revoked", "this phone was removed on the Mac")
+                };
+                let _ = c.tx.send(WsOut::Text(json));
+                let _ = c.tx.send(WsOut::Close);
+            }
+        }
+        self.changed();
+        Ok(())
     }
 
     fn revoke(&mut self, device_id: &str) -> io::Result<bool> {
@@ -318,6 +443,7 @@ struct Shared {
     bind: IpAddr,
     socket: PathBuf,
     pin: String,
+    advertise: Option<Vec<String>>,
 }
 
 /// A running daemon. Cloning shares it.
@@ -347,6 +473,15 @@ impl Handle {
         self.hub().mac_name.clone()
     }
 
+    /// The addresses phones are told to try, now: the `--advertise` list
+    /// if one was given, else the bind address, else the interfaces'.
+    pub fn advertised_addrs(&self) -> Vec<String> {
+        match &self.shared.advertise {
+            Some(list) => list.clone(),
+            None => interface_addrs(self.shared.bind, self.shared.port),
+        }
+    }
+
     /// Called (with the daemon's lock held) whenever sessions or devices
     /// change. It must not call back into the handle.
     pub fn set_on_change(&self, f: impl Fn() + Send + Sync + 'static) {
@@ -355,11 +490,12 @@ impl Handle {
 
     /// A fresh pairing URI and its expiry time.
     pub fn pair_payload(&self) -> (String, u64) {
+        let addrs = self.advertised_addrs();
         let mut hub = self.hub();
         let (token, expires_at) = hub.tokens.issue(now_ms());
         let uri = PairUri {
             name: hub.mac_name.clone(),
-            addrs: lan_addrs(self.shared.bind, self.shared.port),
+            addrs,
             fp: self.shared.pin.clone(),
             token,
         };
@@ -441,6 +577,7 @@ impl Handle {
         tx: &mpsc::UnboundedSender<WsOut>,
     ) -> Result<(u64, String), String> {
         let now = now_ms();
+        let addrs = self.advertised_addrs();
         let mut hub = self.hub();
         if hub.limiter.is_blocked(ip, now) {
             return Err(error_json(
@@ -479,7 +616,7 @@ impl Handle {
                 let _ = tx.send(WsOut::Text(
                     serde_json::to_string(&paired).expect("serialises"),
                 ));
-                let id = hub.register(&device.device_id, tx.clone(), None);
+                let id = hub.register(&device.device_id, tx.clone(), None, addrs);
                 Ok((id, device.device_id))
             }
             Ok(PhoneMsg::Hello {
@@ -503,7 +640,7 @@ impl Handle {
                 } else {
                     None
                 };
-                let id = hub.register(&device_id, tx.clone(), ack);
+                let id = hub.register(&device_id, tx.clone(), ack, addrs);
                 Ok((id, device_id))
             }
             Ok(_) => fail(&mut hub, "not_authenticated", "send pair or hello first"),
@@ -535,11 +672,23 @@ impl Handle {
                 }
             }
             Ok(PhoneMsg::Input { session_id, input }) => {
-                if !hub.input(&session_id, input) {
-                    let _ = tx.send(WsOut::Text(error_json(
-                        "unknown_session",
-                        "no such session",
-                    )));
+                let card_id = input.card_id().map(str::to_string);
+                match hub.input(conn_id, &session_id, input) {
+                    Ok(()) => {}
+                    Err(InputError::UnknownSession) => {
+                        let _ = tx.send(WsOut::Text(error_json(
+                            "unknown_session",
+                            "no such session",
+                        )));
+                    }
+                    Err(InputError::CardStale) => {
+                        let _ = tx.send(WsOut::Text(card_stale_json(&session_id, card_id)));
+                    }
+                }
+            }
+            Ok(PhoneMsg::Unpair) => {
+                if let Err(e) = hub.unpair(conn_id, device_id) {
+                    let _ = tx.send(WsOut::Text(error_json("io", &e.to_string())));
                 }
             }
             Ok(PhoneMsg::Pair { .. } | PhoneMsg::Hello { .. }) => {
@@ -555,29 +704,31 @@ impl Handle {
     }
 }
 
-/// The Mac's LAN IPv4 addresses for the QR code, `en0` first.
-pub fn lan_addrs(bind: IpAddr, port: u16) -> Vec<String> {
+/// The Mac's addresses for phones, from its interfaces (see
+/// [`addrs::advertised`]: up, non-loopback IPv4 without link-local; LAN,
+/// then Tailscale, then the rest). A specific bind address is the only one.
+pub fn interface_addrs(bind: IpAddr, port: u16) -> Vec<String> {
     if !bind.is_unspecified() {
         return vec![format!("{bind}:{port}")];
     }
-    let mut found: Vec<(bool, String)> = if_addrs::get_if_addrs()
+    let ifaces: Vec<IfaceAddr> = if_addrs::get_if_addrs()
         .unwrap_or_default()
         .into_iter()
-        .filter(|i| !i.is_loopback())
         .filter_map(|i| match i.ip() {
-            IpAddr::V4(v4) if !v4.is_link_local() => {
-                Some((i.name != "en0", format!("{v4}:{port}")))
-            }
-            _ => None,
+            IpAddr::V4(ip) => Some(IfaceAddr {
+                up: i.is_oper_up(),
+                loopback: i.is_loopback(),
+                name: i.name,
+                ip,
+            }),
+            IpAddr::V6(_) => None,
         })
         .collect();
-    found.sort();
-    found.dedup();
-    let addrs: Vec<String> = found.into_iter().map(|(_, a)| a).collect();
-    if addrs.is_empty() {
+    let found = addrs::advertised(&ifaces, port);
+    if found.is_empty() {
         vec![format!("127.0.0.1:{port}")]
     } else {
-        addrs
+        found
     }
 }
 
@@ -628,6 +779,9 @@ pub async fn start(opts: Options) -> io::Result<Handle> {
         tokens: PairingTokens::new(opts.pair_ttl_ms),
         limiter: RateLimiter::default(),
         on_change: None,
+        next_local: 0,
+        next_req: 0,
+        pending: BTreeMap::new(),
     };
     let handle = Handle {
         shared: Arc::new(Shared {
@@ -636,6 +790,7 @@ pub async fn start(opts: Options) -> io::Result<Handle> {
             bind,
             socket,
             pin: identity.pin(),
+            advertise: opts.advertise,
         }),
     };
 
@@ -673,10 +828,18 @@ async fn serve_local(stream: UnixStream, h: Handle) {
         return;
     };
     match serde_json::from_str::<LocalMsg>(&first) {
-        Ok(LocalMsg::WrapperHello { session, .. }) => {
+        Ok(LocalMsg::WrapperHello {
+            session, resumed, ..
+        }) => {
             let sid = session.id.clone();
             let (tx, mut rx) = mpsc::unbounded_channel::<String>();
-            h.hub().add_session(session, tx);
+            let local = {
+                let mut hub = h.hub();
+                hub.next_local += 1;
+                let local = hub.next_local;
+                hub.add_session(session, tx, local, resumed);
+                local
+            };
             let writer = tokio::spawn(async move {
                 while let Some(line) = rx.recv().await {
                     if w.write_all(format!("{line}\n").as_bytes()).await.is_err() {
@@ -695,12 +858,15 @@ async fn serve_local(stream: UnixStream, h: Handle) {
                         ended = true;
                         break;
                     }
+                    Ok(LocalMsg::InputResult { req, error }) => {
+                        h.hub().input_result(&sid, req, error)
+                    }
                     Ok(m) if m.is_queued_event() => h.hub().apply(&sid, m),
                     _ => {}
                 }
             }
             if !ended {
-                h.hub().end_session(&sid);
+                h.hub().end_session(&sid, local);
             }
             writer.abort();
         }

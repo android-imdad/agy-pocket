@@ -16,6 +16,11 @@
 //! - Screens go out at most every `SCREEN_INTERVAL_MS`, and only on change.
 //! - Phone input becomes a queue of PTY writes, paced so agy sees separate
 //!   key events.
+//! - An answer that names its card (`card_id`) is applied only while that
+//!   card is the open one and nobody has answered it yet. The first answer
+//!   marks the card answered at once, before agy redraws, so a second phone
+//!   answering the same card gets `card_stale` and types nothing into
+//!   whatever agy shows next.
 
 use std::collections::VecDeque;
 
@@ -34,6 +39,26 @@ pub const FINISH_FALLBACK_MS: u64 = 1500;
 pub const KEY_GAP_MS: u64 = 30;
 pub const TEXT_ENTER_GAP_MS: u64 = 80;
 pub const WRITE_IN_TIMEOUT_MS: u64 = 2000;
+/// How long a card stays answered while agy still shows it. Long enough for
+/// agy to react to the answer and the screen to settle; a card still open
+/// after that did not take the answer, so it can be answered again.
+pub const ANSWER_HOLD_MS: u64 = 3000;
+
+/// Why phone input was refused. No keys were sent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Rejected {
+    /// The input named a card that is no longer the open, unanswered one.
+    CardStale,
+}
+
+impl Rejected {
+    /// The protocol error code.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Rejected::CardStale => "card_stale",
+        }
+    }
+}
 
 // Outs live for one call and are consumed at once; boxing the message would
 // only add allocations.
@@ -90,6 +115,8 @@ pub struct Engine {
     actions: VecDeque<Action>,
     actions_ready_at: u64,
     last_write_at: u64,
+    /// The card an answer was applied to, and when.
+    answered: Option<(String, u64)>,
 }
 
 impl Engine {
@@ -116,6 +143,7 @@ impl Engine {
             actions: VecDeque::new(),
             actions_ready_at: 0,
             last_write_at: 0,
+            answered: None,
         }
     }
 
@@ -262,6 +290,7 @@ impl Engine {
     }
 
     fn resolve_card(&mut self, out: &mut Vec<Out>) {
+        self.answered = None;
         if let Some(card) = self.card.take() {
             out.push(Out::Msg(LocalMsg::CardResolved {
                 session_id: self.session_id.clone(),
@@ -408,6 +437,7 @@ impl Engine {
         self.card = Some(card.clone());
         self.card_key = None;
         self.parsed = None;
+        self.answered = None;
         self.state = SessionState::Card;
         out.push(Out::Msg(LocalMsg::State {
             session_id: self.session_id.clone(),
@@ -430,16 +460,45 @@ impl Engine {
         }));
     }
 
+    /// Check an answer that names `card_id`: it must be the open card, and
+    /// not answered within the last `ANSWER_HOLD_MS`.
+    fn check_card(&self, card_id: &str, now: u64) -> Result<(), Rejected> {
+        if self.card.as_ref().map(|c| c.id.as_str()) != Some(card_id) {
+            return Err(Rejected::CardStale);
+        }
+        match &self.answered {
+            Some((id, at)) if id == card_id && now.saturating_sub(*at) < ANSWER_HOLD_MS => {
+                Err(Rejected::CardStale)
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// Queue phone input. The writes go out from `on_tick` (and right away
-    /// for the first one).
-    pub fn on_input(&mut self, input: Input, now: u64) -> Vec<Out> {
+    /// for the first one). Input that names a card which is not the open,
+    /// unanswered one is refused with nothing written. Keys, and option or
+    /// text input without a card id, are ungated.
+    pub fn on_input(&mut self, input: Input, now: u64) -> Result<Vec<Out>, Rejected> {
+        if let Some(card_id) = input.card_id() {
+            self.check_card(card_id, now)?;
+        }
+        let gated = input.card_id().map(str::to_string);
         let mode = self.emu.key_mode();
         match input {
             Input::Key { key } => self.actions.push_back(Action::Write(encode(key, mode))),
-            Input::Option { index } => {
+            Input::Option { index, .. } => {
                 let Some(parsed) = self.parsed.clone() else {
-                    return Vec::new();
+                    return Ok(Vec::new());
                 };
+                // Choosing the write-in option only opens agy's text box; the
+                // text that follows is the answer.
+                let opens_write_in = parsed
+                    .options
+                    .iter()
+                    .any(|o| o.index == index && o.write_in);
+                if let Some(id) = gated.filter(|_| !opens_write_in) {
+                    self.answered = Some((id, now));
+                }
                 if parsed.numbered && (1..=9).contains(&index) {
                     // agy confirms a digit at once; no Enter.
                     self.actions
@@ -447,7 +506,8 @@ impl Engine {
                 } else {
                     let positions: Vec<u32> = parsed.options.iter().map(|o| o.index).collect();
                     let Some(target) = positions.iter().position(|&i| i == index) else {
-                        return Vec::new();
+                        self.answered = None;
+                        return Ok(Vec::new());
                     };
                     let current = parsed
                         .options
@@ -466,13 +526,13 @@ impl Engine {
                         .push_back(Action::Write(encode(Key::Enter, mode)));
                 }
             }
-            Input::Text { text, submit } => {
+            Input::Text { text, submit, .. } => {
                 if let Some(c) = self.parsed.as_ref().filter(|c| !c.answer_open) {
                     // Typing into a card without its text box open would press
                     // the card's shortcut keys (a digit approves), so open the
                     // write-in box first, or refuse.
                     let Some(opt) = c.options.iter().find(|o| o.write_in) else {
-                        return Vec::new();
+                        return Ok(Vec::new());
                     };
                     self.actions
                         .push_back(Action::Write(opt.index.to_string().into_bytes()));
@@ -486,12 +546,15 @@ impl Engine {
                     self.actions.push_back(Action::Pause(TEXT_ENTER_GAP_MS));
                     self.actions
                         .push_back(Action::Write(encode(Key::Enter, mode)));
+                    if let Some(id) = gated {
+                        self.answered = Some((id, now));
+                    }
                 }
             }
         }
         let mut out = Vec::new();
         self.run_actions(now, &mut out);
-        out
+        Ok(out)
     }
 
     fn run_actions(&mut self, now: u64, out: &mut Vec<Out>) {
@@ -513,8 +576,10 @@ impl Engine {
                     let deadline = deadline.unwrap_or(now + WRITE_IN_TIMEOUT_MS);
                     if now >= deadline {
                         // Never type free text into a card that did not open
-                        // its text box: it could press option digits.
+                        // its text box: it could press option digits. The
+                        // answer was dropped, so the card is open again.
                         self.actions.clear();
+                        self.answered = None;
                         break;
                     }
                     self.actions
@@ -710,12 +775,12 @@ mod tests {
         let mut e = Engine::new("s", 40, 40, false);
         assert_eq!(
             e.on_input(Input::Key { key: Key::Esc }, 0),
-            vec![Out::Pty(b"\x1b".to_vec())]
+            Ok(vec![Out::Pty(b"\x1b".to_vec())])
         );
         e.on_output(b"\x1b[>5u", 10);
         assert_eq!(
             e.on_input(Input::Key { key: Key::Esc }, 100),
-            vec![Out::Pty(b"\x1b[27u".to_vec())]
+            Ok(vec![Out::Pty(b"\x1b[27u".to_vec())])
         );
     }
 
@@ -726,10 +791,11 @@ mod tests {
             Input::Text {
                 text: "hi".into(),
                 submit: true,
+                card_id: None,
             },
             0,
         );
-        assert_eq!(out, vec![Out::Pty(b"hi".to_vec())]);
+        assert_eq!(out, Ok(vec![Out::Pty(b"hi".to_vec())]));
         assert!(e.on_tick(50).iter().all(|o| !matches!(o, Out::Pty(_))));
         let later: Vec<Out> = e
             .on_tick(100)
@@ -738,5 +804,94 @@ mod tests {
             .collect();
         assert_eq!(later, vec![Out::Pty(b"\r".to_vec())]);
         assert!(!e.has_pending_input());
+    }
+
+    fn card_frame() -> Vec<u8> {
+        let rule = "─".repeat(40);
+        format!(
+            "\x1b[H\x1b[2J\x1b[25;1H● Bash(echo hi)\x1b[27;1HCommand\x1b[28;1H{rule}\x1b[30;1HRequesting permission for:\x1b[31;1H   echo hi\x1b[33;1HRun this command?\x1b[34;1H> 1. Yes, run command\x1b[35;1H  2. No, cancel\x1b[39;1H  ↑/↓ Navigate · tab Amend\x1b[40;1Hesc to cancel"
+        )
+        .into_bytes()
+    }
+
+    fn open_card(e: &mut Engine) -> String {
+        e.on_output(&working_frame(), 0);
+        run(e, 0, 190);
+        e.on_output(&card_frame(), 200);
+        run(e, 200, 500);
+        e.card().expect("card open").id.clone()
+    }
+
+    fn pty(out: &[Out]) -> Vec<u8> {
+        out.iter()
+            .filter_map(|o| {
+                if let Out::Pty(b) = o {
+                    Some(b.clone())
+                } else {
+                    None
+                }
+            })
+            .flatten()
+            .collect()
+    }
+
+    fn answer(card: &str, index: u32) -> Input {
+        Input::Option {
+            index,
+            card_id: Some(card.into()),
+        }
+    }
+
+    #[test]
+    fn a_card_takes_one_answer() {
+        let mut e = Engine::new("s", 40, 40, false);
+        let id = open_card(&mut e);
+        let first = e.on_input(answer(&id, 2), 600).unwrap();
+        assert_eq!(pty(&first), b"2");
+        // A second phone, before agy has redrawn: refused, nothing typed.
+        assert_eq!(e.on_input(answer(&id, 2), 620), Err(Rejected::CardStale));
+        assert_eq!(e.on_input(answer(&id, 1), 650), Err(Rejected::CardStale));
+        assert!(!e.has_pending_input());
+        // Raw keys are terminal keystrokes and stay ungated.
+        assert!(e.on_input(Input::Key { key: Key::Down }, 660).is_ok());
+    }
+
+    #[test]
+    fn an_answer_for_another_card_is_stale() {
+        let mut e = Engine::new("s", 40, 40, false);
+        assert_eq!(
+            e.on_input(answer("c1", 1), 0),
+            Err(Rejected::CardStale),
+            "no card open"
+        );
+        let id = open_card(&mut e);
+        assert_eq!(e.on_input(answer("c0", 1), 600), Err(Rejected::CardStale));
+        // The card closes (answered at the Mac): its id is stale too.
+        e.on_output(&working_frame(), 700);
+        run(&mut e, 700, 1000);
+        assert!(e.card().is_none());
+        assert_eq!(e.on_input(answer(&id, 1), 1100), Err(Rejected::CardStale));
+        // Text that names the closed card is refused; free text is not.
+        let text = |card_id: Option<String>| Input::Text {
+            text: "hi".into(),
+            submit: true,
+            card_id,
+        };
+        assert_eq!(e.on_input(text(Some(id)), 1200), Err(Rejected::CardStale));
+        assert_eq!(pty(&e.on_input(text(None), 1300).unwrap()), b"hi");
+    }
+
+    #[test]
+    fn an_answered_card_still_open_later_can_be_answered_again() {
+        let mut e = Engine::new("s", 40, 40, false);
+        let id = open_card(&mut e);
+        e.on_input(answer(&id, 1), 600).unwrap();
+        // agy ignored it and still shows the same card after ANSWER_HOLD_MS.
+        run(&mut e, 600, 600 + ANSWER_HOLD_MS);
+        assert_eq!(e.card().map(|c| c.id.clone()), Some(id.clone()));
+        assert_eq!(
+            pty(&e.on_input(answer(&id, 1), 700 + ANSWER_HOLD_MS).unwrap()),
+            b"1"
+        );
     }
 }

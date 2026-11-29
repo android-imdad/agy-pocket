@@ -2,6 +2,7 @@
 
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Write};
+use std::net::SocketAddrV4;
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 
@@ -18,11 +19,35 @@ const USAGE: &str = "usage:
   agy-pocket pair [--dir DIR]                    print a pairing code (QR + text)
   agy-pocket status [--dir DIR]
   agy-pocket revoke DEVICE_ID [--dir DIR]
-  agy-pocket install-shell | remove-shell [--zshrc PATH]";
+  agy-pocket install-shell | remove-shell [--zshrc PATH]
+
+testing only (for a second test \"Mac\" on the same machine):
+  agy-pocket daemon ... [--name NAME] [--advertise IP:PORT,...]
+      --name       show NAME to phones instead of the Mac's name
+      --advertise  put these addresses in pairing links and welcomes
+                   instead of the Mac's interface addresses";
 
 fn usage() -> i32 {
     eprintln!("{USAGE}");
     2
+}
+
+/// `--advertise` value: comma-separated `ipv4:port`, what phones accept.
+fn parse_advertise(list: &str) -> Result<Vec<String>, String> {
+    let addrs: Vec<String> = list
+        .split(',')
+        .map(str::trim)
+        .filter(|a| !a.is_empty())
+        .map(|a| {
+            a.parse::<SocketAddrV4>()
+                .map(|s| s.to_string())
+                .map_err(|_| format!("--advertise: {a} is not ipv4:port"))
+        })
+        .collect::<Result<_, _>>()?;
+    if addrs.is_empty() {
+        return Err("--advertise needs at least one ipv4:port".into());
+    }
+    Ok(addrs)
 }
 
 struct Flags {
@@ -99,6 +124,10 @@ fn main() {
     }
     let cmd = args.remove(0).to_string_lossy().into_owned();
     let code = match cmd.as_str() {
+        "help" | "--help" | "-h" => {
+            println!("{USAGE}");
+            0
+        }
         "run" => match Flags::parse(args, &["no-caffeinate", "headless"]) {
             Ok(f) => {
                 let size = f.get("size").and_then(|s| {
@@ -140,15 +169,25 @@ fn main() {
                 let mut opts = Options::new(f.dir());
                 opts.port = f.get("port").and_then(|p| p.parse().ok());
                 opts.bind = f.get("bind").map(String::from);
+                opts.mac_name = f.get("name").map(String::from);
+                match f.get("advertise").map(parse_advertise) {
+                    Some(Err(e)) => {
+                        eprintln!("agy-pocket: {e}");
+                        std::process::exit(usage());
+                    }
+                    Some(Ok(list)) => opts.advertise = Some(list),
+                    None => {}
+                }
                 match tokio::runtime::Runtime::new() {
                     Ok(rt) => rt.block_on(async move {
                         match daemon::start(opts).await {
                             Ok(h) => {
                                 eprintln!(
-                                    "agy-pocket daemon: socket {} · wss port {} · pin {}",
+                                    "agy-pocket daemon: socket {} · wss port {} · pin {} · addrs {}",
                                     h.socket_path().display(),
                                     h.port(),
-                                    h.pin()
+                                    h.pin(),
+                                    h.advertised_addrs().join(",")
                                 );
                                 let _ = tokio::signal::ctrl_c().await;
                                 h.shutdown();
@@ -268,4 +307,27 @@ fn main() {
         _ => usage(),
     };
     std::process::exit(code);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn advertise_takes_ipv4_and_port_only() {
+        assert_eq!(
+            parse_advertise("10.255.255.1:47348, 100.101.102.103:47348").unwrap(),
+            ["10.255.255.1:47348", "100.101.102.103:47348"]
+        );
+        for bad in [
+            "",
+            ",",
+            "10.0.0.1",
+            "mac.local:47348",
+            "[::1]:47348",
+            "10.0.0.1:99999",
+        ] {
+            assert!(parse_advertise(bad).is_err(), "{bad:?}");
+        }
+    }
 }

@@ -3,7 +3,7 @@
 Two links:
 
 1. **Phone link**: the Android app talks to the Mac daemon (`agy-pocket app`)
-   over a TLS 1.3 WebSocket on the LAN.
+   over a TLS 1.3 WebSocket, on the LAN or over Tailscale.
 2. **Local link**: each wrapper (`agy-pocket run`) and the CLI talk to the
    daemon over a Unix socket.
 
@@ -39,7 +39,7 @@ agypocket://pair?v=1&name=<mac name>&addrs=<ip:port>,<ip:port>&fp=<pin>&t=<token
 | --- | --- |
 | `v` | protocol version, `1` |
 | `name` | the Mac's display name, percent-encoded UTF-8 (a space is `%20`; the daemon never writes `+`) |
-| `addrs` | comma-separated `ipv4:port` candidates (the Mac's LAN addresses) |
+| `addrs` | comma-separated `ipv4:port` candidates, in the order of [Addresses](#addresses) |
 | `fp` | certificate pin: base64url, no padding, of SHA-256 over the cert DER (43 chars) |
 | `t` | pairing token: 32 random bytes, base64url, no padding (43 chars). Single use, valid 10 minutes |
 
@@ -49,8 +49,50 @@ Example:
 agypocket://pair?v=1&name=Studio%20Mac&addrs=192.168.1.20:47347,10.0.0.5:47347&fp=q3uS0n2x8P0r5s2u9DkqQ6m3W1yQxQv1kR0bZ8eYJ0A&t=Zm9vYmFyYmF6cXV4cXV1eHF1dXhxdXV4cXV1eHF1dXg
 ```
 
-The phone tries each address in order and keeps the first one that connects
+The phone tries the addresses as described in
+[Reaching the Mac](#reaching-the-mac) and keeps the first one that connects
 and matches the pin.
+
+### Addresses
+
+The daemon advertises the IPv4 addresses of its interfaces that are up, not
+loopback and not link-local (169.254.0.0/16), in this order:
+
+1. RFC 1918 LAN addresses (10/8, 172.16/12, 192.168/16), `en0` first;
+2. Tailscale addresses (100.64.0.0/10);
+3. anything else.
+
+Tailscale is recognised only by that address range. The daemon never asks
+Tailscale (no CLI, no local API) and does no discovery. When the daemon binds
+one address (`bind` in `config.json`), that address is the only one. For
+tests, `agy-pocket daemon --advertise IP:PORT,...` replaces the list and
+`--name NAME` replaces the Mac name; see `agy-pocket --help`.
+
+The same list goes into every pairing link and every `welcome` (`addrs`), so
+a phone learns new addresses each time it connects, for example after the
+Mac's DHCP lease changed. The phone merges them into what it stored: the
+`welcome` list first, in the daemon's order, then the address that last
+worked if the list lacks it, then the older stored addresses, without
+duplicates, at most 8.
+
+### Reaching the Mac
+
+The phone tries every stored address of a Mac at once, Happy Eyeballs style.
+It starts the address that last worked, then the others in stored order,
+each about 250 ms after the one before (or at once when every attempt so far
+has failed). Each attempt has about 4 s to connect, finish TLS and open the
+WebSocket. The first attempt that finishes TLS with the matching pin and gets
+a `welcome` to its `hello` wins; the phone cancels the others. The pin check
+makes any address safe to try. An `error` that ends the race (see
+[Failures](#authentication)) stops all attempts. The phone races again on
+every reconnect and when its networks change.
+
+Android sends traffic over its default network, which may be mobile data
+when the Wi-Fi has no internet access. So the phone opens sockets for
+RFC 1918 and link-local addresses on a Wi-Fi or Ethernet network (preferring
+one whose subnet holds the address), even when Android has not validated it.
+For Tailscale and other addresses it uses the default network, which is
+Tailscale's VPN while Tailscale is on.
 
 ### Authentication
 
@@ -93,6 +135,10 @@ the user revokes it), `rate_limited`, `version`, `not_authenticated`,
 `bad_request`. After 10 failed `pair` or `hello` attempts from one IP address
 within 15 minutes, that address is blocked for 15 minutes (`rate_limited`).
 
+`revoked` and `auth_failed` mean the Mac no longer knows this phone. The phone
+marks that Mac "Removed by the Mac", stops reconnecting to it (no backoff
+loop) and offers to pair again. `version` stops reconnecting too.
+
 ```json
 {"type":"error","code":"token_used","message":"this pairing code was already used"}
 ```
@@ -105,6 +151,7 @@ within 15 minutes, that address is blocked for 15 minutes (`rate_limited`).
   "v": 1,
   "mac_id": "m_7Hc2Wq9ZsK4bNy0T",
   "mac_name": "Studio Mac",
+  "addrs": ["192.168.1.20:47347", "100.101.102.103:47347"],
   "epoch": "e_Lw0q8Rk2",
   "last_seq": 57,
   "sessions": [
@@ -129,6 +176,8 @@ within 15 minutes, that address is blocked for 15 minutes (`rate_limited`).
 resets its `ack` to 0 and discards its cached session list. `last_seq` is the
 newest `seq` the daemon has assigned. `sessions` holds only sessions that are
 still running, each with its current `state` and open `card` (or `null`).
+`addrs` is the daemon's current address list ([Addresses](#addresses)); a
+daemon from before M2 leaves it out.
 
 ### Events (Mac to phone, queued)
 
@@ -155,6 +204,15 @@ and drops any event whose `seq` it has already seen in this epoch.
 
 ```json
 {"type":"session_started","seq":51,"session":{"id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","cwd":"/Users/me/src/shop","project":"shop","started_at":1795955930322,"state":"starting","card":null}}
+```
+
+With `"resumed": true`, a session that was already running registered again
+after the daemon restarted (see [Wrapper session](#wrapper-session)): same
+`id` and `started_at`, with its current `state` and `card`. The phone shows
+it again without a "new session" alert.
+
+```json
+{"type":"session_started","seq":3,"resumed":true,"session":{"id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","cwd":"/Users/me/src/shop","project":"shop","started_at":1795955930322,"state":"card","card":{"id":"c3","kind":"command","title":"Command","question":"Run this command?","summary":"echo hello","detail":["Requesting permission for:","echo hello"],"options":[{"index":1,"label":"Yes, run command","highlighted":true,"write_in":false},{"index":4,"label":"No, cancel","highlighted":false,"write_in":false}],"write_in":false,"answer_open":false,"answer_text":null}}}
 ```
 
 **state**: the session's screen state changed.
@@ -279,33 +337,84 @@ characters appear once, and each takes two columns. Run fields:
 ### Input (phone to Mac)
 
 ```json
-{"type":"input","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","input":{"kind":"option","index":4}}
-{"type":"input","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","input":{"kind":"text","text":"Teal","submit":true}}
+{"type":"input","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","input":{"kind":"option","index":4,"card_id":"c3"}}
+{"type":"input","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","input":{"kind":"text","text":"Teal","submit":true,"card_id":"c4"}}
+{"type":"input","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","input":{"kind":"text","text":"Explain the diff","submit":true}}
 {"type":"input","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","input":{"kind":"key","key":"shift-tab"}}
 ```
 
 | `input.kind` | Fields | What the wrapper types |
 | --- | --- | --- |
-| `option` | `index` | the option's digit (agy confirms at once, no Enter). For a card without numbers (trust), or an index above 9, it moves the highlight with Up/Down and presses Enter. The deny path is the `No, ...` option's digit, never Esc. Both end the turn, but only the digit records a denial and gets agy's `ready for input` bell |
-| `text` | `text`, `submit` | If the open card has a write-in option, it first opens the write-in box (that option's digit) and waits for it. Then it types `text`, then Enter if `submit` is true. With no card open, the text goes into agy's input box |
+| `option` | `index`, `card_id` | the option's digit (agy confirms at once, no Enter). For a card without numbers (trust), or an index above 9, it moves the highlight with Up/Down and presses Enter. The deny path is the `No, ...` option's digit, never Esc. Both end the turn, but only the digit records a denial and gets agy's `ready for input` bell |
+| `text` | `text`, `submit`, `card_id` when it answers a card's write-in box | If the open card has a write-in option, it first opens the write-in box (that option's digit) and waits for it. Then it types `text`, then Enter if `submit` is true. With no card open, the text goes into agy's input box. With a card open that has no write-in option, nothing is typed |
 | `key` | `key`: `enter`, `esc`, `up`, `down`, `left`, `right`, `tab`, `shift-tab`, `backspace`, `ctrl-c` | that key, encoded for agy's current keyboard mode (kitty `CSI u` forms for `esc` and `ctrl-c` when agy turned on kitty flag 1) |
+
+**Answers are tied to their card.** An `option`, and a `text` that answers a
+write-in box, carry the `card_id` of the card they answer. The input is
+applied only while that card is still the session's open card and nobody has
+answered it yet. Otherwise nothing is typed and the sender gets `error` with
+code `card_stale`, naming the session and the card:
+
+```json
+{"type":"error","code":"card_stale","message":"this card was already answered","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","card_id":"c3"}
+```
+
+Without the check, a late answer from a second phone (option 4) would type
+`4` into whatever agy shows next, possibly another card. The daemon refuses a
+`card_id` that is not the session's open card. The wrapper checks again,
+because only it knows whether the card was just answered by another phone or
+at the Mac's keyboard: the first answer it applies marks the card answered
+at once, before agy redraws. Choosing a write-in option only opens the text
+box, so it does not count as the answer; the `text` with `submit` that
+follows does. A card that agy still shows 3 s after an answer can be answered
+again (agy did not take the first one).
+
+The phone shows "Already answered" (on another device or at the Mac) and
+drops that card from its view until the next `card` event. Raw `key` input,
+and `text` sent while no card is open, are terminal keystrokes and are not
+gated. An `option` or `text` without `card_id` (an M1 phone) is not gated
+either.
 
 Input or `subscribe` for an unknown or ended session gets `error` with code
 `unknown_session` (it does not name the session). The connection stays open.
-After the `welcome`, only `revoked` is followed by a close. Other errors
-(`unknown_session`, `bad_request`) leave the connection open.
+After the `welcome`, only `revoked` and `unpaired` are followed by a close.
+Other errors (`unknown_session`, `card_stale`, `bad_request`) leave the
+connection open.
+
+### Forgetting a phone
+
+When the user forgets a Mac on the phone, the phone first sends, on its
+authenticated connection:
+
+```json
+{"type":"unpair"}
+```
+
+The daemon removes the device (as if revoked in the menu), replies, and
+closes the connection. Other connections of the same device get `revoked`.
+
+```json
+{"type":"unpaired"}
+```
+
+If the Mac cannot be reached, or does not reply within a few seconds, the
+phone forgets the Mac anyway. The Mac then keeps the phone in its list of
+paired phones until it is revoked from the menu (`Paired phones` >
+`Revoke ...`) or with `agy-pocket revoke`.
 
 ### Notifications (phone)
 
 | Event | Channel | Importance |
 | --- | --- | --- |
-| `session_started` | New session | default |
+| `session_started` (not `resumed`) | New session | default |
 | `card` (new `id` only) | Needs input | high |
-
-A card that the phone first sees in a `welcome` snapshot (its event was
-dropped from a full queue) may get a notification too; the M1 app does not
-notify for it.
 | `finished` | Finished | default |
+
+Each session has at most one alert; a later one replaces it. `card_resolved`
+removes a "needs input" alert, and `session_ended` removes the session's
+alert of any kind. A card that the phone first sees in a `welcome` snapshot
+(its event was dropped from a full queue) may get a notification too; the
+app does not notify for it.
 
 ## 2. Local link (Unix socket)
 
@@ -323,14 +432,42 @@ The wrapper opens the socket and sends:
 
 Then it sends `state`, `card`, `card_resolved`, `finished`, `screen` and
 `session_ended` messages in the phone-link shapes above, without `seq` (the
-daemon assigns it). The daemon sends phone input down as:
+daemon assigns it). The daemon sends phone input down with a request number:
 
 ```json
-{"type":"input","input":{"kind":"option","index":2}}
+{"type":"input","input":{"kind":"option","index":2,"card_id":"c4"},"req":7}
+```
+
+The wrapper answers every `input` that has a `req` with `input_result`.
+`error` is absent when the input was applied, and `card_stale` when it named
+a card that is not the open, unanswered one (nothing was typed). The daemon
+passes a `card_stale` on to the phone that sent the input.
+
+```json
+{"type":"input_result","req":7}
+{"type":"input_result","req":8,"error":"card_stale"}
 ```
 
 If the socket closes before `session_ended`, the daemon ends the session with
-`exit_code: null`.
+`exit_code: null`, unless the wrapper has already registered the same session
+on a new connection.
+
+**Reconnecting.** If the daemon goes away while agy runs (the menu-bar app
+quit, crashed or restarted), agy keeps running. The wrapper tries to connect
+again after 0.5 s, doubling the wait up to 5 s, and never gives up. On
+reconnect it sends `wrapper_hello` again with the same session `id`,
+`started_at`, its current `state` and `card`, and `"resumed": true`, then the
+current `screen`. Events that happened while no daemon was running are not
+replayed; the hello carries the state that matters. The daemon announces the
+session with a `session_started` that has `"resumed": true`.
+
+```json
+{"type":"wrapper_hello","v":1,"resumed":true,"session":{"id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","cwd":"/Users/me/src/shop","project":"shop","started_at":1795955930322,"state":"working","card":null}}
+```
+
+A wrapper that started while no daemon was running `exec`s agy directly (see
+the top of `wrapper.rs`), so that agy never shows up on the phone, even after
+the daemon starts. Run `agy` again once the app runs.
 
 ### Control commands (CLI)
 

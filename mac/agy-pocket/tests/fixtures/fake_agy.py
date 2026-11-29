@@ -8,6 +8,9 @@ BEL + OSC 9 "ready for input", and exits with status 3.
 
 With argv[1] == "--env LOG", it writes its environment as JSON and exits 0.
 With "--winch LOG", it logs its PTY size, waits for SIGWINCH and logs it again.
+With "--linger LOG", it behaves as the default but, after the first input,
+keeps reading for 1.5 s and logs everything that arrived, so a test can check
+that a second answer typed nothing.
 """
 import json
 import os
@@ -39,7 +42,8 @@ if sys.argv[1] == "--winch":
         f.write(size() + "\n")
     sys.exit(0)
 
-log = sys.argv[1]
+linger = sys.argv[1] == "--linger"
+log = sys.argv[2] if linger else sys.argv[1]
 fd = sys.stdin.fileno()
 tty.setraw(fd)
 RULE = "─" * 120
@@ -74,9 +78,20 @@ time.sleep(0.5)
 out("\x07\x1b]9;Antigravity CLI needs tool confirmation\x07")
 frame(card)
 got = os.read(fd, 64)
+frame(working)
+if linger:
+    import select
+
+    deadline = time.time() + 1.5
+    while True:
+        left = deadline - time.time()
+        if left <= 0:
+            break
+        ready, _, _ = select.select([fd], [], [], left)
+        if ready:
+            got += os.read(fd, 64)
 with open(log, "wb") as f:
     f.write(got)
-frame(working)
 time.sleep(0.5)
 out("\x07\x1b]9;Antigravity CLI is ready for input\x07")
 frame(idle)

@@ -4,6 +4,11 @@
 //! agy runs unmodified: same arguments, the inherited environment untouched,
 //! the current directory. If the daemon is not reachable, the wrapper `exec`s
 //! the real agy instead, so `agy` keeps working without agy-pocket.
+//!
+//! If the daemon goes away later (the menu-bar app quit or restarted), agy
+//! keeps running and the wrapper reconnects with backoff, without giving up.
+//! On reconnect it registers the same session id again with its start time,
+//! current state, card and screen.
 
 use std::ffi::{OsStr, OsString};
 use std::fs::File;
@@ -148,36 +153,119 @@ impl Drop for RawMode {
     }
 }
 
+/// First wait before reconnecting to a daemon that went away.
+pub const RECONNECT_MIN: Duration = Duration::from_millis(500);
+/// The wait doubles up to this, and the wrapper keeps trying.
+pub const RECONNECT_MAX: Duration = Duration::from_secs(5);
+
 enum Ev {
     Output(Vec<u8>),
     OutputClosed,
-    Input(Input),
-    DaemonGone,
+    /// Phone input from daemon connection `link`, with the daemon's `req`.
+    Input {
+        input: Input,
+        req: Option<u64>,
+        link: u64,
+    },
+    /// Daemon connection `link` closed.
+    DaemonGone(u64),
     Resize,
     Signal(i32),
     Exit(i32),
 }
 
+/// Reconnect delays: `RECONNECT_MIN`, doubling to `RECONNECT_MAX`.
+#[derive(Debug)]
+pub struct Retry {
+    delay: Duration,
+}
+
+impl Default for Retry {
+    fn default() -> Self {
+        Retry {
+            delay: RECONNECT_MIN,
+        }
+    }
+}
+
+impl Retry {
+    /// The wait before the next attempt.
+    pub fn next_delay(&mut self) -> Duration {
+        let d = self.delay;
+        self.delay = (self.delay * 2).min(RECONNECT_MAX);
+        d
+    }
+
+    pub fn reset(&mut self) {
+        self.delay = RECONNECT_MIN;
+    }
+}
+
 /// The daemon connection. The session is registered lazily, on the first
 /// state change away from `starting`: `agy --version`, `agy -p` and other
 /// runs that never draw agy's UI do not become sessions (or notifications).
+/// Once registered, it is registered again after every reconnect.
 struct DaemonLink {
+    socket: PathBuf,
+    /// Id, cwd, project and start time; state and card are filled in when a
+    /// hello is sent.
+    session: SessionInfo,
     stream: Option<UnixStream>,
-    hello: Option<LocalMsg>,
+    /// Counts connections, so a reader thread of an old one is ignored.
+    generation: u64,
+    registered: bool,
+    /// A hello went out on some connection before (the next one resumes).
+    hello_sent: bool,
     held: Vec<LocalMsg>,
+    retry: Retry,
+    retry_at: Option<Instant>,
+    events: mpsc::Sender<Ev>,
 }
 
 impl DaemonLink {
+    fn new(socket: PathBuf, session: SessionInfo, events: mpsc::Sender<Ev>) -> DaemonLink {
+        DaemonLink {
+            socket,
+            session,
+            stream: None,
+            generation: 0,
+            registered: false,
+            hello_sent: false,
+            held: Vec::new(),
+            retry: Retry::default(),
+            retry_at: None,
+            events,
+        }
+    }
+
+    /// Use `stream` as the daemon connection, with a thread reading phone
+    /// input from it.
+    fn attach(&mut self, stream: UnixStream) -> io::Result<()> {
+        let reader = stream.try_clone()?;
+        self.generation += 1;
+        spawn_daemon_reader(reader, self.generation, self.events.clone());
+        self.stream = Some(stream);
+        self.retry_at = None;
+        Ok(())
+    }
+
     fn report(&mut self, msg: LocalMsg) {
-        if self.hello.is_none() {
+        if self.registered {
             self.send(&msg);
             return;
         }
         match msg {
             LocalMsg::State { .. } => {
-                if let Some(hello) = self.hello.take() {
-                    self.send(&hello);
+                self.registered = true;
+                if self.stream.is_none() {
+                    // The daemon went away before agy drew its UI: the next
+                    // connection registers the session with its state then.
+                    self.held.clear();
+                    self.retry_at = Some(Instant::now());
+                    return;
                 }
+                let hello = self.hello(None);
+                self.send(&hello);
                 for m in std::mem::take(&mut self.held) {
                     self.send(&m);
                 }
@@ -192,6 +280,23 @@ impl DaemonLink {
         }
     }
 
+    /// The `wrapper_hello` for the session: as it started (`engine` None, the
+    /// first registration) or as it is now.
+    fn hello(&mut self, engine: Option<&Engine>) -> LocalMsg {
+        let mut session = self.session.clone();
+        if let Some(e) = engine {
+            session.state = e.state();
+            session.card = e.card().cloned();
+        }
+        let resumed = self.hello_sent;
+        self.hello_sent = true;
+        LocalMsg::WrapperHello {
+            v: PROTOCOL_VERSION,
+            session,
+            resumed,
+        }
+    }
+
     fn send(&mut self, msg: &LocalMsg) {
         let Some(s) = self.stream.as_mut() else {
             return;
@@ -199,10 +304,57 @@ impl DaemonLink {
         let mut line = serde_json::to_string(msg).expect("serialises");
         line.push('\n');
         if s.write_all(line.as_bytes()).is_err() {
-            // The daemon went away: keep running agy, just stop reporting.
-            self.stream = None;
+            // The daemon went away: keep running agy, and reconnect.
+            self.lost(self.generation);
         }
     }
+
+    /// Connection `generation` broke. Messages until the next connection are
+    /// dropped: the hello after it carries the state that matters.
+    fn lost(&mut self, generation: u64) {
+        if generation != self.generation || self.stream.is_none() {
+            return;
+        }
+        self.stream = None;
+        if self.registered {
+            self.retry_at = Some(Instant::now() + self.retry.next_delay());
+        }
+    }
+
+    /// Reconnect when it is time to: register the session again with its
+    /// current state, card and screen.
+    fn tick(&mut self, engine: &Engine) {
+        let Some(at) = self.retry_at else {
+            return;
+        };
+        if self.stream.is_some() || !self.registered || Instant::now() < at {
+            return;
+        }
+        let attached = UnixStream::connect(&self.socket).and_then(|s| self.attach(s));
+        if attached.is_ok() {
+            self.retry.reset();
+            let hello = self.hello(Some(engine));
+            self.send(&hello);
+            self.send(&engine.screen_msg());
+        } else {
+            self.retry_at = Some(Instant::now() + self.retry.next_delay());
+        }
+    }
+}
+
+/// Read phone input from the daemon until the connection closes.
+fn spawn_daemon_reader(stream: UnixStream, link: u64, tx: mpsc::Sender<Ev>) {
+    std::thread::spawn(move || {
+        for line in BufReader::new(stream).lines() {
+            let Ok(line) = line else { break };
+            if let Ok(LocalMsg::Input { input, req }) = serde_json::from_str::<LocalMsg>(&line) {
+                if tx.send(Ev::Input { input, req, link }).is_err() {
+                    return;
+                }
+            }
+        }
+        let _ = tx.send(Ev::DaemonGone(link));
+    });
 }
 
 /// Run the wrapper. Returns agy's exit code.
@@ -258,14 +410,6 @@ fn run_wrapped(real: &Path, opts: RunOptions, stream: UnixStream) -> io::Result<
         card: None,
     };
     let sid = session.id.clone();
-    let mut link = DaemonLink {
-        stream: Some(stream.try_clone()?),
-        hello: Some(LocalMsg::WrapperHello {
-            v: PROTOCOL_VERSION,
-            session,
-        }),
-        held: Vec::new(),
-    };
 
     let (master, slave) = openpty(cols, rows)?;
     let mut cmd = Command::new(real);
@@ -311,6 +455,8 @@ fn run_wrapped(real: &Path, opts: RunOptions, stream: UnixStream) -> io::Result<
     let master = File::from(master);
     let writer = Arc::new(Mutex::new(master.try_clone()?));
     let (tx, rx) = mpsc::channel::<Ev>();
+    let mut link = DaemonLink::new(opts.socket.clone(), session, tx.clone());
+    link.attach(stream)?;
 
     // agy -> terminal (unchanged) and -> engine.
     {
@@ -351,22 +497,6 @@ fn run_wrapped(real: &Path, opts: RunOptions, stream: UnixStream) -> io::Result<
                     }
                 }
             }
-        });
-    }
-    // Daemon -> phone input.
-    {
-        let tx = tx.clone();
-        let reader = BufReader::new(stream);
-        std::thread::spawn(move || {
-            for line in reader.lines() {
-                let Ok(line) = line else { break };
-                if let Ok(LocalMsg::Input { input }) = serde_json::from_str::<LocalMsg>(&line) {
-                    if tx.send(Ev::Input(input)).is_err() {
-                        return;
-                    }
-                }
-            }
-            let _ = tx.send(Ev::DaemonGone);
         });
     }
     // Signals: SIGWINCH resizes; SIGTERM/SIGHUP are passed on to agy.
@@ -424,8 +554,24 @@ fn run_wrapped(real: &Path, opts: RunOptions, stream: UnixStream) -> io::Result<
         match rx.recv_timeout(Duration::from_millis(10)) {
             Ok(Ev::Output(bytes)) => handle_out(engine.on_output(&bytes, now()), &mut link),
             Ok(Ev::OutputClosed) => output_closed = true,
-            Ok(Ev::Input(input)) => handle_out(engine.on_input(input, now()), &mut link),
-            Ok(Ev::DaemonGone) => link.stream = None,
+            Ok(Ev::Input {
+                input,
+                req,
+                link: generation,
+            }) => {
+                let error = match engine.on_input(input, now()) {
+                    Ok(outs) => {
+                        handle_out(outs, &mut link);
+                        None
+                    }
+                    Err(rejected) => Some(rejected.code().to_string()),
+                };
+                // Only the connection that asked knows this req.
+                if let Some(req) = req.filter(|_| generation == link.generation) {
+                    link.send(&LocalMsg::InputResult { req, error });
+                }
+            }
+            Ok(Ev::DaemonGone(generation)) => link.lost(generation),
             Ok(Ev::Resize) => {
                 if let Some((c, r)) = winsize(1).or_else(|| winsize(0)) {
                     set_winsize(master_fd, c, r);
@@ -444,6 +590,7 @@ fn run_wrapped(real: &Path, opts: RunOptions, stream: UnixStream) -> io::Result<
             Err(RecvTimeoutError::Disconnected) => break,
         }
         handle_out(engine.on_tick(now()), &mut link);
+        link.tick(&engine);
         if let Some(code) = exit_code {
             // Drain agy's last output before reporting the end.
             if output_closed || exit_deadline.is_some_and(|d| Instant::now() >= d) {
@@ -465,6 +612,15 @@ fn run_wrapped(real: &Path, opts: RunOptions, stream: UnixStream) -> io::Result<
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn reconnect_backoff_grows_to_five_seconds_and_resets() {
+        let mut r = Retry::default();
+        let waits: Vec<u128> = (0..7).map(|_| r.next_delay().as_millis()).collect();
+        assert_eq!(waits, [500, 1000, 2000, 4000, 5000, 5000, 5000]);
+        r.reset();
+        assert_eq!(r.next_delay(), RECONNECT_MIN);
+    }
 
     #[test]
     fn resolve_skips_self_and_non_executables() {
