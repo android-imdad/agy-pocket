@@ -345,15 +345,27 @@ characters appear once, and each takes two columns. Run fields:
 
 | `input.kind` | Fields | What the wrapper types |
 | --- | --- | --- |
-| `option` | `index`, `card_id` | the option's digit (agy confirms at once, no Enter). For a card without numbers (trust), or an index above 9, it moves the highlight with Up/Down and presses Enter. The deny path is the `No, ...` option's digit, never Esc. Both end the turn, but only the digit records a denial and gets agy's `ready for input` bell |
-| `text` | `text`, `submit`, `card_id` when it answers a card's write-in box | If the open card has a write-in option, it first opens the write-in box (that option's digit) and waits for it. Then it types `text`, then Enter if `submit` is true. With no card open, the text goes into agy's input box. With a card open that has no write-in option, nothing is typed |
+| `option` | `index`, `card_id` (required) | the option's digit (agy confirms at once, no Enter). For a card without numbers (trust), or an index above 9, it moves the highlight with Up/Down and presses Enter. The deny path is the `No, ...` option's digit, never Esc. Both end the turn, but only the digit records a denial and gets agy's `ready for input` bell |
+| `text` | `text`, `submit`; `card_id` (required) when it answers a card's write-in box | If the open card has a write-in option, it first opens the write-in box (that option's digit) and waits for it. Then it types `text`, then Enter if `submit` is true. With no card open, the text goes into agy's input box. With a card open that has no write-in option, nothing is typed |
 | `key` | `key`: `enter`, `esc`, `up`, `down`, `left`, `right`, `tab`, `shift-tab`, `backspace`, `ctrl-c` | that key, encoded for agy's current keyboard mode (kitty `CSI u` forms for `esc` and `ctrl-c` when agy turned on kitty flag 1) |
 
 **Answers are tied to their card.** An `option`, and a `text` that answers a
-write-in box, carry the `card_id` of the card they answer. The input is
-applied only while that card is still the session's open card and nobody has
-answered it yet. Otherwise nothing is typed and the sender gets `error` with
-code `card_stale`, naming the session and the card:
+write-in box, must carry the `card_id` of the card they answer:
+
+- An `option` without `card_id` is refused with `error` code
+  `card_required`, whether or not a card is open. So is a `text` without
+  `card_id` while the open card has a write-in option (or its write-in box is
+  open). Nothing is typed.
+- With `card_id`, the input is applied only while that card is still the
+  session's open card and nobody has answered it yet. Otherwise nothing is
+  typed and the sender gets `error` with code `card_stale`.
+
+Both errors name the session; `card_stale` also names the card the input
+named:
+
+```json
+{"type":"error","code":"card_required","message":"an answer must name its card (card_id)","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3"}
+```
 
 ```json
 {"type":"error","code":"card_stale","message":"this card was already answered","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","card_id":"c3"}
@@ -370,16 +382,15 @@ still shows 3 s after an answer can be answered again (agy did not take the
 first one).
 
 The phone shows `Already answered on another device or at the Mac` and drops
-that card from its view until the next `card` event. Raw `key` input,
-and `text` sent while no card is open, are terminal keystrokes and are not
-gated. An `option` or `text` without `card_id` (an M1 phone) is not gated
-either.
+that card from its view until the next `card` event. Raw `key` input, and
+`text` sent while no write-in card is open, are terminal keystrokes: they
+need no `card_id` and are not gated.
 
 Input or `subscribe` for an unknown or ended session gets `error` with code
 `unknown_session` (it does not name the session). The connection stays open.
 After the `welcome`, only `revoked` and `unpaired` are followed by a close.
-Other errors (`unknown_session`, `card_stale`, `bad_request`) leave the
-connection open.
+Other errors (`unknown_session`, `card_required`, `card_stale`,
+`bad_request`) leave the connection open.
 
 ### Forgetting a phone
 
@@ -439,9 +450,10 @@ daemon assigns it). The daemon sends phone input down with a request number:
 ```
 
 The wrapper answers every `input` that has a `req` with `input_result`.
-`error` is absent when the input was applied, and `card_stale` when it named
-a card that is not the open, unanswered one (nothing was typed). The daemon
-passes a `card_stale` on to the phone that sent the input.
+`error` is absent when the input was applied. It is `card_required` for a
+card answer without `card_id`, and `card_stale` when the input named a card
+that is not the open, unanswered one; in both cases nothing was typed. The
+daemon passes the error on to the phone that sent the input.
 
 ```json
 {"type":"input_result","req":7}

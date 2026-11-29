@@ -101,6 +101,7 @@ struct PendingInput {
 enum InputError {
     UnknownSession,
     CardStale,
+    CardRequired,
 }
 
 type ChangeFn = Arc<dyn Fn() + Send + Sync>;
@@ -127,10 +128,17 @@ fn error_json(code: &str, message: &str) -> String {
     serde_json::to_string(&ServerMsg::error(code, message)).expect("serialises")
 }
 
-fn card_stale_json(session_id: &str, card_id: Option<String>) -> String {
+/// The `error` for refused input (`card_stale`, `card_required`, or a code
+/// from the wrapper), naming the session and the card the input named.
+fn input_error_json(code: &str, session_id: &str, card_id: Option<String>) -> String {
+    let message = match code {
+        "card_stale" => "this card was already answered",
+        "card_required" => "an answer must name its card (card_id)",
+        _ => "the Mac refused this input",
+    };
     serde_json::to_string(&ServerMsg::Error {
-        code: "card_stale".into(),
-        message: "this card was already answered".into(),
+        code: code.into(),
+        message: message.into(),
         session_id: Some(session_id.to_string()),
         card_id,
     })
@@ -313,13 +321,27 @@ impl Hub {
         true
     }
 
-    /// Forward phone input to the session's wrapper. An answer naming a card
-    /// that is not the session's open card is refused here; the wrapper,
-    /// which knows whether the card was already answered, checks again.
+    /// Forward phone input to the session's wrapper. Refused here: a card
+    /// answer without `card_id` (an option, or text while a write-in card is
+    /// open), and one naming a card that is not the session's open card. The
+    /// wrapper, which knows whether the card was already answered, checks
+    /// again.
     fn input(&mut self, conn_id: u64, sid: &str, input: Input) -> Result<(), InputError> {
         let Some(s) = self.sessions.get(sid) else {
             return Err(InputError::UnknownSession);
         };
+        let write_in_open = s
+            .info
+            .card
+            .as_ref()
+            .is_some_and(|c| c.write_in || c.answer_open);
+        match &input {
+            Input::Option { card_id: None, .. } => return Err(InputError::CardRequired),
+            Input::Text { card_id: None, .. } if write_in_open => {
+                return Err(InputError::CardRequired)
+            }
+            _ => {}
+        }
         let card_id = input.card_id().map(str::to_string);
         if let Some(id) = &card_id {
             if s.info.card.as_ref().map(|c| &c.id) != Some(id) {
@@ -360,12 +382,8 @@ impl Hub {
             return;
         }
         if let (Some(code), Some(c)) = (error, self.conns.get(&p.conn_id)) {
-            let json = if code == "card_stale" {
-                card_stale_json(sid, p.card_id)
-            } else {
-                error_json(&code, "the Mac refused this input")
-            };
-            let _ = c.tx.send(WsOut::Text(json));
+            let _ =
+                c.tx.send(WsOut::Text(input_error_json(&code, sid, p.card_id)));
         }
     }
 
@@ -682,7 +700,12 @@ impl Handle {
                         )));
                     }
                     Err(InputError::CardStale) => {
-                        let _ = tx.send(WsOut::Text(card_stale_json(&session_id, card_id)));
+                        let json = input_error_json("card_stale", &session_id, card_id);
+                        let _ = tx.send(WsOut::Text(json));
+                    }
+                    Err(InputError::CardRequired) => {
+                        let json = input_error_json("card_required", &session_id, None);
+                        let _ = tx.send(WsOut::Text(json));
                     }
                 }
             }

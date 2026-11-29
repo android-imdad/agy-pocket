@@ -69,7 +69,16 @@ async fn card_answered_from_phone() {
         .arg(h.socket_path())
         .arg("--agy")
         .arg(&agy)
-        .args(["--no-caffeinate", "--headless", "--size", "120x40", "--"])
+        // --linger: agy logs everything typed for 1.5 s after the first
+        // input, so a refused answer that typed anything would show.
+        .args([
+            "--no-caffeinate",
+            "--headless",
+            "--size",
+            "120x40",
+            "--",
+            "--linger",
+        ])
         .arg(&log)
         .current_dir(tmp.path())
         .stdin(Stdio::piped())
@@ -116,9 +125,17 @@ async fn card_answered_from_phone() {
     assert_eq!(screen["rows"], 40);
     assert_eq!(screen["lines"].as_array().unwrap().len(), 40);
 
-    // Deny with the "No" digit.
+    // An answer without its card id is refused, and nothing is typed.
     phone
         .send(json!({"type":"input","session_id":sid,"input":{"kind":"option","index":2}}))
+        .await;
+    let err = phone.recv_type("error").await;
+    assert_eq!(err["code"], "card_required");
+    assert_eq!(err["session_id"], sid.as_str());
+
+    // Deny with the "No" digit.
+    phone
+        .send(json!({"type":"input","session_id":sid,"input":{"kind":"option","index":2,"card_id":c["id"]}}))
         .await;
     let resolved = phone.recv_type("card_resolved").await;
     assert_eq!(resolved["card_id"], c["id"]);
@@ -130,7 +147,7 @@ async fn card_answered_from_phone() {
     assert_eq!(
         std::fs::read(&log).unwrap(),
         b"2",
-        "agy got exactly the digit"
+        "agy got exactly the digit, nothing from the refused answer"
     );
 
     // Events carry increasing seq numbers.

@@ -7,8 +7,19 @@
 //!
 //! `listen` prints every message as one JSON line (screens are shortened to
 //! their text), and reads commands from the FIFO, one per line:
-//! `option N`, `text WORDS...`, `key NAME`, `subscribe`, `ack`. Commands act on
-//! the most recently started session.
+//!
+//! - `option N`: answer option N of the latest card, with its `card_id`.
+//! - `answer WORDS...`: answer the latest card's write-in box, with its
+//!   `card_id`.
+//! - `text WORDS...`: free text for agy's input box, without a card id.
+//! - `key NAME`, `subscribe`, `ack`.
+//!
+//! Commands act on the most recently started session: the newest one in the
+//! `welcome`, or the last `session_started`. The sim remembers the id of the
+//! latest `card` of that session and keeps it after `card_resolved`, so an
+//! `option` sent after someone else answered carries the stale id, the way
+//! a laggy phone's would, and gets `card_stale`. Before any card was seen,
+//! `option` goes without a card id and gets `card_required`.
 
 #[path = "../tests/common/mod.rs"]
 mod common;
@@ -93,6 +104,8 @@ async fn main() {
                 }
             });
             let mut session: Option<String> = None;
+            // The latest card of `session`; kept after card_resolved on purpose.
+            let mut card: Option<String> = None;
             let mut last_seq = 0u64;
             loop {
                 tokio::select! {
@@ -102,8 +115,25 @@ async fn main() {
                             // The FIFO reader may be parked in a blocking open().
                             std::process::exit(0);
                         };
-                        if v["type"] == "session_started" {
-                            session = v["session"]["id"].as_str().map(String::from);
+                        let id = |v: &Value| v.as_str().map(String::from);
+                        match v["type"].as_str() {
+                            Some("welcome") => {
+                                let newest = v["sessions"]
+                                    .as_array()
+                                    .and_then(|all| all.iter().max_by_key(|s| s["started_at"].as_u64()));
+                                if let Some(s) = newest {
+                                    session = id(&s["id"]);
+                                    card = id(&s["card"]["id"]);
+                                }
+                            }
+                            Some("session_started") => {
+                                session = id(&v["session"]["id"]);
+                                card = id(&v["session"]["card"]["id"]);
+                            }
+                            Some("card") if v["session_id"].as_str() == session.as_deref() => {
+                                card = id(&v["card"]["id"]);
+                            }
+                            _ => {}
                         }
                         if let Some(s) = v["seq"].as_u64() {
                             last_seq = s;
@@ -113,8 +143,15 @@ async fn main() {
                     Some(cmd) = rx.recv() => {
                         let Some(sid) = session.clone() else { continue };
                         let (verb, rest) = cmd.split_once(' ').unwrap_or((cmd.as_str(), ""));
+                        let with_card = |mut input: Value| {
+                            if let Some(c) = &card {
+                                input["card_id"] = json!(c);
+                            }
+                            json!({"type":"input","session_id":sid,"input":input})
+                        };
                         let msg = match verb {
-                            "option" => json!({"type":"input","session_id":sid,"input":{"kind":"option","index":rest.trim().parse::<u32>().unwrap_or(0)}}),
+                            "option" => with_card(json!({"kind":"option","index":rest.trim().parse::<u32>().unwrap_or(0)})),
+                            "answer" => with_card(json!({"kind":"text","text":rest,"submit":true})),
                             "text" => json!({"type":"input","session_id":sid,"input":{"kind":"text","text":rest,"submit":true}}),
                             "key" => json!({"type":"input","session_id":sid,"input":{"kind":"key","key":rest.trim()}}),
                             "subscribe" => json!({"type":"subscribe","session_id":sid}),

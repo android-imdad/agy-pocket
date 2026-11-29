@@ -16,11 +16,12 @@
 //! - Screens go out at most every `SCREEN_INTERVAL_MS`, and only on change.
 //! - Phone input becomes a queue of PTY writes, paced so agy sees separate
 //!   key events.
-//! - An answer that names its card (`card_id`) is applied only while that
+//! - Answers name their card (`card_id`) and are applied only while that
 //!   card is the open one and nobody has answered it yet. The first answer
 //!   marks the card answered at once, before agy redraws, so a second phone
 //!   answering the same card gets `card_stale` and types nothing into
-//!   whatever agy shows next.
+//!   whatever agy shows next. An option without `card_id`, or text without
+//!   one while a write-in card is open, is refused (`card_required`).
 
 use std::collections::VecDeque;
 
@@ -49,6 +50,9 @@ pub const ANSWER_HOLD_MS: u64 = 3000;
 pub enum Rejected {
     /// The input named a card that is no longer the open, unanswered one.
     CardStale,
+    /// A card answer without `card_id`: an option, or text while a write-in
+    /// card is open.
+    CardRequired,
 }
 
 impl Rejected {
@@ -56,6 +60,7 @@ impl Rejected {
     pub fn code(&self) -> &'static str {
         match self {
             Rejected::CardStale => "card_stale",
+            Rejected::CardRequired => "card_required",
         }
     }
 }
@@ -475,10 +480,23 @@ impl Engine {
     }
 
     /// Queue phone input. The writes go out from `on_tick` (and right away
-    /// for the first one). Input that names a card which is not the open,
-    /// unanswered one is refused with nothing written. Keys, and option or
-    /// text input without a card id, are ungated.
+    /// for the first one). Refused, with nothing written: an option without
+    /// a card id, text without one while a write-in card is open, and input
+    /// that names a card which is not the open, unanswered one. Keys, and
+    /// text while no write-in card is open, are terminal keystrokes and are
+    /// not gated.
     pub fn on_input(&mut self, input: Input, now: u64) -> Result<Vec<Out>, Rejected> {
+        let write_in_open = self
+            .parsed
+            .as_ref()
+            .is_some_and(|c| c.write_in || c.answer_open);
+        match &input {
+            Input::Option { card_id: None, .. } => return Err(Rejected::CardRequired),
+            Input::Text { card_id: None, .. } if write_in_open => {
+                return Err(Rejected::CardRequired)
+            }
+            _ => {}
+        }
         if let Some(card_id) = input.card_id() {
             self.check_card(card_id, now)?;
         }
@@ -893,5 +911,48 @@ mod tests {
             pty(&e.on_input(answer(&id, 1), 700 + ANSWER_HOLD_MS).unwrap()),
             b"1"
         );
+    }
+
+    fn question_frame() -> Vec<u8> {
+        let rule = "─".repeat(40);
+        format!(
+            "\x1b[H\x1b[2J\x1b[25;1H? Which colour?\x1b[27;1HQuestion\x1b[28;1H{rule}\x1b[30;1HQuestion 1/1: Which colour?\x1b[32;1H> 1. Blue\x1b[33;1H  2. Write-in...\x1b[39;1H  ↑/↓ Navigate · enter Select · esc Skip\x1b[40;1Hesc to cancel"
+        )
+        .into_bytes()
+    }
+
+    #[test]
+    fn card_answers_must_name_their_card() {
+        let mut e = Engine::new("s", 40, 40, false);
+        // No card open: an option still needs its card.
+        assert_eq!(e.on_input(Input::option(1), 0), Err(Rejected::CardRequired));
+        let id = open_card(&mut e);
+        assert_eq!(
+            e.on_input(Input::option(2), 600),
+            Err(Rejected::CardRequired)
+        );
+        assert!(!e.has_pending_input(), "nothing typed");
+        // The real answer still works afterwards.
+        assert_eq!(pty(&e.on_input(answer(&id, 2), 610).unwrap()), b"2");
+    }
+
+    #[test]
+    fn write_in_text_must_name_its_card() {
+        let mut e = Engine::new("s", 40, 40, false);
+        e.on_output(&working_frame(), 0);
+        run(&mut e, 0, 190);
+        e.on_output(&question_frame(), 200);
+        run(&mut e, 200, 500);
+        let card = e.card().expect("question open").clone();
+        assert!(card.write_in, "{card:?}");
+        let text = |card_id: Option<String>| Input::Text {
+            text: "Teal".into(),
+            submit: true,
+            card_id,
+        };
+        assert_eq!(e.on_input(text(None), 600), Err(Rejected::CardRequired));
+        assert!(!e.has_pending_input(), "nothing typed");
+        // With its card id it opens the write-in box (that option's digit) first.
+        assert_eq!(pty(&e.on_input(text(Some(card.id)), 700).unwrap()), b"2");
     }
 }

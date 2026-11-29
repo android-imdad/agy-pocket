@@ -80,15 +80,17 @@ pub enum Key {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Input {
-    /// Answer an option. `card_id` names the card it answers: the wrapper
-    /// applies it only while that card is still the open, unanswered one.
+    /// Answer an option. `card_id` names the card it answers and is
+    /// required: the wrapper applies the answer only while that card is
+    /// still the open, unanswered one, and refuses it without the id.
     Option {
         index: u32,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         card_id: Option<String>,
     },
-    /// Type text (and Enter when `submit`). With `card_id` it answers that
-    /// card's write-in box and is gated like an option.
+    /// Type text (and Enter when `submit`). Text that answers a write-in
+    /// box needs `card_id` and is gated like an option; text while no
+    /// write-in card is open goes to agy as typed.
     Text {
         text: String,
         submit: bool,
@@ -101,7 +103,8 @@ pub enum Input {
 }
 
 impl Input {
-    /// An option without a card id (protocol M1 phones). Tests use it.
+    /// An option without a card id, which the daemon and the wrapper refuse
+    /// (`card_required`). Tests use it.
     pub fn option(index: u32) -> Input {
         Input::Option {
             index,
