@@ -3,6 +3,8 @@ package io.github.androidimdad.agypocket.service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -31,6 +33,8 @@ class ConnectionService : LifecycleService() {
     private var running = false
     private var networkMonitor: NetworkMonitor? = null
     private val notificationState = ServiceNotificationState()
+    private val wakePolicy = ReconnectWakePolicy()
+    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
@@ -52,6 +56,19 @@ class ConnectionService : LifecycleService() {
         graph.hub.start()
         networkMonitor = NetworkMonitor(this) { dropExisting -> graph.hub.onNetworkChanged(dropExisting) }
             .also { it.start() }
+        // A Wi-Fi or Ethernet network came or went: race the addresses again if not connected.
+        graph.localNetworks.start { graph.hub.onNetworkChanged(dropExisting = false) }
+
+        // In deep Doze the CPU sleeps through a reconnect backoff; keep it awake for a
+        // bounded time per outage (see ReconnectWakePolicy).
+        wakeLock = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)
+            .apply { setReferenceCounted(false) }
+        lifecycleScope.launch {
+            graph.hub.reconnecting.collect { reconnecting ->
+                applyWake(wakePolicy.update(reconnecting, SystemClock.elapsedRealtime()))
+            }
+        }
 
         lifecycleScope.launch {
             combine(graph.hub.connectedCount, graph.store.records.map { it.size }) { connected, paired ->
@@ -65,6 +82,15 @@ class ConnectionService : LifecycleService() {
             graph.store.records.map { it.isEmpty() }.distinctUntilChanged().collect { empty ->
                 if (empty) stopSelf()
             }
+        }
+    }
+
+    private fun applyWake(decision: ReconnectWakePolicy.Decision) {
+        val lock = wakeLock ?: return
+        when (decision) {
+            is ReconnectWakePolicy.Decision.Acquire -> lock.acquire(decision.timeoutMillis)
+            ReconnectWakePolicy.Decision.Release -> if (lock.isHeld) lock.release()
+            ReconnectWakePolicy.Decision.Keep -> Unit
         }
     }
 
@@ -89,6 +115,9 @@ class ConnectionService : LifecycleService() {
     override fun onDestroy() {
         networkMonitor?.stop()
         networkMonitor = null
+        appGraph.localNetworks.stop()
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
         if (running) appGraph.hub.stop()
         running = false
         super.onDestroy()
@@ -96,6 +125,7 @@ class ConnectionService : LifecycleService() {
 
     companion object {
         private const val TAG = "ConnectionService"
+        private const val WAKE_LOCK_TAG = "agypocket:reconnect"
 
         fun start(context: Context) {
             ContextCompat.startForegroundService(context, Intent(context, ConnectionService::class.java))

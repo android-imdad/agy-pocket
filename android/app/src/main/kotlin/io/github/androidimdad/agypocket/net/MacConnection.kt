@@ -14,12 +14,17 @@ import io.github.androidimdad.agypocket.protocol.ProtocolJson
 import io.github.androidimdad.agypocket.protocol.Screen
 import io.github.androidimdad.agypocket.protocol.ServerMessage
 import io.github.androidimdad.agypocket.protocol.Subscribe
+import io.github.androidimdad.agypocket.protocol.Unpair
+import io.github.androidimdad.agypocket.protocol.Unpaired
 import io.github.androidimdad.agypocket.protocol.Unsubscribe
 import io.github.androidimdad.agypocket.protocol.Welcome
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -32,9 +37,11 @@ sealed interface LinkStatus {
     /** The connection service is not running. */
     data object Stopped : LinkStatus
 
+    /** Trying [addr] (the newest attempt of a race). */
     data class Connecting(val addr: HostPort) : LinkStatus
 
-    data class Connected(val addr: HostPort) : LinkStatus
+    /** Authenticated over [addr], on the network [via] names. */
+    data class Connected(val addr: HostPort, val via: Via = Via.NETWORK) : LinkStatus
 
     /** Waiting to retry after [problem]; the next attempt starts at [retryAtMillis]. */
     data class Waiting(val retryAtMillis: Long, val problem: LinkProblem?) : LinkStatus
@@ -49,12 +56,17 @@ sealed interface LinkStatus {
 /**
  * One authenticated WebSocket to one paired Mac, kept up with reconnects.
  *
- * Each attempt tries the Mac's addresses in order (last good one first). On open it
- * sends `hello` with the current `epoch` and `ack`, waits for `welcome`, then handles events:
- * duplicates (by `seq` within the epoch) are dropped, a new epoch resets the cursor,
- * and an `ack` goes back whenever the inbound queue drains. When every address fails
- * or a live link drops, it waits with [Backoff] (reset once a `welcome` arrives).
- * [reconnectNow] skips the wait, which is how network changes trigger a reconnect.
+ * Each attempt races the Mac's addresses, Happy Eyeballs style (PROTOCOL.md, Reaching the
+ * Mac): the last good one starts first, the others [Timing.staggerMillis] apart (or at
+ * once when every attempt so far failed), each with [Timing.openTimeoutMillis] to open.
+ * Every attempt checks the pin and sends `hello`; the first `welcome` wins and the other
+ * attempts are cancelled. [Dialer] picks the Android network for each address.
+ *
+ * On the winning link it handles events: duplicates (by `seq` within the epoch) are
+ * dropped, a new epoch resets the cursor, and an `ack` goes back whenever the inbound
+ * queue drains. When every address fails or a live link drops, it waits with [Backoff]
+ * (reset once a `welcome` arrives). [reconnectNow] skips the wait, which is how network
+ * changes trigger a new race.
  *
  * All methods except [send], [subscribe] and [unsubscribe] must be called from the
  * single-threaded [scope] the hub owns; the [Host] callbacks run there too.
@@ -69,10 +81,14 @@ class MacConnection(
     private val backoff: Backoff = Backoff(),
     private val timing: Timing = Timing(),
     private val clock: () -> Long = System::currentTimeMillis,
+    private val dialer: Dialer = Dialer.DEFAULT,
 ) {
     data class Timing(
-        val openTimeoutMillis: Long = 15_000,
-        val welcomeTimeoutMillis: Long = 15_000,
+        /** Per address: TCP connect, TLS with the pin check, and the WebSocket upgrade. */
+        val openTimeoutMillis: Long = 4_000,
+        val welcomeTimeoutMillis: Long = 10_000,
+        /** Gap between starting one address and the next. */
+        val staggerMillis: Long = 250,
         /** With no frame for this long after `welcome`, the replay is considered done. */
         val replayIdleMillis: Long = 2_000,
         /** The daemon blocks an address for 15 minutes after too many failures. */
@@ -81,7 +97,7 @@ class MacConnection(
 
     /** What the connection needs from the app to authenticate. */
     data class Credentials(
-        /** Addresses to try, in order. */
+        /** Addresses to try, last good first. */
         val addrs: List<HostPort>,
         val pin: String,
         val deviceId: String,
@@ -98,6 +114,9 @@ class MacConnection(
         suspend fun saveCursor(macId: String, epoch: String, ack: Long)
 
         suspend fun saveLastGoodAddr(macId: String, addr: HostPort)
+
+        /** The Mac's current address list, from `welcome`; merged into the stored one. */
+        suspend fun saveAdvertisedAddrs(macId: String, addrs: List<String>)
 
         suspend fun saveBlocked(macId: String, code: String)
 
@@ -128,11 +147,34 @@ class MacConnection(
         data class Blocked(val code: String) : AttemptResult
 
         data object RateLimited : AttemptResult
+
+        /** The Mac confirmed `unpair`: this phone is forgotten there. */
+        data object Unpaired : AttemptResult
+    }
+
+    /** One address's attempt in a race. */
+    private sealed interface Handshake {
+        data class Won(val link: LinkSocket, val addr: HostPort, val via: Via, val welcome: Welcome) : Handshake
+
+        data class Lost(val result: AttemptResult) : Handshake
+
+        /** Closes the link of a winner that came too late. */
+        fun dispose() {
+            if (this is Won) link.cancel()
+        }
+    }
+
+    private sealed interface RaceEvent {
+        data class Done(val handshake: Handshake) : RaceEvent
+
+        /** Time to start address [index], if it has not started yet. */
+        data class Stagger(val index: Int) : RaceEvent
     }
 
     private val cursor = EventCursor(initialEpoch, initialAck)
     private val kick = Channel<Unit>(Channel.CONFLATED)
     private var job: Job? = null
+    private var unpairWaiter: CompletableDeferred<Unit>? = null
 
     @Volatile
     private var currentLink: LinkSocket? = null
@@ -177,6 +219,17 @@ class MacConnection(
 
     fun unsubscribe(sessionId: String): Boolean = send(Unsubscribe(sessionId))
 
+    /**
+     * Asks the Mac to forget this phone. Returns true when it confirmed with `unpaired`
+     * within [timeoutMillis]; false when not connected, or no reply came.
+     */
+    suspend fun unpair(timeoutMillis: Long = 3_000): Boolean {
+        val waiter = CompletableDeferred<Unit>()
+        unpairWaiter = waiter
+        if (!send(Unpair)) return false
+        return withTimeoutOrNull(timeoutMillis) { waiter.await() } != null
+    }
+
     private suspend fun runLoop() {
         while (true) {
             val credentials = host.credentials(macId) ?: return
@@ -188,11 +241,9 @@ class MacConnection(
                 host.onStatus(macId, LinkStatus.Blocked(BLOCKED_SECRET_UNAVAILABLE))
                 return
             }
-            var result: AttemptResult = AttemptResult.Failed(LinkProblem.UNREACHABLE)
-            for (addr in credentials.addrs) {
-                host.onStatus(macId, LinkStatus.Connecting(addr))
-                result = attempt(addr, credentials, secret)
-                if (result !is AttemptResult.Failed) break
+            val result = when (val race = race(credentials, secret)) {
+                is Handshake.Won -> serve(race)
+                is Handshake.Lost -> race.result
             }
             when (result) {
                 is AttemptResult.Blocked -> {
@@ -200,6 +251,7 @@ class MacConnection(
                     host.onStatus(macId, LinkStatus.Blocked(result.code))
                     return
                 }
+                AttemptResult.Unpaired -> return
                 AttemptResult.RateLimited -> {
                     val wait = timing.rateLimitedWaitMillis
                     host.onStatus(macId, LinkStatus.RateLimited(clock() + wait))
@@ -218,15 +270,80 @@ class MacConnection(
         }
     }
 
-    private suspend fun attempt(addr: HostPort, credentials: Credentials, secret: String): AttemptResult {
-        val link = LinkSocket.open(baseClient, addr, credentials.pin)
-        currentLink = link
-        var ackDirty = false
+    /** Races every address; returns the winner, or why none won. */
+    private suspend fun race(credentials: Credentials, secret: String): Handshake = coroutineScope {
+        val addrs = credentials.addrs
+        if (addrs.isEmpty()) return@coroutineScope Handshake.Lost(AttemptResult.Failed(LinkProblem.UNREACHABLE))
+        val events = Channel<RaceEvent>(Channel.UNLIMITED)
+        var started = 0
+        var running = 0
+        val failures = ArrayList<AttemptResult>()
+
+        fun startNext() {
+            val addr = addrs[started++]
+            running++
+            host.onStatus(macId, LinkStatus.Connecting(addr))
+            launch {
+                val outcome = handshake(addr, credentials, secret)
+                if (events.trySend(RaceEvent.Done(outcome)).isFailure) outcome.dispose()
+            }
+            val next = started
+            if (next < addrs.size) {
+                launch {
+                    delay(timing.staggerMillis)
+                    events.trySend(RaceEvent.Stagger(next))
+                }
+            }
+        }
+
+        try {
+            startNext()
+            while (true) {
+                when (val event = events.receive()) {
+                    is RaceEvent.Stagger -> if (event.index == started && started < addrs.size) startNext()
+                    is RaceEvent.Done -> {
+                        running--
+                        when (val h = event.handshake) {
+                            is Handshake.Won -> return@coroutineScope h
+                            is Handshake.Lost -> {
+                                // Credentials are per device, not per address: no other address can help.
+                                if (h.result is AttemptResult.Blocked) return@coroutineScope h
+                                failures += h.result
+                                if (running == 0) {
+                                    if (started < addrs.size) {
+                                        startNext()
+                                    } else {
+                                        return@coroutineScope Handshake.Lost(summarise(failures))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            @Suppress("UNREACHABLE_CODE")
+            error("unreachable")
+        } finally {
+            // Cancel the other attempts, and close links that won after the winner.
+            events.close()
+            coroutineContext.cancelChildren()
+            while (true) {
+                val late = events.tryReceive().getOrNull() ?: break
+                if (late is RaceEvent.Done) late.handshake.dispose()
+            }
+        }
+    }
+
+    /** Opens [addr], checks the pin, sends `hello` and waits for `welcome`. */
+    private suspend fun handshake(addr: HostPort, credentials: Credentials, secret: String): Handshake {
+        val route = dialer.route(addr)
+        val link = LinkSocket.open(baseClient, addr, credentials.pin, route.socketFactory, timing.openTimeoutMillis)
+        var won = false
         try {
             when (val first = receive(link, timing.openTimeoutMillis)) {
-                null -> return AttemptResult.Failed(LinkProblem.TIMEOUT)
-                is WsSignal.Failure -> return AttemptResult.Failed(LinkSocket.classify(first.error))
-                is WsSignal.Closed, is WsSignal.Text -> return AttemptResult.Failed(LinkProblem.PROTOCOL)
+                null -> return lost(LinkProblem.TIMEOUT)
+                is WsSignal.Failure -> return lost(LinkSocket.classify(first.error))
+                is WsSignal.Closed, is WsSignal.Text -> return lost(LinkProblem.PROTOCOL)
                 WsSignal.Open -> Unit
             }
             // `epoch` and `ack` go together: the daemon applies the ack only when the epoch
@@ -239,75 +356,102 @@ class MacConnection(
                 epoch = epoch,
                 ack = if (epoch != null) cursor.ack else null,
             )
-            if (!link.send(ProtocolJson.encode(hello))) return AttemptResult.Failed(LinkProblem.DROPPED)
+            if (!link.send(ProtocolJson.encode(hello))) return lost(LinkProblem.DROPPED)
+            while (true) {
+                when (val signal = receive(link, timing.welcomeTimeoutMillis) ?: return lost(LinkProblem.PROTOCOL)) {
+                    WsSignal.Open -> Unit
+                    is WsSignal.Closed -> return lost(LinkProblem.PROTOCOL)
+                    is WsSignal.Failure -> return lost(LinkSocket.classify(signal.error))
+                    is WsSignal.Text -> {
+                        val message = try {
+                            ProtocolJson.decodeServer(signal.text)
+                        } catch (e: ProtocolException) {
+                            return lost(LinkProblem.PROTOCOL)
+                        }
+                        when (message) {
+                            is Welcome -> {
+                                won = true
+                                return Handshake.Won(link, addr, route.via, message)
+                            }
+                            is ErrorMessage -> return Handshake.Lost(
+                                when (message.code) {
+                                    ErrorCodes.AUTH_FAILED, ErrorCodes.REVOKED, ErrorCodes.VERSION ->
+                                        AttemptResult.Blocked(message.code)
+                                    ErrorCodes.RATE_LIMITED -> AttemptResult.RateLimited
+                                    else -> AttemptResult.Failed(LinkProblem.PROTOCOL)
+                                },
+                            )
+                            else -> Unit
+                        }
+                    }
+                }
+            }
+        } finally {
+            if (!won) link.cancel()
+        }
+    }
 
-            var welcomed = false
-            var caughtUp = false
-            var lastSeq = 0L
+    private fun lost(problem: LinkProblem) = Handshake.Lost(AttemptResult.Failed(problem))
+
+    /** The result of a race nobody won: rate limiting first, then the most specific problem. */
+    private fun summarise(failures: List<AttemptResult>): AttemptResult {
+        if (failures.any { it == AttemptResult.RateLimited }) return AttemptResult.RateLimited
+        val problems = failures.mapNotNull { (it as? AttemptResult.Failed)?.problem }
+        return AttemptResult.Failed(PROBLEM_ORDER.firstOrNull { it in problems } ?: LinkProblem.UNREACHABLE)
+    }
+
+    /** Handles the winning link from its `welcome` until it drops. */
+    private suspend fun serve(won: Handshake.Won): AttemptResult {
+        val link = won.link
+        currentLink = link
+        var ackDirty = false
+        try {
+            val welcome = won.welcome
+            val lastSeq = welcome.lastSeq
+            val epochChanged = cursor.onWelcome(welcome.epoch, lastSeq)
+            host.saveCursor(macId, welcome.epoch, cursor.ack)
+            host.onWelcome(macId, welcome, epochChanged)
+            authenticatedLink = link
+            backoff.reset()
+            host.onStatus(macId, LinkStatus.Connected(won.addr, won.via))
+            host.saveLastGoodAddr(macId, won.addr)
+            if (welcome.addrs.isNotEmpty()) host.saveAdvertisedAddrs(macId, welcome.addrs)
+            host.subscriptions(macId).forEach { link.send(ProtocolJson.encode(Subscribe(it))) }
+            var caughtUp = cursor.ack >= lastSeq
+            if (caughtUp) host.onCaughtUp(macId)
+
             var pending: WsSignal? = null
             while (true) {
-                val signal = pending ?: receive(
-                    link,
-                    when {
-                        !welcomed -> timing.welcomeTimeoutMillis
-                        !caughtUp -> timing.replayIdleMillis
-                        else -> NO_TIMEOUT
-                    },
-                )
+                val signal = pending ?: receive(link, if (caughtUp) NO_TIMEOUT else timing.replayIdleMillis)
                 pending = null
                 if (signal == null) {
-                    if (!welcomed) return AttemptResult.Failed(LinkProblem.PROTOCOL)
                     caughtUp = true
                     host.onCaughtUp(macId)
                     continue
                 }
                 when (signal) {
                     WsSignal.Open -> Unit
-                    is WsSignal.Closed ->
-                        return if (welcomed) AttemptResult.Dropped else AttemptResult.Failed(LinkProblem.PROTOCOL)
-                    is WsSignal.Failure ->
-                        return if (welcomed) {
-                            AttemptResult.Dropped
-                        } else {
-                            AttemptResult.Failed(LinkSocket.classify(signal.error))
-                        }
+                    is WsSignal.Closed, is WsSignal.Failure -> return AttemptResult.Dropped
                     is WsSignal.Text -> {
                         val message: ServerMessage? = try {
                             ProtocolJson.decodeServer(signal.text)
                         } catch (e: ProtocolException) {
-                            if (!welcomed) return AttemptResult.Failed(LinkProblem.PROTOCOL)
                             null // A malformed frame on a live link is skipped.
                         }
                         when (message) {
-                            null, is Paired -> Unit
-                            is Welcome -> if (!welcomed) {
-                                welcomed = true
-                                lastSeq = message.lastSeq
-                                val epochChanged = cursor.onWelcome(message.epoch, message.lastSeq)
-                                host.saveCursor(macId, message.epoch, cursor.ack)
-                                host.onWelcome(macId, message, epochChanged)
-                                authenticatedLink = link
-                                backoff.reset()
-                                host.onStatus(macId, LinkStatus.Connected(addr))
-                                host.saveLastGoodAddr(macId, addr)
-                                host.subscriptions(macId).forEach { link.send(ProtocolJson.encode(Subscribe(it))) }
-                                if (cursor.ack >= lastSeq) {
-                                    caughtUp = true
-                                    host.onCaughtUp(macId)
-                                }
+                            null, is Paired, is Welcome -> Unit
+                            Unpaired -> {
+                                unpairWaiter?.complete(Unit)
+                                return AttemptResult.Unpaired
                             }
                             is ErrorMessage -> when (message.code) {
                                 ErrorCodes.AUTH_FAILED, ErrorCodes.REVOKED, ErrorCodes.VERSION ->
                                     return AttemptResult.Blocked(message.code)
                                 ErrorCodes.RATE_LIMITED -> return AttemptResult.RateLimited
-                                else -> if (welcomed) {
-                                    host.onServerError(macId, message)
-                                } else {
-                                    return AttemptResult.Failed(LinkProblem.PROTOCOL)
-                                }
+                                else -> host.onServerError(macId, message)
                             }
-                            is Screen -> if (welcomed) host.onScreen(macId, message)
-                            else -> if (welcomed && message is Event) {
+                            is Screen -> host.onScreen(macId, message)
+                            else -> if (message is Event) {
                                 if (cursor.accept(message.seq)) {
                                     host.onEvent(macId, message, replayed = !caughtUp)
                                     ackDirty = true
@@ -355,5 +499,15 @@ class MacConnection(
         const val BLOCKED_SECRET_UNAVAILABLE = "secret_unavailable"
 
         private const val NO_TIMEOUT = Long.MAX_VALUE
+
+        /** Most specific first: a pin mismatch says more than "unreachable". */
+        private val PROBLEM_ORDER = listOf(
+            LinkProblem.PIN_MISMATCH,
+            LinkProblem.PROTOCOL,
+            LinkProblem.TLS,
+            LinkProblem.TIMEOUT,
+            LinkProblem.DROPPED,
+            LinkProblem.UNREACHABLE,
+        )
     }
 }

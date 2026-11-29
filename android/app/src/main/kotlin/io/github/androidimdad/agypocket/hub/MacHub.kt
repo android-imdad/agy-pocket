@@ -5,11 +5,14 @@ import io.github.androidimdad.agypocket.data.MacRecord
 import io.github.androidimdad.agypocket.data.MacStore
 import io.github.androidimdad.agypocket.data.SealedSecret
 import io.github.androidimdad.agypocket.data.SecretBox
+import io.github.androidimdad.agypocket.net.AddressBook
+import io.github.androidimdad.agypocket.net.Dialer
 import io.github.androidimdad.agypocket.net.LinkStatus
 import io.github.androidimdad.agypocket.net.MacConnection
 import io.github.androidimdad.agypocket.net.PairingClient
 import io.github.androidimdad.agypocket.protocol.CardOpened
 import io.github.androidimdad.agypocket.protocol.CardResolved
+import io.github.androidimdad.agypocket.protocol.ErrorCodes
 import io.github.androidimdad.agypocket.protocol.ErrorMessage
 import io.github.androidimdad.agypocket.protocol.Event
 import io.github.androidimdad.agypocket.protocol.Finished
@@ -79,15 +82,20 @@ class MacHub(
     private val secrets: SecretBox,
     private val baseClient: OkHttpClient,
     private val notifier: Notifier,
+    /** Picks the Android network for each address (Wi-Fi for LAN addresses). */
+    private val dialer: Dialer = Dialer.DEFAULT,
+    /** Connection timings; tests shorten them. */
+    private val timing: MacConnection.Timing = MacConnection.Timing(),
 ) : MacConnection.Host {
 
     private val dispatcher = Dispatchers.Default.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
+    // The address list is not part of the key: it changes with every welcome, and each
+    // connection attempt reads the current one.
     private data class ConnectionKey(
         val deviceId: String,
         val pin: String,
-        val addrs: List<String>,
         val secret: SealedSecret,
         val blockedCode: String?,
     )
@@ -130,6 +138,11 @@ class MacHub(
 
     val connectedCount: Flow<Int> =
         statuses.map { all -> all.values.count { it is LinkStatus.Connected } }.distinctUntilChanged()
+
+    /** True while some Mac is disconnected and a reconnect is pending or running. */
+    val reconnecting: Flow<Boolean> =
+        statuses.map { all -> all.values.any { it is LinkStatus.Connecting || it is LinkStatus.Waiting } }
+            .distinctUntilChanged()
 
     val notices: SharedFlow<HubNotice> = noticeFlow.asSharedFlow()
 
@@ -208,11 +221,16 @@ class MacHub(
         val sealed = withContext(Dispatchers.IO) {
             secrets.seal(paired.deviceSecret, KeystoreSecretBox.aadFor(paired.macId, paired.deviceId))
         }
+        val addrs = AddressBook.merge(
+            stored = info.addrs.map { it.toString() },
+            advertised = success.welcome?.addrs.orEmpty(),
+            lastGood = success.addr.toString(),
+        )
         store.upsert(
             MacRecord(
                 macId = paired.macId,
                 macName = paired.macName.ifBlank { info.name },
-                addrs = info.addrs.map { it.toString() },
+                addrs = addrs,
                 pin = info.pin,
                 deviceId = paired.deviceId,
                 deviceSecret = sealed,
@@ -242,7 +260,7 @@ class MacHub(
         }
         for (record in records) {
             macNames[record.macId] = record.macName
-            val key = ConnectionKey(record.deviceId, record.pin, record.addrs, record.deviceSecret, record.blockedCode)
+            val key = ConnectionKey(record.deviceId, record.pin, record.deviceSecret, record.blockedCode)
             val existing = connections[record.macId]
             if (existing != null && existing.key == key) continue
             existing?.connection?.stop()
@@ -253,6 +271,8 @@ class MacHub(
                 host = this,
                 baseClient = baseClient,
                 scope = scope,
+                timing = timing,
+                dialer = dialer,
             )
             connections[record.macId] = Entry(connection, key)
             connection.start()
@@ -296,6 +316,10 @@ class MacHub(
     override suspend fun saveLastGoodAddr(macId: String, addr: HostPort) {
         val text = addr.toString()
         store.update(macId) { if (it.lastGoodAddr == text) it else it.copy(lastGoodAddr = text) }
+    }
+
+    override suspend fun saveAdvertisedAddrs(macId: String, addrs: List<String>) {
+        store.update(macId) { it.copy(addrs = AddressBook.merge(it.addrs, addrs, it.lastGoodAddr)) }
     }
 
     override suspend fun saveBlocked(macId: String, code: String) {

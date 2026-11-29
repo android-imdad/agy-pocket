@@ -14,6 +14,8 @@ import java.net.NoRouteToHostException
 import java.net.PortUnreachableException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.util.concurrent.TimeUnit
+import javax.net.SocketFactory
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLPeerUnverifiedException
 
@@ -58,9 +60,23 @@ class LinkSocket private constructor(
     companion object {
         const val PATH = "/v1"
 
-        fun open(baseClient: OkHttpClient, addr: HostPort, pin: String): LinkSocket {
+        /**
+         * Opens a pinned WebSocket to [addr]. [socketFactory] binds the socket to an Android
+         * network (null: the default network); [connectTimeoutMillis] overrides the base
+         * client's TCP connect timeout.
+         */
+        fun open(
+            baseClient: OkHttpClient,
+            addr: HostPort,
+            pin: String,
+            socketFactory: SocketFactory? = null,
+            connectTimeoutMillis: Long? = null,
+        ): LinkSocket {
             val tls = PinnedTls(pin)
-            val client = tls.applyTo(baseClient.newBuilder()).build()
+            val builder = tls.applyTo(baseClient.newBuilder())
+            socketFactory?.let { builder.socketFactory(it) }
+            connectTimeoutMillis?.let { builder.connectTimeout(it, TimeUnit.MILLISECONDS) }
+            val client = builder.build()
             val signals = Channel<WsSignal>(Channel.UNLIMITED)
             val request = Request.Builder().url("wss://${addr.host}:${addr.port}$PATH").build()
             val socket = client.newWebSocket(

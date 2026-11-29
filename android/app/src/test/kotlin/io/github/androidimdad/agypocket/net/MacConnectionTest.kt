@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -22,9 +23,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import javax.net.SocketFactory
 
 /** End-to-end tests of the connection loop against a TLS WebSocket stand-in for the daemon. */
 class MacConnectionTest {
@@ -39,6 +45,7 @@ class MacConnectionTest {
         scope.cancel()
         executor.shutdown()
         servers.forEach { it.close() }
+        closers.forEach { it() }
         client.dispatcher.executorService.shutdown()
     }
 
@@ -55,6 +62,7 @@ class MacConnectionTest {
         val errors = CopyOnWriteArrayList<ErrorMessage>()
         val blocked = CopyOnWriteArrayList<String>()
         val lastGood = CopyOnWriteArrayList<HostPort>()
+        val advertised = CopyOnWriteArrayList<List<String>>()
 
         @Volatile
         var caughtUp = 0
@@ -68,6 +76,10 @@ class MacConnectionTest {
 
         override suspend fun saveLastGoodAddr(macId: String, addr: HostPort) {
             lastGood += addr
+        }
+
+        override suspend fun saveAdvertisedAddrs(macId: String, addrs: List<String>) {
+            advertised += addrs
         }
 
         override suspend fun saveBlocked(macId: String, code: String) {
@@ -100,7 +112,37 @@ class MacConnectionTest {
         }
     }
 
-    private fun server() = TlsWebSocketServer().start().also { servers += it }
+    private fun server(certificate: okhttp3.tls.HeldCertificate? = null) =
+        (if (certificate != null) TlsWebSocketServer(certificate) else TlsWebSocketServer()).start().also { servers += it }
+
+    /** Accepts TCP connections and never answers, so a TLS handshake there hangs. */
+    private fun blackHole(): Pair<HostPort, AtomicInteger> {
+        val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        val accepted = AtomicInteger()
+        val held = CopyOnWriteArrayList<Socket>()
+        Thread {
+            while (!socket.isClosed) {
+                try {
+                    held += socket.accept()
+                    accepted.incrementAndGet()
+                } catch (e: java.io.IOException) {
+                    break
+                }
+            }
+        }.apply { isDaemon = true }.start()
+        closers += { socket.close(); held.forEach { it.close() } }
+        return HostPort("127.0.0.1", socket.localPort) to accepted
+    }
+
+    /** A port nothing listens on: connections are refused at once. */
+    private fun refused(): HostPort {
+        val socket = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val port = socket.localPort
+        socket.close()
+        return HostPort("127.0.0.1", port)
+    }
+
+    private val closers = mutableListOf<() -> Unit>()
 
     private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
 
@@ -109,7 +151,7 @@ class MacConnectionTest {
 
     private fun finished(seq: Long) = """{"type":"finished","seq":$seq,"session_id":"$sessionId"}"""
 
-    private fun connection(host: FakeHost, epoch: String?, ack: Long) = MacConnection(
+    private fun connection(host: FakeHost, epoch: String?, ack: Long, dialer: Dialer = Dialer.DEFAULT) = MacConnection(
         macId = "m_1",
         initialEpoch = epoch,
         initialAck = ack,
@@ -118,6 +160,7 @@ class MacConnectionTest {
         scope = scope,
         backoff = Backoff(baseMillis = 50, capMillis = 200),
         timing = MacConnection.Timing(openTimeoutMillis = 3_000, welcomeTimeoutMillis = 3_000, replayIdleMillis = 300),
+        dialer = dialer,
     )
 
     @Test
@@ -279,6 +322,164 @@ class MacConnectionTest {
         val attemptsBefore = host.statuses.count { it is LinkStatus.Connecting }
         connection.reconnectNow(dropExisting = false)
         eventually { host.statuses.count { it is LinkStatus.Connecting }.takeIf { it > attemptsBefore } }
+        connection.stop()
+    }
+
+    @Test
+    fun aSilentAddressDoesNotHoldUpTheNextOne() {
+        // The last good address is a black hole (an old DHCP lease, a Wi-Fi the Mac left).
+        val (silent, accepted) = blackHole()
+        val mac = server()
+        mac.enqueueWebSocket { socket, _ -> socket.send(welcome("e_1", 0)) }
+        val host = FakeHost(listOf(silent, mac.addr), mac.pin)
+        val started = System.currentTimeMillis()
+        val connection = connection(host, epoch = null, ack = 0)
+        connection.start()
+
+        assertEquals(LinkStatus.Connected(mac.addr), eventually { host.statuses.lastOrNull() as? LinkStatus.Connected })
+        val took = System.currentTimeMillis() - started
+        assertTrue("the next address starts after the stagger, not the 3 s timeout: $took ms", took < 2_000)
+        assertEquals(listOf(LinkStatus.Connecting(silent), LinkStatus.Connecting(mac.addr)), host.statuses.take(2))
+        assertEquals(1, accepted.get())
+        connection.stop()
+    }
+
+    @Test
+    fun whenTwoAddressesReachTheMacOnlyTheFirstWelcomeCounts() {
+        val cert = TlsWebSocketServer().certificate
+        val lan = server(cert)
+        val tailscale = server(cert)
+        lan.enqueueWebSocket { socket, _ -> socket.send(welcome("e_1", 0)) }
+        tailscale.enqueueWebSocket { socket, _ -> socket.send(welcome("e_1", 0)) }
+        val host = FakeHost(listOf(lan.addr, tailscale.addr), lan.pin)
+        val connection = MacConnection(
+            macId = "m_1",
+            initialEpoch = null,
+            initialAck = 0,
+            host = host,
+            baseClient = client,
+            scope = scope,
+            // Both start at once, so both may get a welcome.
+            timing = MacConnection.Timing(openTimeoutMillis = 3_000, welcomeTimeoutMillis = 3_000, staggerMillis = 0),
+        )
+        connection.start()
+
+        eventually { host.statuses.lastOrNull() as? LinkStatus.Connected }
+        Thread.sleep(500)
+        assertEquals("one welcome handled", 1, host.welcomes.size)
+        assertEquals(1, host.statuses.count { it is LinkStatus.Connected })
+        assertTrue(connection.isConnected)
+        connection.stop()
+    }
+
+    @Test
+    fun theDialerPicksTheSocketFactoryAndThePathShown() {
+        val mac = server()
+        mac.enqueueWebSocket { socket, _ -> socket.send(welcome("e_1", 0)) }
+        val made = AtomicInteger()
+        val counting = object : SocketFactory() {
+            private val base = getDefault()
+            override fun createSocket(): Socket = base.createSocket().also { made.incrementAndGet() }
+            override fun createSocket(host: String, port: Int) = base.createSocket(host, port).also { made.incrementAndGet() }
+            override fun createSocket(host: String, port: Int, local: InetAddress, localPort: Int) =
+                base.createSocket(host, port, local, localPort).also { made.incrementAndGet() }
+            override fun createSocket(host: InetAddress, port: Int) = base.createSocket(host, port).also { made.incrementAndGet() }
+            override fun createSocket(host: InetAddress, port: Int, local: InetAddress, localPort: Int) =
+                base.createSocket(host, port, local, localPort).also { made.incrementAndGet() }
+        }
+        val host = FakeHost(listOf(mac.addr), mac.pin)
+        val connection = connection(host, epoch = null, ack = 0, dialer = { Route(Via.WIFI, counting) })
+        connection.start()
+
+        assertEquals(LinkStatus.Connected(mac.addr, Via.WIFI), eventually { host.statuses.lastOrNull() as? LinkStatus.Connected })
+        assertTrue("the socket came from the network's factory", made.get() >= 1)
+        connection.stop()
+    }
+
+    @Test
+    fun welcomeAddressesAreSavedForTheNextRace() {
+        val mac = server()
+        mac.enqueueWebSocket { socket, _ ->
+            socket.send(
+                """{"type":"welcome","v":1,"mac_id":"m_1","mac_name":"Studio Mac","addrs":["192.168.1.37:47347","100.101.102.103:47347"],"epoch":"e_1","last_seq":0,"sessions":[]}""",
+            )
+        }
+        val host = FakeHost(listOf(mac.addr), mac.pin)
+        val connection = connection(host, epoch = null, ack = 0)
+        connection.start()
+
+        assertEquals(listOf("192.168.1.37:47347", "100.101.102.103:47347"), eventually { host.advertised.firstOrNull() })
+        connection.stop()
+    }
+
+    @Test
+    fun unpairWaitsForTheMacAndStopsReconnecting() {
+        val mac = server()
+        mac.enqueueWebSocket { socket, text ->
+            when (json(text)["type"]?.jsonPrimitive?.content) {
+                "hello" -> socket.send(welcome("e_1", 0))
+                "unpair" -> {
+                    socket.send("""{"type":"unpaired"}""")
+                    socket.close(1000, null)
+                }
+            }
+        }
+        val host = FakeHost(listOf(mac.addr), mac.pin)
+        val connection = connection(host, epoch = null, ack = 0)
+        connection.start()
+        eventually { host.statuses.lastOrNull() as? LinkStatus.Connected }
+
+        val confirmed = java.util.concurrent.CompletableFuture<Boolean>()
+        scope.launch { confirmed.complete(connection.unpair()) }
+        assertTrue(confirmed.get(5, TimeUnit.SECONDS))
+        Thread.sleep(400)
+        assertEquals("no reconnect after unpaired", 1, mac.connections)
+    }
+
+    @Test
+    fun unpairWithoutALinkReturnsFalseAtOnce() {
+        val host = FakeHost(listOf(refused()), CertificatePins.pinOf(TlsWebSocketServer().certificate.certificate))
+        val connection = connection(host, epoch = null, ack = 0)
+        val confirmed = java.util.concurrent.CompletableFuture<Boolean>()
+        scope.launch { confirmed.complete(connection.unpair()) }
+        assertFalse(confirmed.get(2, TimeUnit.SECONDS))
+    }
+
+    @Test
+    fun revokedOnALiveLinkMarksTheMacRemovedAndStopsReconnecting() {
+        val mac = server()
+        mac.enqueueWebSocket { socket, _ ->
+            socket.send(welcome("e_1", 0))
+            Thread.sleep(200)
+            socket.send("""{"type":"error","code":"revoked","message":"this phone was removed on the Mac"}""")
+            socket.close(1000, null)
+        }
+        val host = FakeHost(listOf(mac.addr), mac.pin)
+        connection(host, epoch = null, ack = 0).start()
+
+        assertEquals(LinkStatus.Blocked("revoked"), eventually { host.statuses.lastOrNull() as? LinkStatus.Blocked })
+        assertEquals(listOf("revoked"), host.blocked)
+        Thread.sleep(400)
+        assertEquals(1, mac.connections)
+        assertFalse(host.statuses.drop(host.statuses.indexOfFirst { it is LinkStatus.Blocked }).any { it is LinkStatus.Waiting })
+    }
+
+    @Test
+    fun whenEveryAddressFailsTheMostSpecificProblemIsShown() {
+        val impostor = server()
+        val host = FakeHost(listOf(refused(), impostor.addr), CertificatePins.pinOf(TlsWebSocketServer().certificate.certificate))
+        val connection = MacConnection(
+            macId = "m_1",
+            initialEpoch = null,
+            initialAck = 0,
+            host = host,
+            baseClient = client,
+            scope = scope,
+            backoff = Backoff(baseMillis = 60_000, capMillis = 60_000),
+        )
+        connection.start()
+
+        assertEquals(LinkProblem.PIN_MISMATCH, eventually { host.statuses.lastOrNull() as? LinkStatus.Waiting }.problem)
         connection.stop()
     }
 }

@@ -7,6 +7,7 @@ import io.github.androidimdad.agypocket.data.MacStore
 import io.github.androidimdad.agypocket.hub.MacHub
 import io.github.androidimdad.agypocket.net.PairingClient
 import io.github.androidimdad.agypocket.service.AndroidNotifier
+import io.github.androidimdad.agypocket.service.LocalNetworks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,7 +38,7 @@ class AppGraph(context: Context) {
      * TLS settings (see PinnedTls), sharing this one's dispatcher and thread pools.
      */
     val okHttp: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.SECONDS)
+        .connectTimeout(4, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
         // The daemon pings every 20 s; our own pings detect a dead Wi-Fi link sooner.
@@ -45,7 +46,10 @@ class AppGraph(context: Context) {
         .retryOnConnectionFailure(false)
         .build()
 
-    val hub = MacHub(store, KeystoreSecretBox(), okHttp, notifier)
+    /** Wi-Fi and Ethernet networks, for dialling LAN addresses; tracked while the service runs. */
+    val localNetworks = LocalNetworks(context)
+
+    val hub = MacHub(store, KeystoreSecretBox(), okHttp, notifier, dialer = localNetworks)
 
     val pairing = PairingClient(okHttp)
 }
