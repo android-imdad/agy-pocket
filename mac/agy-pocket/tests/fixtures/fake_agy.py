@@ -7,6 +7,7 @@ arrive next to the log file named in argv[1], draws the idle screen with
 BEL + OSC 9 "ready for input", and exits with status 3.
 
 With argv[1] == "--env LOG", it writes its environment as JSON and exits 0.
+With "--winch LOG", it logs its PTY size, waits for SIGWINCH and logs it again.
 """
 import json
 import os
@@ -17,6 +18,25 @@ import tty
 if sys.argv[1] == "--env":
     with open(sys.argv[2], "w") as f:
         json.dump(dict(os.environ), f)
+    sys.exit(0)
+
+if sys.argv[1] == "--winch":
+    # Log the PTY size, wait for SIGWINCH, log the new size.
+    import signal
+
+    def size():
+        s = os.get_terminal_size(0)
+        return f"{s.columns}x{s.lines}"
+
+    got = []
+    signal.signal(signal.SIGWINCH, lambda *_: got.append(1))
+    with open(sys.argv[2], "w") as f:
+        f.write(size() + "\n")
+    deadline = time.time() + 10
+    while not got and time.time() < deadline:
+        time.sleep(0.02)
+    with open(sys.argv[2], "a") as f:
+        f.write(size() + "\n")
     sys.exit(0)
 
 log = sys.argv[1]

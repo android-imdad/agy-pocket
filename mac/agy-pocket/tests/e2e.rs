@@ -447,3 +447,109 @@ async fn runs_without_agy_ui_are_not_sessions() {
     );
     assert!(h.sessions().is_empty());
 }
+
+/// A real terminal for the wrapper: the test holds the PTY master.
+fn openpty(cols: u16, rows: u16) -> (std::fs::File, std::fs::File) {
+    use std::os::fd::FromRawFd;
+    let (mut m, mut s) = (-1, -1);
+    let mut ws = libc::winsize {
+        ws_row: rows,
+        ws_col: cols,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    };
+    let rc = unsafe {
+        libc::openpty(
+            &mut m,
+            &mut s,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &mut ws,
+        )
+    };
+    assert_eq!(rc, 0);
+    unsafe { (std::fs::File::from_raw_fd(m), std::fs::File::from_raw_fd(s)) }
+}
+
+fn termios(fd: &std::fs::File) -> libc::termios {
+    use std::os::fd::AsRawFd;
+    let mut t: libc::termios = unsafe { std::mem::zeroed() };
+    assert_eq!(unsafe { libc::tcgetattr(fd.as_raw_fd(), &mut t) }, 0);
+    t
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn terminal_size_resize_and_restore() {
+    use std::io::Read;
+    use std::os::fd::AsRawFd;
+    let tmp = tempfile::tempdir().unwrap();
+    let agy = fake_agy(tmp.path());
+    let h = start(tmp.path(), 600_000).await;
+    let (master, slave) = openpty(100, 30);
+    let before = termios(&slave);
+    // Drain everything the wrapper mirrors to "the terminal".
+    let mut reader = master.try_clone().unwrap();
+    std::thread::spawn(move || {
+        let mut buf = [0u8; 4096];
+        while matches!(reader.read(&mut buf), Ok(n) if n > 0) {}
+    });
+
+    let log = tmp.path().join("sizes");
+    let mut child = tokio::process::Command::new(BIN)
+        .args(["run", "--no-caffeinate", "--socket"])
+        .arg(h.socket_path())
+        .arg("--agy")
+        .arg(&agy)
+        .args(["--", "--winch"])
+        .arg(&log)
+        .stdin(Stdio::from(slave.try_clone().unwrap()))
+        .stdout(Stdio::from(slave.try_clone().unwrap()))
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+
+    // agy's PTY starts at the terminal's size.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while std::fs::read_to_string(&log)
+        .map(|s| s.lines().count())
+        .unwrap_or(0)
+        < 1
+    {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "fake agy never started"
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(std::fs::read_to_string(&log).unwrap(), "100x30\n");
+    let raw = termios(&slave);
+    assert_eq!(
+        raw.c_lflag & libc::ICANON,
+        0,
+        "wrapper put the terminal in raw mode"
+    );
+
+    // Resize the terminal; the wrapper resizes agy's PTY on SIGWINCH.
+    let ws = libc::winsize {
+        ws_row: 25,
+        ws_col: 90,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    };
+    assert_eq!(
+        unsafe { libc::ioctl(master.as_raw_fd(), libc::TIOCSWINSZ, &ws) },
+        0
+    );
+    unsafe { libc::kill(child.id().unwrap() as i32, libc::SIGWINCH) };
+
+    let status = tokio::time::timeout(Duration::from_secs(15), child.wait())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(status.code(), Some(0));
+    assert_eq!(std::fs::read_to_string(&log).unwrap(), "100x30\n90x25\n");
+    let after = termios(&slave);
+    assert_eq!(after.c_lflag, before.c_lflag, "terminal restored on exit");
+    assert_eq!(after.c_iflag, before.c_iflag);
+    assert_eq!(after.c_oflag, before.c_oflag);
+}
