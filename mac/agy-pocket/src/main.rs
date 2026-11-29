@@ -199,7 +199,7 @@ fn main() {
                                 .build();
                             println!("{art}");
                         }
-                        let mins = expires_at.saturating_sub(daemon::now_ms()) / 60_000;
+                        let mins = expires_at.saturating_sub(daemon::now_ms()).div_ceil(60_000);
                         println!("{uri}\n(single use, expires in {mins} minutes)");
                         0
                     }

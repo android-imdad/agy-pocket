@@ -203,6 +203,9 @@ line sits right under the dialog, not on the last row.
 - Esc did not choose `No, cancel`. It interrupted the turn (see
   `idle-interrupted`). To deny from the phone, send the digit of the `No, ...`
   option.
+- Phase 1 live runs showed that `No, cancel` ends the turn too: agy prints
+  `⎿  User declined the tool call`, then `⎿  Interrupted · What should
+  Antigravity CLI do instead?`. Unlike Esc, it rings `ready for input`.
 - The prefix text in options 2 and 3 (`'echo'`) comes from the command, so
   match the option pattern, not the label text.
 

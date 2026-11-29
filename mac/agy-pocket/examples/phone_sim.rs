@@ -97,7 +97,11 @@ async fn main() {
             loop {
                 tokio::select! {
                     m = phone.recv(Duration::from_secs(3600)) => {
-                        let Some(v) = m else { println!("{}", json!({"closed": true})); break };
+                        let Some(v) = m else {
+                            println!("{}", json!({"closed": true}));
+                            // The FIFO reader may be parked in a blocking open().
+                            std::process::exit(0);
+                        };
                         if v["type"] == "session_started" {
                             session = v["session"]["id"].as_str().map(String::from);
                         }

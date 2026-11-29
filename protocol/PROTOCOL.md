@@ -205,8 +205,11 @@ the keyboard at the Mac).
 {"type":"card_resolved","seq":54,"session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","card_id":"c4"}
 ```
 
-**finished**: a turn ended (agy rang `ready for input`, or went from working
-to idle without a bell).
+**finished**: a turn ended. agy rang `ready for input`, or the screen went
+from working to idle without a bell. Denying a tool with its `No, ...` option
+also ends the turn (agy shows `User declined the tool call` and
+`Interrupted`), and agy rings `ready for input` for it, so it counts as
+finished. Esc interrupts without a bell and does not.
 
 ```json
 {"type":"finished","seq":55,"session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3"}
@@ -267,7 +270,7 @@ characters appear once, and each takes two columns. Run fields:
 
 | `input.kind` | Fields | What the wrapper types |
 | --- | --- | --- |
-| `option` | `index` | the option's digit (agy confirms at once, no Enter). For a card without numbers (trust), or an index above 9, it moves the highlight with Up/Down and presses Enter. The deny path is the `No, ...` option's digit, never Esc, because Esc interrupts the whole turn |
+| `option` | `index` | the option's digit (agy confirms at once, no Enter). For a card without numbers (trust), or an index above 9, it moves the highlight with Up/Down and presses Enter. The deny path is the `No, ...` option's digit, never Esc. Both end the turn, but only the digit records a denial and gets agy's `ready for input` bell |
 | `text` | `text`, `submit` | If the open card has a write-in option, it first opens the write-in box (that option's digit) and waits for it. Then it types `text`, then Enter if `submit` is true. With no card open, the text goes into agy's input box |
 | `key` | `key`: `enter`, `esc`, `up`, `down`, `left`, `right`, `tab`, `shift-tab`, `backspace`, `ctrl-c` | that key, encoded for agy's current keyboard mode (kitty `CSI u` forms for `esc` and `ctrl-c` when agy turned on kitty flag 1) |
 

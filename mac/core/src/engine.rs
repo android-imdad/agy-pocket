@@ -243,8 +243,10 @@ impl Engine {
                 self.idle_since = Some(now);
             }
             SessionState::Interrupted => {
-                // Esc ends the turn without a bell; that is not "finished".
-                self.turn_open = false;
+                // Esc ends the turn without a bell, and the working-to-idle
+                // fallback does not apply. Denying a tool ("No, cancel") also
+                // shows "Interrupted", but agy rings "ready for input" for
+                // it, and that bell still counts as finished.
                 self.idle_since = None;
             }
             SessionState::Idle => {}
@@ -370,7 +372,10 @@ impl Engine {
         }
         if let Some((Hint::Ready, _)) = self.hint {
             if self.card.is_none()
-                && matches!(self.state, SessionState::Idle | SessionState::Unknown)
+                && matches!(
+                    self.state,
+                    SessionState::Idle | SessionState::Interrupted | SessionState::Unknown
+                )
             {
                 self.emit_finished(out);
                 self.hint = None;
@@ -601,6 +606,34 @@ mod tests {
         assert!(!kinds(&out).contains(&"finished".to_string()));
         out.extend(run(&mut e, 2100, 2300));
         assert_eq!(kinds(&out), vec!["state:working", "state:idle", "finished"]);
+    }
+
+    fn interrupted_frame() -> Vec<u8> {
+        let rule = "─".repeat(40);
+        format!("\x1b[H\x1b[2J\x1b[35;1H  ⎿  Interrupted · What should Antigravity CLI do instead?\x1b[37;1H{rule}\r\n>\r\n{rule}\r\n? for shortcuts").into_bytes()
+    }
+
+    #[test]
+    fn denied_tool_with_ready_bell_finishes_but_esc_does_not() {
+        // "No, cancel": interrupted, with agy's ready bell -> finished.
+        let mut e = Engine::new("s", 40, 40, false);
+        let mut out = e.on_output(&working_frame(), 0);
+        out.extend(run(&mut e, 0, 490));
+        out.extend(e.on_output(b"\x07\x1b]9;Antigravity CLI is ready for input\x07", 500));
+        out.extend(e.on_output(&interrupted_frame(), 501));
+        out.extend(run(&mut e, 501, 3000));
+        assert_eq!(
+            kinds(&out),
+            vec!["state:working", "state:interrupted", "finished"]
+        );
+
+        // Esc: interrupted without a bell -> no finished, even much later.
+        let mut e = Engine::new("s", 40, 40, false);
+        let mut out = e.on_output(&working_frame(), 0);
+        out.extend(run(&mut e, 0, 490));
+        out.extend(e.on_output(&interrupted_frame(), 500));
+        out.extend(run(&mut e, 500, 5000));
+        assert_eq!(kinds(&out), vec!["state:working", "state:interrupted"]);
     }
 
     #[test]

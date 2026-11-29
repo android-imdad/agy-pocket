@@ -344,3 +344,25 @@ pub fn run_app(dir: PathBuf) -> i32 {
         }
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pair_page_has_qr_escaped_payload_and_no_remote_content() {
+        let uri = "agypocket://pair?v=1&name=A%20B&addrs=1.2.3.4%3A1&fp=x&t=y";
+        let html = pair_html(uri, 1_795_000_000_000);
+        assert!(html.contains("<svg"), "QR code rendered inline");
+        assert!(html.contains("agypocket://pair?v=1&amp;name=A%20B&amp;addrs="));
+        assert!(html.contains("default-src 'none'"));
+        // The only URL is the SVG namespace; nothing is loaded from anywhere.
+        assert!(!html.contains("src=") && !html.contains("href=") && !html.contains("https://"));
+        assert!(html.contains("const expires = 1795000000000;"));
+    }
+
+    #[test]
+    fn menu_icon_is_valid() {
+        let _ = icon();
+    }
+}
