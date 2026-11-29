@@ -38,7 +38,7 @@ import io.github.androidimdad.agypocket.protocol.CardKind
 import io.github.androidimdad.agypocket.protocol.CardOption
 
 /**
- * The open prompt card: title, question, collapsible detail rows, one button per option
+ * The open prompt card: title, question, summary, collapsible detail rows, one button per option
  * (agy's highlighted option is filled), and a write-in field when the card has one.
  */
 @Composable
@@ -60,6 +60,16 @@ fun PromptCard(
             Text(card.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             if (card.question.isNotBlank()) {
                 Text(card.question, style = MaterialTheme.typography.titleMedium)
+            }
+            // The summary names what is being approved: the command, the file, the folder.
+            val summary = card.summary?.takeIf { it.isNotBlank() && it != card.question }
+            if (summary != null) {
+                val code = card.kind == CardKind.COMMAND || card.kind == CardKind.FILE || card.kind == CardKind.TRUST
+                Text(
+                    summary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = if (code) FontFamily.Monospace else null,
+                )
             }
             if (card.detail.isNotEmpty()) {
                 TextButton(onClick = { showDetail = !showDetail }) {

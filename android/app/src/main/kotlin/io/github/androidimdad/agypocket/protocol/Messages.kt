@@ -55,6 +55,8 @@ data class Card(
     val kind: CardKind = CardKind.UNKNOWN,
     val title: String = "",
     val question: String = "",
+    /** What the card is about in one line (the command, the file path, the folder). */
+    val summary: String? = null,
     val detail: List<String> = emptyList(),
     val options: List<CardOption> = emptyList(),
     @SerialName("write_in") val writeIn: Boolean = false,

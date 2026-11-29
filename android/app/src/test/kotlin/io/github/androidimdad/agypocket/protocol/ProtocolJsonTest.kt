@@ -145,6 +145,7 @@ class ProtocolJsonTest {
                   "started_at": 1795955930322,
                   "state": "card",
                   "card": {"id": "c3", "kind": "command", "title": "Command", "question": "Run this command?",
+                           "summary": "echo hello",
                            "detail": ["Requesting permission for:", "echo hello"],
                            "options": [{"index": 1, "label": "Yes, run command", "highlighted": true, "write_in": false},
                                        {"index": 4, "label": "No, cancel", "highlighted": false, "write_in": false}],
@@ -216,6 +217,7 @@ class ProtocolJsonTest {
                 "kind": "question",
                 "title": "Question",
                 "question": "Question 1/1: Which colour do you prefer?",
+                "summary": "Question 1/1: Which colour do you prefer?",
                 "detail": [],
                 "options": [
                   {"index": 1, "label": "(Recommended) Blue", "highlighted": true, "write_in": false},
@@ -235,6 +237,7 @@ class ProtocolJsonTest {
         assertEquals("c4", message.card.id)
         assertEquals(CardKind.QUESTION, message.card.kind)
         assertEquals(5, message.card.options.size)
+        assertEquals("Question 1/1: Which colour do you prefer?", message.card.summary)
         assertTrue(message.card.writeIn)
         assertTrue(message.card.options.last().writeIn)
         assertServerRoundTrip(doc, message)
