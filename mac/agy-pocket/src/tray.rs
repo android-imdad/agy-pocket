@@ -170,7 +170,7 @@ textarea {{ width: 100%; height: 84px; font: 11px ui-monospace, monospace; box-s
 button {{ margin-top: 8px; font-size: 13px; }}
 </style></head><body>
 <h2>Pair a phone</h2>
-<p>In the agy-pocket app on your phone, tap Pair and scan this code.<br>Your phone must be on the same Wi-Fi as this Mac.</p>
+<p>In the agy-pocket app on your phone, tap Pair and scan this code.<br>Your phone must be on the same Wi-Fi as this Mac, or on the same Tailscale network.</p>
 <div class="qr" id="qr">{svg}</div>
 <p id="left"></p>
 <p>No camera? Paste this into the app instead:</p>
