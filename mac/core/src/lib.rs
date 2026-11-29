@@ -13,4 +13,5 @@ pub mod palette;
 pub mod protocol;
 pub mod ratelimit;
 pub mod shell;
+pub mod update;
 pub mod uri;
