@@ -36,6 +36,13 @@ pub struct Config {
     pub port: u16,
     #[serde(default = "default_bind")]
     pub bind: String,
+    /// The menu's "Check for updates automatically" (the menu-bar app only).
+    #[serde(default = "default_true")]
+    pub check_updates: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 fn default_port() -> u16 {
@@ -51,6 +58,7 @@ impl Default for Config {
         Config {
             port: DEFAULT_PORT,
             bind: default_bind(),
+            check_updates: true,
         }
     }
 }
@@ -72,6 +80,28 @@ impl Config {
             }
             Err(e) => Err(e),
         }
+    }
+
+    /// Turn the automatic update check on or off in `config.json`, keeping
+    /// every other setting in the file as it is.
+    pub fn set_check_updates(dir: &Path, enabled: bool) -> io::Result<()> {
+        let path = dir.join("config.json");
+        let mut doc = match fs::read(&path) {
+            Ok(b) => serde_json::from_slice::<serde_json::Value>(&b)
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                serde_json::to_value(Config::default()).expect("config serialises")
+            }
+            Err(e) => return Err(e),
+        };
+        let obj = doc.as_object_mut().ok_or_else(|| {
+            io::Error::new(io::ErrorKind::InvalidData, "config.json is not an object")
+        })?;
+        obj.insert("check_updates".into(), enabled.into());
+        write_private(
+            &path,
+            &serde_json::to_vec_pretty(&doc).expect("config serialises"),
+        )
     }
 }
 
@@ -137,7 +167,32 @@ mod tests {
             Config::load_or_create(&dir).unwrap(),
             Config {
                 port: 5000,
-                bind: "0.0.0.0".into()
+                bind: "0.0.0.0".into(),
+                check_updates: true,
+            }
+        );
+        Config::set_check_updates(&dir, false).unwrap();
+        let c = Config::load_or_create(&dir).unwrap();
+        assert!(!c.check_updates);
+        assert_eq!(c.port, 5000, "other settings are kept");
+        Config::set_check_updates(&dir, true).unwrap();
+        assert!(Config::load_or_create(&dir).unwrap().check_updates);
+        assert_eq!(
+            fs::metadata(dir.join("config.json"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
+        let fresh = dir.join("fresh");
+        ensure_dir(&fresh).unwrap();
+        Config::set_check_updates(&fresh, false).unwrap();
+        assert_eq!(
+            Config::load_or_create(&fresh).unwrap(),
+            Config {
+                check_updates: false,
+                ..Config::default()
             }
         );
         let id = mac_id(&dir).unwrap();

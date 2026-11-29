@@ -5,4 +5,5 @@ pub mod state;
 pub mod tls;
 #[cfg(target_os = "macos")]
 pub mod tray;
+pub mod update_check;
 pub mod wrapper;
