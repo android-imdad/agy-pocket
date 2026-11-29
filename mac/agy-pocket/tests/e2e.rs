@@ -410,6 +410,94 @@ async fn environment_passes_through_unchanged() {
     );
 }
 
+/// A fake agy that does not load CoreFoundation: a shell script that writes
+/// the environment it got to the file named by its argument. The Python fake
+/// agy loads CoreFoundation, which sets `__CF_USER_TEXT_ENCODING` itself, so
+/// it can't tell whether agy-pocket added that variable.
+fn env_dump_agy(dir: &Path) -> PathBuf {
+    let p = dir.join("agy-env");
+    std::fs::write(&p, "#!/bin/sh\n/usr/bin/env > \"$1\"\n").unwrap();
+    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    p
+}
+
+fn env_lines(path: &Path) -> Vec<String> {
+    let mut lines: Vec<String> = std::fs::read_to_string(path)
+        .unwrap()
+        .lines()
+        .map(String::from)
+        .collect();
+    lines.sort();
+    lines
+}
+
+/// agy gets the environment agy-pocket was started with, exactly, even though
+/// macOS frameworks in agy-pocket set `__CF_USER_TEXT_ENCODING` (or rewrite a
+/// value that names another user) before `main` runs.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn environment_passes_through_exactly() {
+    let tmp = tempfile::tempdir().unwrap();
+    let agy = env_dump_agy(tmp.path());
+    let h = start(tmp.path(), 600_000).await;
+    let cf = "__CF_USER_TEXT_ENCODING";
+    for (round, extra) in [None, Some((cf, "0x0:0x8000100:0x0"))].iter().enumerate() {
+        let mut env = test_env();
+        if let Some((k, v)) = extra {
+            env.insert(k.to_string(), v.to_string());
+        }
+        let base = tmp.path().join(format!("base-{round}"));
+        let status = tokio::process::Command::new(&agy)
+            .env_clear()
+            .envs(&env)
+            .arg(&base)
+            .status()
+            .await
+            .unwrap();
+        assert!(status.success());
+        let baseline = env_lines(&base);
+        assert_eq!(
+            baseline.iter().any(|l| l.starts_with(cf)),
+            extra.is_some(),
+            "the shell script adds no CoreFoundation variable: {baseline:?}"
+        );
+
+        let wrapped = tmp.path().join(format!("wrapped-{round}"));
+        let status = tokio::process::Command::new(BIN)
+            .env_clear()
+            .envs(&env)
+            .args(["run", "--no-caffeinate", "--headless", "--socket"])
+            .arg(h.socket_path())
+            .arg("--agy")
+            .arg(&agy)
+            .arg("--")
+            .arg(&wrapped)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .status()
+            .await
+            .unwrap();
+        assert_eq!(status.code(), Some(0));
+        assert_eq!(env_lines(&wrapped), baseline, "in the PTY, round {round}");
+
+        let direct = tmp.path().join(format!("direct-{round}"));
+        let status = tokio::process::Command::new(BIN)
+            .env_clear()
+            .envs(&env)
+            .args(["run", "--socket"])
+            .arg(tmp.path().join("missing.sock"))
+            .arg("--agy")
+            .arg(&agy)
+            .arg("--")
+            .arg(&direct)
+            .stdin(Stdio::null())
+            .status()
+            .await
+            .unwrap();
+        assert_eq!(status.code(), Some(0));
+        assert_eq!(env_lines(&direct), baseline, "exec fallback, round {round}");
+    }
+}
+
 #[test]
 fn falls_back_to_exec_without_daemon() {
     let out = std::process::Command::new(BIN)

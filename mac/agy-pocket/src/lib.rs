@@ -2,6 +2,7 @@
 
 pub mod bundle;
 pub mod daemon;
+pub mod exec_env;
 #[cfg(target_os = "macos")]
 pub mod macos;
 pub mod state;

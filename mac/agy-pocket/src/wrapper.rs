@@ -1,8 +1,8 @@
 //! `agy-pocket run -- <args>`: run the real agy in a PTY, mirror it to this
 //! terminal byte for byte, watch its screen, and talk to the daemon.
 //!
-//! agy runs unmodified: same arguments, the inherited environment untouched,
-//! the current directory. If the daemon is not reachable, the wrapper `exec`s
+//! agy runs unmodified: same arguments, the environment agy-pocket was started
+//! with (exactly, see [`crate::exec_env`]), the current directory. If the daemon is not reachable, the wrapper `exec`s
 //! the real agy instead, so `agy` keeps working without agy-pocket.
 //!
 //! If the daemon goes away later (the menu-bar app quit or restarted), agy
@@ -28,6 +28,7 @@ use agy_pocket_core::ids;
 use agy_pocket_core::protocol::{Input, LocalMsg, SessionInfo, SessionState, PROTOCOL_VERSION};
 
 use crate::daemon::now_ms;
+use crate::exec_env::{self, ExecEnv};
 
 pub struct RunOptions {
     pub socket: PathBuf,
@@ -64,8 +65,13 @@ pub fn resolve_agy(path_var: &OsStr, self_exe: Option<&Path>) -> Option<PathBuf>
     None
 }
 
-fn exec_real(real: &Path, args: &[OsString]) -> ! {
-    let err = Command::new(real).arg0("agy").args(args).exec();
+fn exec_real(real: &Path, args: &[OsString], env: Option<&Arc<ExecEnv>>) -> ! {
+    let mut cmd = Command::new(real);
+    cmd.arg0("agy").args(args);
+    if let Some(env) = env {
+        env.apply(&mut cmd);
+    }
+    let err = cmd.exec();
     eprintln!("agy-pocket: cannot run {}: {err}", real.display());
     std::process::exit(126);
 }
@@ -359,10 +365,17 @@ fn spawn_daemon_reader(stream: UnixStream, link: u64, tx: mpsc::Sender<Ev>) {
 
 /// Run the wrapper. Returns agy's exit code.
 pub fn run(opts: RunOptions) -> i32 {
+    // What the shell passed, before macOS frameworks changed `environ`.
+    let env = exec_env::exec_env();
     let real = match opts.agy.clone() {
         Some(p) => p,
         None => {
-            let path = std::env::var_os("PATH").unwrap_or_default();
+            let path = env
+                .as_ref()
+                .and_then(|e| e.get("PATH"))
+                .map(OsString::from)
+                .or_else(|| std::env::var_os("PATH"))
+                .unwrap_or_default();
             match resolve_agy(&path, std::env::current_exe().ok().as_deref()) {
                 Some(p) => p,
                 None => {
@@ -375,12 +388,12 @@ pub fn run(opts: RunOptions) -> i32 {
     // Pipes and scripts (`agy -p ... > out.txt`) get the real agy with the
     // real file descriptors: a PTY would change what agy writes.
     if !opts.headless && !(isatty(0) && isatty(1)) {
-        exec_real(&real, &opts.args);
+        exec_real(&real, &opts.args, env.as_ref());
     }
     let Ok(stream) = UnixStream::connect(&opts.socket) else {
-        exec_real(&real, &opts.args);
+        exec_real(&real, &opts.args, env.as_ref());
     };
-    match run_wrapped(&real, opts, stream) {
+    match run_wrapped(&real, opts, stream, env.as_ref()) {
         Ok(code) => code,
         Err(e) => {
             eprintln!("agy-pocket: {e}");
@@ -389,7 +402,12 @@ pub fn run(opts: RunOptions) -> i32 {
     }
 }
 
-fn run_wrapped(real: &Path, opts: RunOptions, stream: UnixStream) -> io::Result<i32> {
+fn run_wrapped(
+    real: &Path,
+    opts: RunOptions,
+    stream: UnixStream,
+    env: Option<&Arc<ExecEnv>>,
+) -> io::Result<i32> {
     let attached = isatty(0) && isatty(1);
     let (cols, rows) = if attached {
         winsize(1).or_else(|| winsize(0)).unwrap_or((80, 24))
@@ -429,7 +447,10 @@ fn run_wrapped(real: &Path, opts: RunOptions, stream: UnixStream) -> io::Result<
             Ok(())
         });
     }
-    // The environment is inherited as is: nothing added, removed or rewritten.
+    // The environment the shell passed: nothing added, removed or rewritten.
+    if let Some(env) = env {
+        env.apply(&mut cmd);
+    }
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
