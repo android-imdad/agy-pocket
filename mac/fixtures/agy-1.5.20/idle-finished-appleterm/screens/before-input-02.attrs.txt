@@ -1,0 +1,9 @@
+r07 c002-023 fg=BrightBlue bg=- Flags(BOLD) |Antigravity CLI 1.5.20|
+r08 c002-035 fg=BrightBlack bg=- Flags(0x0) |nobody@example.com (Google AI Pro)|
+r09 c002-022 fg=BrightBlack bg=- Flags(0x0) |Gemini 4 Neon (XHigh)|
+r10 c002-119 fg=BrightBlack bg=- Flags(0x0) |/private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpa|
+r36 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r37 c000-000 fg=BrightBlue bg=- Flags(0x0) |>|
+r38 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r39 c092-095 fg=Yellow bg=- Flags(0x0) |auto|
+r39 c096-119 fg=- bg=- Flags(DIM) | · Gemini 4 Neon · xhigh|

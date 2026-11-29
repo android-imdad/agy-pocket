@@ -1,0 +1,43 @@
+r00 c002-002 fg=#67b9f4 bg=- Flags(0x0) |▄|
+r00 c003-003 fg=#6bc7a3 bg=#64b6f6 Flags(0x0) |▀|
+r00 c004-004 fg=#64b6f6 bg=- Flags(0x0) |▀|
+r00 c011-011 fg=#3886fb bg=- Flags(0x0) |▀|
+r00 c012-012 fg=#4881f4 bg=#3883f9 Flags(0x0) |▀|
+r00 c013-013 fg=#3d85fc bg=- Flags(0x0) |▄|
+r02 c002-023 fg=BrightBlue bg=- Flags(BOLD) |Antigravity CLI 1.5.20|
+r03 c002-035 fg=BrightBlack bg=- Flags(0x0) |nobody@example.com (Google AI Pro)|
+r04 c002-022 fg=BrightBlack bg=- Flags(0x0) |Gemini 4 Neon (XHigh)|
+r05 c002-119 fg=BrightBlack bg=- Flags(0x0) |/private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpa|
+r07 c000-059 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────|
+r08 c000-034 fg=Blue bg=- Flags(BOLD) |> Run `echo hello` in the terminal.|
+r10 c000-000 fg=Green bg=- Flags(0x0) |●|
+r10 c002-005 fg=Yellow bg=- Flags(BOLD) |Bash|
+r10 c006-017 fg=White bg=- Flags(0x0) |(echo hello)|
+r10 c019-036 fg=White bg=- Flags(0x0) |(ctrl+o to expand)|
+r12 c006-015 fg=BrightBlue bg=- Flags(0x0) |echo hello|
+r14 c004-008 fg=i252 bg=- Flags(0x0) |hello|
+r16 c000-059 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────|
+r17 c000-040 fg=Blue bg=- Flags(BOLD) |> Run `echo hello` in the terminal again.|
+r19 c000-000 fg=Green bg=- Flags(0x0) |●|
+r19 c002-005 fg=Yellow bg=- Flags(BOLD) |Bash|
+r19 c006-017 fg=White bg=- Flags(0x0) |(echo hello)|
+r19 c019-036 fg=White bg=- Flags(0x0) |(ctrl+o to expand)|
+r21 c006-015 fg=BrightBlue bg=- Flags(0x0) |echo hello|
+r23 c004-008 fg=i252 bg=- Flags(0x0) |hello|
+r25 c000-059 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────|
+r26 c000-031 fg=Blue bg=- Flags(BOLD) |> Create hello.txt containing hi|
+r28 c000-000 fg=Green bg=- Flags(0x0) |●|
+r28 c002-007 fg=Yellow bg=- Flags(BOLD) |Create|
+r28 c008-098 fg=White bg=- Flags(0x0) |(/private/tmp/claude-501/-Users-user1-Docume...000000/scratchpad/agy-fixtures-ws/hello.txt)|
+r28 c100-117 fg=White bg=- Flags(0x0) |(ctrl+o to expand)|
+r30 c010-018 fg=Blue bg=- Flags(UNDERLINE) |hello.txt|
+r30 c031-032 fg=BrightBlue bg=- Flags(0x0) |hi|
+r32 c000-059 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────|
+r33 c000-088 fg=Blue bg=- Flags(BOLD) |> Before doing anything, ask me which colour I prefer using your question tool, then stop|
+r34 c003-015 fg=BrightBlack bg=- Flags(0x0) |Generating...|
+r35 c000-053 fg=BrightBlack bg=- Flags(0x0) |└ Tip: To disable tips, toggle Show Tips in /settings.|
+r36 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r37 c000-000 fg=BrightBlue bg=- Flags(0x0) |>|
+r38 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r39 c000-012 fg=BrightBlack bg=- Flags(0x0) |esc to cancel|
+r39 c099-119 fg=- bg=- Flags(DIM) |Gemini 4 Neon · xhigh|

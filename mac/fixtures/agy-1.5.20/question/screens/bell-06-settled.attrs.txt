@@ -1,0 +1,37 @@
+r00 c000-000 fg=Green bg=- Flags(0x0) |●|
+r00 c002-005 fg=Yellow bg=- Flags(BOLD) |Bash|
+r00 c006-017 fg=White bg=- Flags(0x0) |(echo hello)|
+r00 c019-036 fg=White bg=- Flags(0x0) |(ctrl+o to expand)|
+r02 c006-015 fg=BrightBlue bg=- Flags(0x0) |echo hello|
+r04 c004-008 fg=i252 bg=- Flags(0x0) |hello|
+r06 c000-059 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────|
+r07 c000-040 fg=Blue bg=- Flags(BOLD) |> Run `echo hello` in the terminal again.|
+r09 c000-000 fg=Green bg=- Flags(0x0) |●|
+r09 c002-005 fg=Yellow bg=- Flags(BOLD) |Bash|
+r09 c006-017 fg=White bg=- Flags(0x0) |(echo hello)|
+r09 c019-036 fg=White bg=- Flags(0x0) |(ctrl+o to expand)|
+r11 c006-015 fg=BrightBlue bg=- Flags(0x0) |echo hello|
+r13 c004-008 fg=i252 bg=- Flags(0x0) |hello|
+r15 c000-059 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────|
+r16 c000-031 fg=Blue bg=- Flags(BOLD) |> Create hello.txt containing hi|
+r18 c000-000 fg=Green bg=- Flags(0x0) |●|
+r18 c002-007 fg=Yellow bg=- Flags(BOLD) |Create|
+r18 c008-098 fg=White bg=- Flags(0x0) |(/private/tmp/claude-501/-Users-user1-Docume...000000/scratchpad/agy-fixtures-ws/hello.txt)|
+r18 c100-117 fg=White bg=- Flags(0x0) |(ctrl+o to expand)|
+r20 c010-018 fg=Blue bg=- Flags(UNDERLINE) |hello.txt|
+r20 c031-032 fg=BrightBlue bg=- Flags(0x0) |hi|
+r22 c000-059 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────|
+r23 c000-088 fg=Blue bg=- Flags(BOLD) |> Before doing anything, ask me which colour I prefer using your question tool, then stop|
+r25 c000-000 fg=Yellow bg=- Flags(BOLD) |?|
+r27 c000-007 fg=Yellow bg=- Flags(BOLD) |Question|
+r28 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r30 c000-040 fg=- bg=- Flags(BOLD) |Question 1/1: Which colour do you prefer?|
+r32 c000-022 fg=BrightBlue bg=- Flags(0x0) |> 1. (Recommended) Blue|
+r38 c002-004 fg=BrightBlue bg=- Flags(BOLD) |↑/↓|
+r38 c005-016 fg=BrightBlack bg=- Flags(0x0) | Navigate · |
+r38 c017-021 fg=BrightBlue bg=- Flags(BOLD) |enter|
+r38 c022-031 fg=BrightBlack bg=- Flags(0x0) | Select · |
+r38 c032-034 fg=BrightBlue bg=- Flags(BOLD) |esc|
+r38 c035-039 fg=BrightBlack bg=- Flags(0x0) | Skip|
+r39 c000-012 fg=BrightBlack bg=- Flags(0x0) |esc to cancel|
+r39 c099-119 fg=- bg=- Flags(DIM) |Gemini 4 Neon · xhigh|

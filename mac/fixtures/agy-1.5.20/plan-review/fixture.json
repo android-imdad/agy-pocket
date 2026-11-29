@@ -1,0 +1,113 @@
+{
+  "state": "plan-review",
+  "agy_version": "1.5.20",
+  "source_session": "s2",
+  "terminal_profile": "ghostty-like",
+  "terminal_profile_note": "alacritty_terminal answered every query (DECRQM ?2026 supported, ?2027 not, OSC 11, CSI ? u -> flags), like Ghostty would; agy wrapped every frame in CSI ?2026h ... CSI ?2026l.",
+  "agent_mode": "plan (--mode plan)",
+  "size": {
+    "cols": 120,
+    "rows": 40
+  },
+  "summary": "--mode plan. No dedicated plan-review prompt and no plan-specific bell: plan mode asked before \"ls -la\" (normal command card, bell 1), wrote the plan as an artifact, then rang the usual \"ready for input\" bell with \"1 artifact · /artifact to review\" above the input box. Typing /artifact + Enter opened the review panel; \"n\" rejected it, which sent \"[Rejected] implementation_plan.md\" to the agent; agy replied and rang \"ready for input\" again.",
+  "files": {
+    "output": "output.bin",
+    "timeline": "timeline.jsonl",
+    "analysis": "analysis.json"
+  },
+  "bells": [
+    {
+      "n": 1,
+      "off": 6631,
+      "t_ms": 18692,
+      "osc9": "Antigravity CLI needs tool confirmation"
+    },
+    {
+      "n": 2,
+      "off": 37313,
+      "t_ms": 63226,
+      "osc9": "Antigravity CLI is ready for input"
+    },
+    {
+      "n": 3,
+      "off": 43096,
+      "t_ms": 94938,
+      "osc9": "Antigravity CLI is ready for input"
+    }
+  ],
+  "state_bell": 2,
+  "screens": {
+    "plan_mode_command_card": "screens/bell-01-settled.txt",
+    "plan_ready": "screens/bell-02-settled.txt",
+    "slash_dropdown": "screens/before-input-05.txt",
+    "review_panel": "screens/before-input-06.txt",
+    "after_reject": "screens/final.txt"
+  },
+  "inputs": [
+    {
+      "n": 1,
+      "off": 3590,
+      "t_ms": 13505,
+      "bytes": "Plan adding a file bye.txt containing bye. Keep the plan to two short steps."
+    },
+    {
+      "n": 2,
+      "off": 3763,
+      "t_ms": 13955,
+      "bytes": "\\r"
+    },
+    {
+      "n": 3,
+      "off": 7602,
+      "t_ms": 24858,
+      "bytes": "1"
+    },
+    {
+      "n": 4,
+      "off": 37428,
+      "t_ms": 74645,
+      "bytes": "/artifact"
+    },
+    {
+      "n": 5,
+      "off": 38102,
+      "t_ms": 80679,
+      "bytes": "\\r"
+    },
+    {
+      "n": 6,
+      "off": 38971,
+      "t_ms": 88916,
+      "bytes": "n"
+    },
+    {
+      "n": 7,
+      "off": 43198,
+      "t_ms": 102246,
+      "bytes": "\\e[99;5u"
+    }
+  ],
+  "expected": {
+    "kind": "idle_with_artifact",
+    "osc9": "Antigravity CLI is ready for input",
+    "anchors": [
+      "row above the input box ends with '<n> artifact · /artifact to review' (yellow bold)",
+      "mode label 'plan' (BrightBlue) on row 39",
+      "input placeholder 'Plan mode: research & plan only (shift+tab to cycle)' when empty at start"
+    ],
+    "review_panel": {
+      "anchors": [
+        "'Action required (<n> left)' (bold)",
+        "'› □ new <file>   open  approve reject' (open is inverse)",
+        "'Keyboard: ↑/↓ Navigate  y/n Approve/reject  shift+a Approve all  p Preview  ctrl+g open in editor  esc Done'"
+      ],
+      "keys": {
+        "y": "approve (untested)",
+        "n": "reject (tested)",
+        "shift+a": "approve all",
+        "p": "preview",
+        "esc": "done"
+      }
+    }
+  }
+}

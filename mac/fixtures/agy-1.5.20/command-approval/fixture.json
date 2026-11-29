@@ -1,0 +1,159 @@
+{
+  "state": "command-approval",
+  "agy_version": "1.5.20",
+  "source_session": "s1",
+  "terminal_profile": "basic",
+  "terminal_profile_note": "Capture tool answered DSR/DA/OSC 11 only; DECRQM ?2026/?2027 and the kitty CSI ? u query went unanswered, so agy drew frames without synchronized output (cursor hide/show per frame).",
+  "agent_mode": "default (shift+tab twice from auto)",
+  "size": {
+    "cols": 120,
+    "rows": 40
+  },
+  "summary": "Default mode: \"Run `echo hello` in the terminal again.\" asked for approval. BEL + OSC 9 \"needs tool confirmation\" arrive BEFORE the card is drawn (screen at BEL still shows \"Working...\"); the card follows in the same write burst (<2 ms). Then Down (highlight to 2) and \"1\" (ran option 1 at once), then BEL \"ready for input\".",
+  "files": {
+    "output": "output.bin",
+    "timeline": "timeline.jsonl",
+    "analysis": "analysis.json"
+  },
+  "bells": [
+    {
+      "n": 1,
+      "off": 8422,
+      "t_ms": 80995,
+      "osc9": "Antigravity CLI is ready for input"
+    },
+    {
+      "n": 2,
+      "off": 11239,
+      "t_ms": 307400,
+      "osc9": "Antigravity CLI needs tool confirmation"
+    },
+    {
+      "n": 3,
+      "off": 15081,
+      "t_ms": 342915,
+      "osc9": "Antigravity CLI is ready for input"
+    }
+  ],
+  "state_bell": 2,
+  "screens": {
+    "bell_at": "screens/bell-02-at.txt",
+    "prompt": "screens/bell-02-settled.txt",
+    "after_down": "screens/before-input-09.txt",
+    "finished": "screens/final.txt"
+  },
+  "inputs": [
+    {
+      "n": 1,
+      "off": 1891,
+      "t_ms": 47388,
+      "bytes": "\\r"
+    },
+    {
+      "n": 2,
+      "off": 4166,
+      "t_ms": 72275,
+      "bytes": "Run `echo hello` in the terminal."
+    },
+    {
+      "n": 3,
+      "off": 4268,
+      "t_ms": 72714,
+      "bytes": "\\r"
+    },
+    {
+      "n": 4,
+      "off": 8542,
+      "t_ms": 172521,
+      "bytes": "\\e[Z"
+    },
+    {
+      "n": 5,
+      "off": 8717,
+      "t_ms": 179292,
+      "bytes": "\\e[Z"
+    },
+    {
+      "n": 6,
+      "off": 8752,
+      "t_ms": 301963,
+      "bytes": "Run `echo hello` in the terminal again."
+    },
+    {
+      "n": 7,
+      "off": 8844,
+      "t_ms": 302404,
+      "bytes": "\\r"
+    },
+    {
+      "n": 8,
+      "off": 12201,
+      "t_ms": 332046,
+      "bytes": "\\e[B"
+    },
+    {
+      "n": 9,
+      "off": 12326,
+      "t_ms": 339447,
+      "bytes": "1"
+    },
+    {
+      "n": 10,
+      "off": 15179,
+      "t_ms": 351858,
+      "bytes": "Create hello.txt containing hi"
+    }
+  ],
+  "expected": {
+    "kind": "command_approval",
+    "osc9": "Antigravity CLI needs tool confirmation",
+    "anchors": [
+      "'● Bash(<cmd>) (ctrl+o to expand)' tool line",
+      "title 'Command' (yellow bold) + full-width rule",
+      "'Requesting permission for:' then the command indented 3",
+      "question 'Run this command?' (bold)",
+      "hint row '  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command'",
+      "footer 'esc to cancel'"
+    ],
+    "command": "echo hello",
+    "question": "Run this command?",
+    "options": [
+      {
+        "n": 1,
+        "label": "Yes, run command",
+        "keys": [
+          "1"
+        ]
+      },
+      {
+        "n": 2,
+        "label": "Yes, and always allow in this conversation for commands that start with 'echo'",
+        "keys": [
+          "2"
+        ]
+      },
+      {
+        "n": 3,
+        "label": "Yes, and always allow for commands that start with 'echo' (Persist to settings.json)",
+        "keys": [
+          "3"
+        ],
+        "warning": "writes the user's settings.json"
+      },
+      {
+        "n": 4,
+        "label": "No, cancel",
+        "keys": [
+          "4"
+        ]
+      }
+    ],
+    "highlight": "'> ' prefix and BrightBlue on the selected row; others start with two spaces",
+    "keys": {
+      "number": "a digit selects that option and confirms at once, no Enter, wherever the highlight is (tested only with '1', pressed while the highlight was on option 2)",
+      "arrows": "Down moves the '>' highlight (tested); Up presumably moves it back (untested)",
+      "enter": "confirms the highlighted option (tested on file creation)",
+      "esc": "cancels the whole turn, not just the tool: agy prints '⎿  Interrupted · What should Antigravity CLI do instead?' and returns to the idle input box with NO bell (tested, kitty-encoded ESC = CSI 27 u)"
+    }
+  }
+}

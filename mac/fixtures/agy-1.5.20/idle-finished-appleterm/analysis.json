@@ -1,0 +1,2029 @@
+{
+  "bell_events": [
+    {
+      "ev": "bell",
+      "off": 3877,
+      "t_ms": 10044
+    }
+  ],
+  "bytes": 3971,
+  "dec_private_modes_raw": {
+    "?1003h": 1,
+    "?1004h": 1,
+    "?1006h": 1,
+    "?1049h": 1,
+    "?2004h": 1,
+    "?25h": 46,
+    "?25l": 46,
+    "?7h": 1,
+    "?7l": 1
+  },
+  "inputs": [
+    {
+      "bytes": "Reply with only the word OK.",
+      "kind": "in",
+      "off": 1979,
+      "src": "fifo",
+      "t_ms": 5959
+    },
+    {
+      "bytes": "\\r",
+      "kind": "in",
+      "off": 2064,
+      "src": "fifo",
+      "t_ms": 6398
+    },
+    {
+      "bytes": "\\e[99;5u",
+      "kind": "in",
+      "off": 3971,
+      "src": "fifo",
+      "t_ms": 19237
+    }
+  ],
+  "mode_changes": [
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": false,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": true
+      },
+      "off": 0,
+      "t_ms": 627
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": true
+      },
+      "off": 41,
+      "t_ms": 645
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": false
+      },
+      "off": 47,
+      "t_ms": 645
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": false
+      },
+      "off": 60,
+      "t_ms": 645
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": false,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": false
+      },
+      "off": 72,
+      "t_ms": 645
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": false
+      },
+      "off": 425,
+      "t_ms": 662
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": false,
+        "show_cursor": false
+      },
+      "off": 433,
+      "t_ms": 662
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 441,
+      "t_ms": 662
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 1679,
+      "t_ms": 664
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 1685,
+      "t_ms": 2179
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 1803,
+      "t_ms": 2179
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 1809,
+      "t_ms": 2599
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 1928,
+      "t_ms": 2599
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 1934,
+      "t_ms": 3439
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 1978,
+      "t_ms": 3439
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 1984,
+      "t_ms": 5961
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 1994,
+      "t_ms": 5961
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2000,
+      "t_ms": 5979
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 2063,
+      "t_ms": 5979
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2069,
+      "t_ms": 6411
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 2388,
+      "t_ms": 6411
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2394,
+      "t_ms": 6512
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 2433,
+      "t_ms": 6512
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2439,
+      "t_ms": 6612
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 2480,
+      "t_ms": 6612
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2486,
+      "t_ms": 6730
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 2528,
+      "t_ms": 6730
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2534,
+      "t_ms": 6830
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 2577,
+      "t_ms": 6830
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2583,
+      "t_ms": 6930
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 2600,
+      "t_ms": 6930
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2606,
+      "t_ms": 7029
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 2623,
+      "t_ms": 7029
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2629,
+      "t_ms": 7129
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 2646,
+      "t_ms": 7129
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2652,
+      "t_ms": 7229
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 2669,
+      "t_ms": 7229
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2675,
+      "t_ms": 7330
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 2704,
+      "t_ms": 7330
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2710,
+      "t_ms": 7412
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 2741,
+      "t_ms": 7412
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2747,
+      "t_ms": 7512
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 2780,
+      "t_ms": 7512
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2786,
+      "t_ms": 7629
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 2820,
+      "t_ms": 7629
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2826,
+      "t_ms": 7730
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 2867,
+      "t_ms": 7730
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2873,
+      "t_ms": 7830
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 2915,
+      "t_ms": 7830
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2921,
+      "t_ms": 7930
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 2964,
+      "t_ms": 7930
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 2970,
+      "t_ms": 8030
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3014,
+      "t_ms": 8030
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3020,
+      "t_ms": 8129
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3066,
+      "t_ms": 8129
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3072,
+      "t_ms": 8229
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3119,
+      "t_ms": 8229
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3125,
+      "t_ms": 8330
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3173,
+      "t_ms": 8330
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3179,
+      "t_ms": 8412
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3214,
+      "t_ms": 8412
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3220,
+      "t_ms": 8430
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3237,
+      "t_ms": 8430
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3243,
+      "t_ms": 8530
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3284,
+      "t_ms": 8530
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3290,
+      "t_ms": 8629
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3332,
+      "t_ms": 8629
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3338,
+      "t_ms": 8730
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3381,
+      "t_ms": 8730
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3387,
+      "t_ms": 8829
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3404,
+      "t_ms": 8829
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3410,
+      "t_ms": 8930
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3427,
+      "t_ms": 8930
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3433,
+      "t_ms": 9030
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3450,
+      "t_ms": 9030
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3456,
+      "t_ms": 9129
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3473,
+      "t_ms": 9129
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3479,
+      "t_ms": 9230
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3496,
+      "t_ms": 9230
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3502,
+      "t_ms": 9330
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3533,
+      "t_ms": 9330
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3539,
+      "t_ms": 9430
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3572,
+      "t_ms": 9430
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3578,
+      "t_ms": 9530
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3612,
+      "t_ms": 9530
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3618,
+      "t_ms": 9629
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3653,
+      "t_ms": 9629
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3659,
+      "t_ms": 9730
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3701,
+      "t_ms": 9730
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3707,
+      "t_ms": 9813
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3752,
+      "t_ms": 9813
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3758,
+      "t_ms": 9830
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3775,
+      "t_ms": 9830
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3781,
+      "t_ms": 9930
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3825,
+      "t_ms": 9930
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3831,
+      "t_ms": 10029
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3876,
+      "t_ms": 10029
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 3922,
+      "t_ms": 10046
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3970,
+      "t_ms": 10046
+    }
+  ],
+  "osc_and_titles": [
+    {
+      "ev": "osc",
+      "off": 19,
+      "params": [
+        "11",
+        "?"
+      ],
+      "response": "",
+      "t_ms": 644
+    },
+    {
+      "ev": "osc",
+      "off": 28,
+      "params": [
+        "7501",
+        "?"
+      ],
+      "response": "",
+      "t_ms": 644
+    },
+    {
+      "ev": "osc",
+      "off": 3916,
+      "params": [
+        "9",
+        "Antigravity CLI is ready for input"
+      ],
+      "response": "",
+      "t_ms": 10044
+    }
+  ],
+  "osc_terminator_or_other_0x07": 3,
+  "queries": [
+    {
+      "ev": "query",
+      "off": 3,
+      "response": "",
+      "sig": "CSI >0q",
+      "t_ms": 627
+    },
+    {
+      "ev": "query",
+      "off": 6,
+      "response": "",
+      "sig": "CSI 0c",
+      "t_ms": 627
+    },
+    {
+      "ev": "query",
+      "off": 76,
+      "response": "",
+      "sig": "CSI ?0u",
+      "t_ms": 645
+    }
+  ],
+  "screens": [
+    {
+      "name": "before-input-01",
+      "off": 1978,
+      "t_ms": 3439
+    },
+    {
+      "name": "before-input-02",
+      "off": 2063,
+      "t_ms": 5979
+    },
+    {
+      "name": "bell-01-at",
+      "off": 3877,
+      "t_ms": 10044
+    },
+    {
+      "name": "before-input-03",
+      "off": 3970,
+      "t_ms": 10046
+    },
+    {
+      "name": "bell-01-settled",
+      "off": 3970,
+      "t_ms": 10046
+    },
+    {
+      "name": "final",
+      "off": 3970,
+      "t_ms": 10046
+    }
+  ],
+  "standalone_bells": [
+    3877
+  ],
+  "total_0x07_bytes": 4,
+  "unhandled_seqs_first_seen": [
+    "CSI >4m",
+    "CSI ?5W",
+    "CSI >4;2m",
+    "CSI >5u",
+    "CSI ?1004h",
+    "CSI  0q",
+    "CSI ?7l",
+    "CSI ?7h"
+  ]
+}

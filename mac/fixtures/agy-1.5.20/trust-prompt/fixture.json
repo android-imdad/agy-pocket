@@ -1,0 +1,65 @@
+{
+  "state": "trust-prompt",
+  "agy_version": "1.5.20",
+  "source_session": "s1",
+  "terminal_profile": "basic",
+  "terminal_profile_note": "Capture tool answered DSR/DA/OSC 11 only; DECRQM ?2026/?2027 and the kitty CSI ? u query went unanswered, so agy drew frames without synchronized output (cursor hide/show per frame).",
+  "agent_mode": "auto (startup)",
+  "size": {
+    "cols": 120,
+    "rows": 40
+  },
+  "summary": "Workspace trust dialog for a folder not in trustedWorkspaces. No BEL and no OSC 9. Enter on the highlighted \"Yes\" trusts the folder (agy persists it to settings.json trustedWorkspaces) and the main UI draws.",
+  "files": {
+    "output": "output.bin",
+    "timeline": "timeline.jsonl",
+    "analysis": "analysis.json"
+  },
+  "bells": [],
+  "state_bell": null,
+  "screens": {
+    "prompt": "screens/before-input-01.txt",
+    "after_answer": "screens/before-input-02.txt"
+  },
+  "inputs": [
+    {
+      "n": 1,
+      "off": 1891,
+      "t_ms": 47388,
+      "bytes": "\\r"
+    },
+    {
+      "n": 2,
+      "off": 4166,
+      "t_ms": 72275,
+      "bytes": "Run `echo hello` in the terminal."
+    }
+  ],
+  "expected": {
+    "kind": "workspace_trust",
+    "anchors": [
+      "row 0 'Accessing workspace:' (yellow bold)",
+      "'Do you trust the contents of this project?'",
+      "hint row '↑/↓ Navigate · enter Confirm'"
+    ],
+    "path": "rows 2-3 (bold), wrapped at 96 cols",
+    "options": [
+      {
+        "label": "Yes, I trust this folder",
+        "highlighted": true,
+        "keys": [
+          "Enter (highlighted by default)"
+        ]
+      },
+      {
+        "label": "No, exit",
+        "keys": [
+          "Down, Enter"
+        ]
+      }
+    ],
+    "keys": {
+      "arrows+enter": "tested Enter only; options are not numbered"
+    }
+  }
+}

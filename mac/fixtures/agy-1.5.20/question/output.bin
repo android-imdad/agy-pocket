@@ -1,0 +1,976 @@
+[?2026$p[?2027$p]11;?]7501;?[>4m[?1049h[?25l[?5W[?2004h[>4;2m[>5u[?u[H[2J
+[6`[38;2;219;177;49m▄[38;2;242;146;46;48;2;246;145;46m▀[38;2;240;114;54;48;2;243;115;55m▀[38;2;240;88;59;49m▄[m
+[5`[38;2;158;195;69;48;2;134;198;78m▀[38;2;181;180;62;48;2;117;180;94m▀[38;2;226;153;61;48;2;204;149;77m▀[38;2;246;122;52;48;2;239;121;71m▀[38;2;248;106;53;48;2;225;102;82m▀[38;2;239;84;66;48;2;225;79;89m▀[m
+[4`[38;2;124;194;81;48;2;128;198;84m▀[38;2;113;194;92;48;2;84;184;129m▀[38;2;92;169;143;48;2;64;151;222m▀[38;2;92;145;179;49m▀[38;2;131;115;176m▀[38;2;116;111;195;48;2;74;126;228m▀[38;2;153;93;168;48;2;112;110;206m▀[38;2;156;91;151;48;2;143;100;180m▀[m
+  [38;2;109;198;148m▄[38;2;97;195;125;48;2;98;186;213m▀[38;2;67;174;171;48;2;71;168;220m▀[m    [38;2;74;128;234;48;2;61;137;251m▀[38;2;108;115;216;48;2;74;129;240m▀[38;2;101;121;225;49m▄[m
+ [38;2;103;185;244m▄[38;2;107;199;163;48;2;100;182;246m▀[38;2;100;182;246;49m▀[m [5b[38;2;56;134;251m▀[38;2;72;129;244;48;2;56;131;249m▀[38;2;61;133;252;49m▄[m
+
+ Welcome to the [38;2;66;133;244mAntigravity CLI[m. You are currently not signed in.
+
+ ⣷  Signing in... ⣯  ⣟  ⡿  ⢿  ⣻  ⣽  ⣾  ⣷  ⣯  ⣟  ⡿  ⢿  ⣻  ⣽  ⣾  ⣷  ⣯  ⣟  ⡿  ⢿  ⣻  ⣽ [H[33;1mAccessing workspace:[m
+[K
+[1m/private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-[m
+[1m000000000000/scratchpad/agy-fixtures-ws[m
+[K
+Do you trust the contents of this project?
+
+[38;2;66;133;244mAntigravity CLI[m requires permission to read, edit, and execute files here.
+
+[94m> Yes, I trust this folder[m
+  [90mNo, exit[m
+
+  [94;1m↑/↓[90;22m Navigate · [94;1menter[90;22m Confirm[m[14;100H[2mGemini 4 Neon · xhigh[m[14;93H[33mauto[39;2m · [m[?1004h[?1003h[?1006h[0 q[H[K
+[7`[38;2;219;177;49m▄[38;2;242;146;46;48;2;246;145;46m▀[38;2;240;114;54;48;2;243;115;55m▀[38;2;240;88;59;49m▄[m
+[5`[1K [38;2;158;195;69;48;2;134;198;78m▀[38;2;181;180;62;48;2;117;180;94m▀[38;2;226;153;61;48;2;204;149;77m▀[38;2;246;122;52;48;2;239;121;71m▀[38;2;248;106;53;48;2;225;102;82m▀[38;2;239;84;66;48;2;225;79;89m▀[m[K
+    [38;2;124;194;81;48;2;128;198;84m▀[38;2;113;194;92;48;2;84;184;129m▀[38;2;92;169;143;48;2;64;151;222m▀[38;2;92;145;179;49m▀[38;2;131;115;176m▀[38;2;116;111;195;48;2;74;126;228m▀[38;2;153;93;168;48;2;112;110;206m▀[38;2;156;91;151;48;2;143;100;180m▀[m[K
+[4`[38;2;109;198;148m▄[38;2;97;195;125;48;2;98;186;213m▀[38;2;67;174;171;48;2;71;168;220m▀[m    [38;2;74;128;234;48;2;61;137;251m▀[38;2;108;115;216;48;2;74;129;240m▀[38;2;101;121;225;49m▄[m
+  [38;2;103;185;244m▄[38;2;107;199;163;48;2;100;182;246m▀[38;2;100;182;246;49m▀[m [5b[38;2;56;134;251m▀[38;2;72;129;244;48;2;56;131;249m▀[38;2;61;133;252;49m▄[m[K
+
+  [94;1mAntigravity CLI 1.5.20[m[K
+  [90mnobody@example.com (Google AI Pro)[m
+  [90mGemini 4 Neon (XHigh)[m[K
+  [90m/private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpa[m
+
+[K
+[K[37d[90m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[m
+[94m>[m [90mAuto mode: edits & safe commands auto-approved (shift+tab to cycle)[m
+[90m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[m
+[90m? for shortcuts[m[77X[40;93H[33mauto[39;2m · Gemini 4 Neon · xhig[?7lh[?7h[m[38;3H[?25h[?25lR[K[?25h[?25lun `echo hello` in the termin[40;92H[1K [33ma[m[38;33H[?25h[?25lal.[?25h[?25l[3`[K
+
+[90m? for shortcuts[m[38;3H[?25h[?25l[13d[90m────────────────────────────────────────────────────────────[m
+[34;1m> Run `echo hello` in the terminal.[m[36d⣷  [90mGenera[94mting.[90m..[m[4B[90mesc to cancel[m  [38;3H[?25h[?25l[2A⣯  [90mGenerat[94ming..[m
+
+[3`[?25h[?25l[2A⣟  [90mGenerati[94mng...[m
+
+[3`[?25h[?25l[2A⡿  [90mGeneratin[m
+
+[3`[?25h[?25l[2A⢿  [90mGenerating.[m
+
+[3`[?25h[?25l[2A⣻  [90mGenerating..[m
+
+[3`[?25h[?25l[2A⣽  [90mGenerating...[m
+
+[3`[?25h[?25l[2A⣾ 
+
+[?25h[?25l[2A⣷ 
+
+[?25h[?25l[2A⣯ 
+
+[?25h[?25l[2A⣟ 
+
+[?25h[?25l[2A⡿ 
+
+[?25h[?25l[2A⢿  [94mGe[m
+
+[?25h[?25l[2A⣻  [94mGen[m
+
+[3`[?25h[?25l[2A⣽  [94mGene[m
+
+[3`[?25h[?25l[2A⣾  [94mGener[m
+
+[3`[?25h[?25l[2A⣷  [90mGe[94mnerat[m
+
+[3`[?25h[?25l[2A⣯  [90mGen[94merati[m
+
+[3`[?25h[?25l[2A⣟  [90mGene[94mratin[m
+
+[3`[?25h[?25l[2A⡿  [90mGener[94mating[m
+
+[3`[?25h[?25l[2A⢿  [90mGenerat[94ming..[m
+
+[3`[?25h[?25l[2A⣻  [90mGenerati[94mng...[m
+
+[3`[?25h[?25l[2A⣽  [90mGeneratin[m
+
+[3`[?25h[?25l[2A⣾  [90mGenerating[m
+
+[3`[?25h[?25l[2A⣷  [90mGenerating..[m
+
+[3`[?25h[?25l[2A⣯  [90mGenerating...[m
+
+[3`[?25h[?25l[2A⣟ 
+
+[?25h[?25l[2A⡿ 
+
+[?25h[?25l[2A⢿ 
+
+[?25h[?25l[2A⣻ 
+
+[?25h[?25l[2A⣽ 
+
+[?25h[?25l[2A⣾  [94mG[m
+
+[?25h[?25l[2A⣷  [94mGen[m
+
+[3`[?25h[?25l[2A⣯  [94mGene[m
+
+[3`[?25h[?25l[2A⣟  [94mGener[m
+
+[3`[?25h[?25l[2A⡿  [90mG[94menera[m
+
+[3`[?25h[?25l[2A⢿  [90mGen[94merati[m
+
+[3`[?25h[?25l[2A⣻  [90mGene[94mratin[m
+
+[3`[?25h[?25l[2A⣽  [90mGener[94mating[m
+
+[3`[?25h[?25l[16d[33m○[m [33;1mBash[37;22m(echo hello)[m [37m(ctrl+o to expand)[m[36;4H[90mRunnin[94mg com[90mmand...[m
+
+[3`[?25h[?25l[2A⣾ 
+
+[?25h[?25l[16d[32m●[m [36;10H[90mg[94m comm[m
+
+[3`[?25h[?25l[2A⣷  [90mRunning [94mcomma[m
+
+[3`[?25h[?25l[36;12H[90mc[94momman[m
+
+[3`[?25h[?25l[2A⣯ 
+
+[?25h[?25l[36;13H[90mo[94mmmand[m
+
+[3`[?25h[?25l[2A⣟ 
+
+[?25h[?25l[36;14H[90mm[94mmand.[m
+
+[3`[?25h[?25l[2A⡿ 
+
+[?25h[?25l[2A⢿  [90mRunning comma[94mnd...[m
+
+[3`[?25h[?25l[2A⣻  [90mRunning comman[m
+
+[3`[?25h[?25l[2A⣽  [90mRunning command[m
+
+[3`[?25h[?25l[2A⣾  [90mRunning command.[m
+
+[3`[?25h[?25l[2A⣷  [90mRunning command...[m
+
+[3`[?25h[?25l[2A⣯ 
+
+[?25h[?25l[2A⣟ 
+
+[?25h[?25l[2A⡿ 
+
+[?25h[?25l[2A⢿ 
+
+[?25h[?25l[2A⣻ 
+
+[?25h[?25l[2A⣽  [94mR[m
+
+[?25h[?25l[2A⣾  [94mRu[m
+
+[?25h[?25l[2A⣷  [94mRunn[m
+
+[3`[?25h[?25l[2A⣯  [94mRunni[m
+
+[3`[?25h[?25l[2A⣟  [90mR[94munnin[m
+
+[3`[?25h[?25l[2A⡿  [90mRu[94mnning[m
+
+[3`[?25h[?25l[2A⢿  [90mRunn[94ming c[m
+
+[3`[?25h[?25l[2A⣻  [90mRunni[94mng co[m
+
+[3`[?25h[?25l[2A⣽  [90mRunnin[94mg com[m
+
+[3`[?25h[?25l[2A⣾  [90mRunning[94m comm[m
+
+[3`[?25h[?25l[2A⣷  [90mRunning c[94momman[m
+
+[3`[?25h[?25l[2A⣯  [90mRunning co[94mmmand[m
+
+[3`[?25h[?25l[2A⣟  [90mRunning com[94mmand.[m
+
+[3`[?25h[?25l[2A⡿  [90mRunning comm[94mand..[m
+
+[3`[?25h[?25l[2A⢿  [90mRunning comman[94md...[m
+
+[3`[?25h[?25l[2A⣻  [90mRunning command[m
+
+[3`[?25h[?25l[2A⣽  [90mRunning command.[m
+
+[3`[?25h[?25l[2A⣾  [90mRunning command..[m
+
+[3`[?25h[?25l[2A⣷  [90mRunning command...[m
+
+[3`[?25h[?25l[2A⣯ 
+
+[?25h[?25l[2A⣟ 
+
+[?25h[?25l[2A⡿ 
+
+[?25h[?25l[2A⢿ 
+
+[?25h[?25l[2A⣻  [94mR[m
+
+[?25h[?25l[2A⣽  [94mRu[m
+
+[?25h[?25l[2A⣾  [94mRun[m
+
+[3`[?25h[?25l[2A⣷  [94mRunni[m
+
+[3`[?25h[?25l[2A⣯  [90mR[94munnin[m
+
+[3`[?25h[?25l[2A⣟  [90mRu[94mnning[m
+
+[3`[?25h[?25l[18dRan [94mecho hello[m:
+
+[5`[38;5;252mh[m[36d[90mn[94mning [m
+
+[3`[?25h]9;Antigravity CLI is ready for input[?25l[20;6H[38;5;252mello[m[36d[K[4B[90m? for shortcuts[m[38;3H[?25h[?25l[90mAuto mode: edits & safe commands auto-approved (shift+tab to cycle)[m[3`[?25h[?25l[90mPlan mode: research & plan only [m[15P[40;93H[94mplan[m[38;3H[?25h[?25l[K[40;93H [6b[38;3H[?25h[?25lR[?25h[?25lun `echo hello` in the terminal again.[40;99H[1K [2mG[m[38;42H[?25h[?25l[22d[90m────────────────────────────────────────────────────────────[m
+[34;1m> Run `echo hello` in the terminal again.[m[36d⢿  [94mGe[90mnerating...[m
+
+[3`[K
+
+[90mesc to cancel[m[38;3H[?25h[?25l[2A⣻  [94mGen[m
+
+[3`[?25h[?25l[2A⣽  [94mGene[m
+
+[3`[?25h[?25l[2A⣾  [94mGener[m
+
+[3`[?25h[?25l[2A⣷  [90mGe[94mnerat[m
+
+[3`[?25h[?25l[2A⣯  [90mGen[94merati[m
+
+[3`[?25h[?25l[2A⣟  [90mGene[94mratin[m
+
+[3`[?25h[?25l[2A⡿  [90mGener[94mating[m
+
+[3`[?25h[?25l[2A⢿  [90mGenerat[94ming..[m
+
+[3`[?25h[?25l[2A⣻  [90mGenerati[94mng...[m
+
+[3`[?25h[?25l[2A⣽  [90mGeneratin[m
+
+[3`[?25h[?25l[2A⣾  [90mGenerating[m
+
+[3`[?25h[?25l[2A⣷  [90mGenerating..[m
+
+[3`[?25h[?25l[2A⣯  [90mGenerating...[m
+
+[3`[?25h[?25l[2A⣟ 
+
+[?25h[?25l[2A⡿ 
+
+[?25h[?25l[2A⢿ 
+
+[?25h[?25l[2A⣻ 
+
+[?25h[?25l[2A⣽ 
+
+[?25h[?25l[2A⣾  [94mG[m
+
+[?25h[?25l[2A⣷  [94mWor[90mki[m[3P
+
+[3`[?25h[?25l[2A⣯  [94mWork[m
+
+[3`[?25h[?25l[2A⣟  [94mWorki[m
+
+[3`[?25h[?25l[2A⡿  [90mW[94morkin[m
+
+[3`[?25h[?25l[2A⢿  [90mWor[94mking.[m
+
+[3`[?25h[?25l[2A⣻  [90mWork[94ming..[m
+
+[3`[?25h[?25l[2A⣽  [90mWorki[94mng...[m
+
+[3`[?25h[?25l[2A⣾  [90mWorkin[m
+
+[3`[?25h[?25l[2A⣷  [90mWorking.[m
+
+[3`[?25h[?25l[2A⣯  [90mWorking..[m
+
+[3`[?25h[?25l[2A⣟  [90mWorking...[m
+
+[3`[?25h[?25l[2A⡿ 
+
+[?25h[?25l[2A⢿ 
+
+[?25h[?25l[2A⣻ 
+
+[?25h[?25l[2A⣽ 
+
+[?25h[?25l[2A⣾ 
+
+[?25h[?25l[2A⣷  [94mWo[m
+
+[?25h[?25l[2A⣯  [94mWor[m
+
+[3`[?25h[?25l[2A⣟  [94mWork[m
+
+[3`[?25h[?25l[2A⡿  [94mWorki[m
+
+[3`[?25h[?25l[2A⢿  [90mWo[94mrking[m
+
+[3`[?25h[?25l[2A⣻  [90mWor[94mking.[m
+
+[3`[?25h[?25l[2A⣽  [90mWork[94ming..[m
+
+[3`[?25h[?25l[2A⣾  [90mWorki[94mng...[m
+
+[3`[?25h[?25l[2A⣷  [90mWorking[m
+
+[3`[?25h[?25l[2A⣯  [90mWorking.[m
+
+[3`[?25h[?25l[2A⣟  [90mWorking..[m
+
+[3`[?25h[?25l[2A⡿  [90mWorking...[m
+
+[3`[?25h[?25l[2A⢿ 
+
+[?25h[?25l[24;36r[36;1H
+[;r[36;1H[90m└ Tip: Press ? to see keyboard shortcuts.[m
+
+[3`[?25h[?25l[3A⣻ 
+
+
+[?25h]9;Antigravity CLI needs tool confirmation[?25l[0 q[25d[33m●[m [33;1mBash[37;22m(echo hello)[m [37m(ctrl+o to expand)[m
+
+[33;1mCommand[m
+[90m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[m
+
+[37;1mRequesting permission for:[m
+[37m   echo hello[m
+
+[1mRun this command?[m
+[94m> 1. Yes, run command[K[m
+  2. Yes, and always allow in this conversation for commands that start with 'echo'
+  3. Yes, and always allow for commands that start with 'echo' (Persist to settings.json)
+  4. No, cancel[K
+[K
+  [94;1m↑/↓[90;22m Navigate · [94;1mtab[90;22m Amend · [94;1mctrl+g[90;22m edit/expand command[m[K[5A  1. Yes, run command[K
+[94m> 2. Yes, and always allow in this conversation for commands that start with 'echo'[K[mM[94m> 1. Yes, run command[K[m
+  2. Yes, and always allow in this conversation for commands that start with 'echo'[K[0 q[25d[33m○[m 
+
+[K
+[K
+
+[K
+[K
+
+[K
+[K
+⣾  [90mRunning command[94m...[m[K
+[90m└ Tip: In /diff, press c to add inline comments and send them as feedback.[m[K
+[90m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[m
+[94m>[m
+[90m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[mM[3`[?25h[?25l[25d[32m●[m [38d[?25h[?25l[3A⣷  [90mRunning command.[m[38;3H[?25h[?25l[3A⣯  [90mRunning command..[m[38;3H[?25h[?25l[3A⣟  [90mRunning command...[m[38;3H[?25h[?25l[3A⡿ 
+
+
+[?25h[?25l[3A⢿ 
+
+
+[?25h[?25l[3A⣻ 
+
+
+[?25h[?25l[3A⣽ 
+
+
+[?25h[?25l[3A⣾  [94mR[m
+
+
+[?25h[?25l[3A⣷  [94mRu[m
+
+
+[?25h[?25l[3A⣯  [94mRun[m[38;3H[?25h[?25l[3A⣟  [94mRunn[m[38;3H[?25h[?25l[3A⡿  [90mR[94munnin[m[38;3H[?25h[?25l[3A⢿  [90mRu[94mnning[m[38;3H[?25h[?25l[3A⣻  [90mRun[94mning [m[38;3H[?25h[?25l[3A⣽  [90mRunn[94ming c[m[38;3H[?25h[?25l[3A⣾  [90mRunnin[94mg com[m[38;3H[?25h[?25l[3A⣷  [90mRunning[94m comm[m[38;3H[?25h[?25l[3A⣯  [90mRunning [94mcomma[m[38;3H[?25h[?25l[3A⣟  [90mRunning c[94momman[m[38;3H[?25h[?25l[3A⡿  [90mRunning com[94mmand.[m[38;3H[?25h[?25l[3A⢿  [90mRunning comm[94mand..[m[38;3H[?25h[?25l[3A⣻  [90mRunning comma[94mnd...[m[38;3H[?25h[?25l[3A⣽  [90mRunning comman[m[38;3H[?25h[?25l[3A⣾  [90mRunning command.[m[38;3H[?25h[?25l[3A⣷  [90mRunning command..[m[38;3H[?25h[?25l[3A⣯  [90mRunning command...[m[38;3H[?25h[?25l[3A⣟ 
+
+
+[?25h[?25l[3A⡿ 
+
+
+[?25h[?25l[3A⢿ 
+
+
+[?25h[?25l[3A⣻ 
+
+
+[?25h[?25l[3A⣽ 
+
+
+[?25h[?25l[3A⣾  [94mRu[m
+
+
+[?25h[?25l[3A⣷  [94mRun[m[38;3H[?25h[?25l[27dRan [94mecho hello[m:
+
+[5`[38;5;252mh[m[36;8H[90mPress shift+tab to cycle modes (default, accept-edits, plan).[m[K
+
+[3`[?25h[?25l[29;6H[38;5;252mello[m[35;7H[94mn[90mi[m[38;3H[?25h[?25l[3A⣯ 
+
+
+[?25h]9;Antigravity CLI is ready for input[?25l[3A[K
+[K[4B[90m? for shortcuts[m[38;3H[?25h[?25lC[?25h[?25lreate hello.txt containing hi[40;99H[1K [2mG[m[38;33H[?25h[?25l[3`[K[?25h[?25l[7A[90m────────────────────────────────────────────────────────────[m
+[34;1m> Create hello.txt containing hi[m[4B⡿  [90mWorking.[94m..[m[4B[90mesc to cancel[m[38;3H[?25h[?25l[2A⢿  [90mWorking...[m
+
+[3`[?25h[?25l[2A⣻ 
+
+[?25h[?25l[2A⣽ 
+
+[?25h[?25l[2A⣾ 
+
+[?25h[?25l[2A⣷ 
+
+[?25h[?25l[2A⣯ 
+
+[?25h[?25l[2A⣟  [94mW[m
+
+[?25h[?25l[2A⡿  [94mWo[m
+
+[?25h[?25l[2A⢿  [94mWork[m
+
+[3`[?25h[?25l[2A⣻  [94mWorki[m
+
+[3`[?25h[?25l[2A⣽  [90mW[94morkin[m
+
+[3`[?25h[?25l[2A⣾  [90mWo[94mrking[m
+
+[3`[?25h[?25l[2A⣷  [90mWork[94ming..[m
+
+[3`[?25h[?25l[2A⣯  [90mWorki[94mng...[m
+
+[3`[?25h[?25l[2A⣟  [90mWorkin[m
+
+[3`[?25h[?25l[2A⡿  [90mWorking[m
+
+[3`[?25h[?25l[2A⢿  [90mWorking..[m
+
+[3`[?25h[?25l[2A⣻  [90mWorking...[m
+
+[3`[?25h[?25l[2A⣽ 
+
+[?25h[?25l[2A⣾ 
+
+[?25h[?25l[2A⣷ 
+
+[?25h[?25l[2A⣯ 
+
+[?25h[?25l[2A⣟ 
+
+[?25h[?25l[2A⡿  [94mW[m
+
+[?25h[?25l[2A⢿  [94mWor[m
+
+[3`[?25h[?25l[2A⣻  [94mWork[m
+
+[3`[?25h[?25l[2A⣽  [94mWorki[m
+
+[3`[?25h[?25l[2A⣾  [90mW[94morkin[m
+
+[3`[?25h[?25l[2A⣷  [90mWor[94mking.[m
+
+[3`[?25h[?25l[2A⣯  [90mWork[94ming..[m
+
+[3`[?25h[?25l[2A⣟  [90mWorki[94mng...[m
+
+[3`[?25h[?25l[2A⡿  [90mWorkin[m
+
+[3`[?25h[?25l[2A⢿  [90mWorking.[m
+
+[3`[?25h[?25l[2A⣻  [90mWorking..[m
+
+[3`[?25h[?25l[2A⣽  [90mWorking...[m
+
+[3`[?25h[?25l[2A⣾ 
+
+[?25h[?25l[2A⣷ 
+
+[?25h[?25l[2A⣯ 
+
+[?25h[?25l[2A⣟ 
+
+[?25h[?25l[2A⡿ 
+
+[?25h[?25l[2A⢿  [94mWo[m
+
+[?25h[?25l[2A⣻  [94mWor[m
+
+[3`[?25h[?25l[2A⣽  [94mWork[m
+
+[3`[?25h[?25l[2A⣾  [94mWorki[m
+
+[3`[?25h[?25l[2A⣷  [90mWo[94mrking[m
+
+[3`[?25h[?25l[2A⣯  [90mWor[94mking.[m
+
+[3`[?25h[?25l[2A⣟  [90mWork[94ming..[m
+
+[3`[?25h[?25l[2A⡿  [90mWorki[94mng...[m
+
+[3`[?25h[?25l[2A⢿  [90mWorking[m
+
+[3`[?25h[?25l[2A⣻  [90mLoading.[m
+
+[3`[?25h[?25l[2A⣽  [90mLoading..[m
+
+[3`[?25h[?25l[2A⣾  [90mLoading...[m
+
+[3`[?25h[?25l[2A⣷ 
+
+[?25h[?25l[2A⣯ 
+
+[?25h[?25l[4A[33m●[m [33;1mCreate[37;22m(/private/tmp/claude-501/-Users-user1-Docume...000000/scratchpad/agy-fixtures-ws/hello.txt)[m [37m(ctrl+o to expand)[m
+
+[4`[90mEdit[94ming f[90miles...[m
+
+[3`[?25h[?25l[36;8H[90mi[94mng fi[m
+
+[3`[?25h[?25l[2A⣟ 
+
+[?25h[?25l[36;9H[90mn[94mg fil[m
+
+[3`[?25h[?25l[2A⡿ 
+
+[?25h[?25l[36;10H[90mg[94m file[m
+
+[3`[?25h[?25l[4A[33m○[m [4B[?25h[?25l[2A⢿  [90mEditing [94mfiles[m
+
+[3`[?25h[?25l[36;12H[90mf[94miles.[m
+
+[3`[?25h[?25l[2A⣻ 
+
+[?25h[?25l[36;13H[90mi[94mles..[m
+
+[3`[?25h[?25l[2A⣽ 
+
+[?25h[?25l[2A⣾  [90mEditing fil[94mes...[m
+
+[3`[?25h[?25l[36;15H[90me[94ms[m
+
+[3`[?25h[?25l[2A⣷  [90mEditing files[m
+
+[3`[?25h[?25l[2A⣯  [90mEditing files.[m
+
+[3`[?25h[?25l[2A⣟  [90mEditing files..[m
+
+[3`[?25h[?25l[2A⡿  [90mEditing files...[m
+
+[3`[?25h[?25l[2A⢿  [90mEditin[94mg fil[90mes... 1s[m
+
+[3`[?25h[?25l[2A⣻  [90mEditing[94m file[m
+
+[3`[?25h[?25l[2A⣽  [90mEditing [94mfiles[m
+
+[3`[?25h[?25l[2A⣾  [90mEditing f[94miles.[m
+
+[3`[?25h[?25l[2A⣷  [90mEditing fil[94mes...[m
+
+[3`[?25h]9;Antigravity CLI needs tool confirmation[?25l[0 q[1;35r[35;1H[7S[;r[27;1H[33m●[m 
+
+[33;1mCreate file[m
+[90m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[m
+
+[37;1m/private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpad/[m
+[37m  [90m1 [39;48;2;14;52;15m [32m+  [39mhi[K[m
+
+[1mAllow creation of this file?[m
+[94m> 1. Yes, allow creation[K[m
+  2. No, deny creation[K
+[K
+  [94;1m↑/↓[90;22m Navigate · [94;1mf[90;22m full diff[m[K[0 q[1;39r[H[7T[;r[2;7H[38;2;219;177;49m▄[38;2;242;146;46;48;2;246;145;46m▀[38;2;240;114;54;48;2;243;115;55m▀[38;2;240;88;59;49m▄[m
+[6`[38;2;158;195;69;48;2;134;198;78m▀[38;2;181;180;62;48;2;117;180;94m▀[38;2;226;153;61;48;2;204;149;77m▀[38;2;246;122;52;48;2;239;121;71m▀[38;2;248;106;53;48;2;225;102;82m▀[38;2;239;84;66;48;2;225;79;89m▀[m
+[5`[38;2;124;194;81;48;2;128;198;84m▀[38;2;113;194;92;48;2;84;184;129m▀[38;2;92;169;143;48;2;64;151;222m▀[38;2;92;145;179;49m▀[38;2;131;115;176m▀[38;2;116;111;195;48;2;74;126;228m▀[38;2;153;93;168;48;2;112;110;206m▀[38;2;156;91;151;48;2;143;100;180m▀[m
+[4`[38;2;109;198;148m▄[38;2;97;195;125;48;2;98;186;213m▀[38;2;67;174;171;48;2;71;168;220m▀[m    [38;2;74;128;234;48;2;61;137;251m▀[38;2;108;115;216;48;2;74;129;240m▀[38;2;101;121;225;49m▄[m
+  [38;2;103;185;244m▄[38;2;107;199;163;48;2;100;182;246m▀[38;2;100;182;246;49m▀[m [5b[38;2;56;134;251m▀[38;2;72;129;244;48;2;56;131;249m▀[38;2;61;133;252;49m▄[m[34d[32m●[m 
+
+⣟  [90mEditing files...[m
+
+[94m>[m
+[90m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[mM[3`[?25h[?25l[2A⡿ 
+
+[?25h[?25l[2A⢿ 
+
+[?25h[?25l[2A⣻ 
+
+[?25h[?25l[2A⣽ 
+
+[?25h[?25l[2A⣾  [94mE[m
+
+[?25h[?25l[2A⣷  [94mEd[m
+
+[?25h[?25l[2A⣯  [94mEdi[m
+
+[3`[?25h[?25l[2A⣟  [94mEditi[m
+
+[3`[?25h[?25l[2A⡿  [90mE[94mditin[m
+
+[3`[?25h[?25l[2A⢿  [90mEd[94miting[m
+
+[3`[?25h[?25l[2A⣻  [90mEdi[94mting [m
+
+[3`[?25h[?25l[2A⣽  [90mEditi[94mng fi[m
+
+[3`[?25h[?25l[2A⣾  [90mEditin[94mg fil[m
+
+[3`[?25h[?25l[2A⣷  [90mEditing[94m file[m
+
+[3`[?25h[?25l[2A⣯  [90mEditing [94mfiles[m
+
+[3`[?25h[?25l[2A⣟  [90mEditing fi[94mles..[m
+
+[3`[?25h[?25l[2A⡿  [90mEditing fil[94mes...[m
+
+[3`[?25h[?25l[2A⢿  [90mEditing file[m
+
+[3`[?25h[?25l[2A⣻  [90mEditing files[m
+
+[3`[?25h[?25l[2A⣽  [90mEditing files..[m
+
+[3`[?25h[?25l[2A⣾  [90mEditing files...[m
+
+[3`[?25h[?25l[2A⣷ 
+
+[?25h[?25l[2A⣯ 
+
+[?25h[?25l[2A⣟ 
+
+[?25h[?25l[2A⡿ 
+
+[?25h[?25l[2A⢿ 
+
+[?25h[?25l[2A⣻  [94mE[m
+
+[?25h[?25l[2A⣽  [94mEdi[m
+
+[3`[?25h[?25l[2A⣾  [94mEdit[m
+
+[3`[?25h[?25l[2A⣷  [94mEditi[m
+
+[3`[?25h[?25l[2A⣯  [90mE[94mditin[m
+
+[3`[?25h[?25l[2A⣟  [90mEdi[94mting [m
+
+[3`[?25h[?25l[2A⡿  [90mEdit[94ming f[m
+
+[3`[?25h[?25l[2A⢿  [90mEditi[94mng fi[m
+
+[3`[?25h[?25l[2A⣻  [90mEditin[94mg fil[m
+
+[3`[?25h[?25l[2A⣽  [90mEditing [94mfiles[m
+
+[3`[?25h[?25l[2A⣾  [90mEditing f[94miles.[m
+
+[3`[?25h[?25l[2A⣷  [90mEditing fi[94mles..[m
+
+[3`[?25h[?25l[2A⣯  [90mEditing fil[94mes...[m
+
+[3`[?25h[?25l[2A⣟  [90mEditing files[m
+
+[3`[?25h[?25l[2A⡿  [90mEditing files.[m
+
+[3`[?25h[?25l[2A⢿  [90mEditing files..[m
+
+[3`[?25h[?25l[2A⣻  [90mEditing files...[m
+
+[3`[?25h[?25l[2A⣽ 
+
+[?25h[?25l[1;35r[35;1H
+[;r[35;3HCreated [hel[38;3H[?25h[?25l[35;15Hlo.txt](file[38;3H[?25h[?25l[2A⣾ 
+
+[?25h[?25l[35;27H:///private/tmp/claude-5[38;3H[?25h[?25l[35;51H01/-Users-im[38;3H[?25h[?25l[35;63Hdad-Document
+⣷ 
+
+[?25h[?25l[35;75Hs-projects-a[38;3H[?25h[?25l[35;87Hntigravity-[38;3H[?25h[?25l[1;35r[35;1H
+[;r[34;98Hrem/00000000-ba35-
+  4801-b[38;3H[?25h[?25l[35;9H754-7943c0d[38;3H[?25h[?25l[2A⣯ 
+
+[?25h[?25l[2A⣟  [94mE[m
+
+[?25h[?25l[35;20H4f745/scratc[38;3H[?25h[?25l[35;32Hhpad/agy-fix[38;3H[?25h[?25l[35;44Htures-ws/hel
+[5`[94md[90mi[m
+
+[3`[?25h[?25l[1;34r[HM[;r[1;7H[38;2;219;177;49m▄[38;2;242;146;46;48;2;246;145;46m▀[38;2;240;114;54;48;2;243;115;55m▀[38;2;240;88;59;49m▄[m[35;3HCreated [34;4m]8;id=jkfaee0778cfa63b2;file:///private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpad/agy-fixtures-ws/hello.txthello.txt[m]8;; cont[K[38;3H[?25h[?25l[35;11H[34;4m]8;id=jk6fd1d02d0f74db9e;file:///private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpad/agy-fixtures-ws/hello.txthello.txt[m]8;; containing [94mhi[m.
+⡿ 
+
+[?25h[?25l[2A⢿  [94mEdi[m
+
+[3`[?25h[?25l[36;7H[94mt[90mi[m
+
+[3`[?25h]9;Antigravity CLI is ready for input[?25l[2A[K[4B[90m? for shortcuts[m[38;3H[?25h[?25lB[?25h[?25lefore doing anything, ask me which c[40;99H[1K [2mG[m[38;40H[?25h[?25lolour I prefer using your question too[?25h[?25ll, then stop[?25h[?25l[1;36r[36;1H[3S[;r[34;1H[90m────────────────────────────────────────────────────────────[m
+[34;1m> Before doing anything, ask me which colour I prefer using your question tool, then stop[m
+⣽  [90mLo[94mading[90m...[m
+
+[3`[K
+
+[90mesc to cancel[m[38;3H[?25h[?25l[36;6H[90ma[94mding.[m
+
+[3`[?25h[?25l[2A⣾  [90mLoad[94ming..[m
+
+[3`[?25h[?25l[2A⣷  [90mLoadi[94mng...[m
+
+[3`[?25h[?25l[2A⣯  [90mLoadin[m
+
+[3`[?25h[?25l[2A⣟  [90mLoading[m
+
+[3`[?25h[?25l[2A⡿  [90mLoading..[m
+
+[3`[?25h[?25l[2A⢿  [90mLoading...[m
+
+[3`[?25h[?25l[2A⣻ 
+
+[?25h[?25l[2A⣽ 
+
+[?25h[?25l[2A⣾ 
+
+[?25h[?25l[2A⣷ 
+
+[?25h[?25l[2A⣯ 
+
+[?25h[?25l[2A⣟  [94mL[m
+
+[?25h[?25l[2A⡿  [94mLoa[m
+
+[3`[?25h[?25l[2A⢿  [94mLoad[m
+
+[3`[?25h[?25l[2A⣻  [94mLoadi[m
+
+[3`[?25h[?25l[2A⣽  [90mL[94moadin[m
+
+[3`[?25h[?25l[2A⣾  [90mLoa[94mding.[m
+
+[3`[?25h[?25l[2A⣷  [90mLoad[94ming..[m
+
+[3`[?25h[?25l[2A⣯  [90mLoadi[94mng...[m
+
+[3`[?25h[?25l[2A⣟  [90mLoadin[m
+
+[3`[?25h[?25l[2A⡿  [90mLoading.[m
+
+[3`[?25h[?25l[2A⢿  [90mLoading..[m
+
+[3`[?25h[?25l[2A⣻  [90mLoading...[m
+
+[3`[?25h[?25l[2A⣽ 
+
+[?25h[?25l[2A⣾ 
+
+[?25h[?25l[2A⣷ 
+
+[?25h[?25l[2A⣯ 
+
+[?25h[?25l[2A⣟ 
+
+[?25h[?25l[2A⡿  [94mLo[m
+
+[?25h[?25l[2A⢿  [94mLoa[m
+
+[3`[?25h[?25l[2A⣻  [94mLoad[m
+
+[3`[?25h[?25l[2A⣽  [94mLoadi[m
+
+[3`[?25h[?25l[2A⣾  [90mLo[94mading[m
+
+[3`[?25h[?25l[2A⣷  [90mLoa[94mding.[m
+
+[3`[?25h[?25l[2A⣯  [90mLoad[94ming..[m
+
+[3`[?25h[?25l[2A⣟  [90mLoadi[94mng...[m
+
+[3`[?25h[?25l[2A⡿  [90mLoading[m
+
+[3`[?25h[?25l[2A⢿  [90mLoading.[m
+
+[3`[?25h[?25l[2A⣻  [90mLoading..[m
+
+[3`[?25h[?25l[2A⣽  [90mGenerating...[m
+
+[3`[?25h[?25l[2A⣾ 
+
+[?25h[?25l[2A⣷ 
+
+[?25h[?25l[2A⣯ 
+
+[?25h[?25l[2A⣟ 
+
+[?25h[?25l[2A⡿  [94mG[m
+
+[?25h[?25l[2A⢿  [94mGe[m
+
+[?25h[?25l[2A⣻  [94mGen[m
+
+[3`[?25h[?25l[2A⣽  [94mGene[m
+
+[3`[?25h[?25l[2A⣾  [90mG[94menera[m
+
+[3`[?25h[?25l[2A⣷  [90mGe[94mnerat[m
+
+[3`[?25h[?25l[2A⣯  [90mGen[94merati[m
+
+[3`[?25h[?25l[2A⣟  [90mGene[94mratin[m
+
+[3`[?25h[?25l[2A⡿  [90mGenera[94mting.[m
+
+[3`[?25h[?25l[2A⢿  [90mGenerat[94ming..[m
+
+[3`[?25h[?25l[2A⣻  [90mGenerati[94mng...[m
+
+[3`[?25h[?25l[2A⣽  [90mGeneratin[m
+
+[3`[?25h[?25l[2A⣾  [90mGenerating.[m
+
+[3`[?25h[?25l[2A⣷  [90mGenerating..[m
+
+[3`[?25h[?25l[2A⣯  [90mGenerating...[m
+
+[3`[?25h[?25l[2A⣟ 
+
+[?25h[?25l[1;36r[36;1H
+[;r[36;1H[90m└ Tip: To disable tips, toggle Show Tips in /settings.[m
+
+[3`[?25h[?25l[3A⡿ 
+
+
+[?25h[?25l[3A⢿ 
+
+
+[?25h]9;Antigravity CLI needs tool confirmation[?25l[0 q[1;34r[34;1H[10S[;r[26;1H[33;1m?[m Which colour do you prefer?
+
+[33;1mQuestion[m
+[90m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[m
+
+[1mQuestion 1/1: Which colour do you prefer?[K[m
+
+[94m> 1. (Recommended) Blue[K[m
+  2. Green
+  3. Red[K
+  4. Yellow[K
+  5. Write-in...[K
+[K
+  [94;1m↑/↓[90;22m Navigate · [94;1menter[90;22m Select · [94;1mesc[90;22m Skip[m[K[0 q[1;38r[38;1H[5S[;r[28;1H  1. (Recommended) Blue[K[4B[94m> 5. Write-in...[K[m
+
+[37m  Your answer:[m[39;3H[94;1menter[90;22m Submit · [94;1mesc[90;22m Back[m[K[35;3H[?25h[?25lT[?25h[?25leal[?25h[?25l[0 q[1;38r[H[5T[;r[H[32m●[m [33;1mBash[37;22m(echo hello)[m [37m(ctrl+o to expand)[m
+
+  Ran [94mecho hello[m:[5;5H[38;5;252mhello[m[37;6H[94m✓ Teal[K[m
+
+  [94;1m↑/↓[90;22m Navigate · [94;1menter[90;22m Write-in · [94;1mesc[90;22m Skip[m[0 q[1;34r[H[7T[;r[1;3H[90mnobody@example.com (Google AI Pro)[m
+  [90mGemini 4 Neon (XHigh)[m
+  [90m/private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpa[m
+
+[90m────────────────────────────────────────────────────────────[m
+[34;1m> Run `echo hello` in the terminal.[m[34d[34;1m> Teal[m
+⣽  [90mWorking[94m...[m
+[90m└ Tip: When rejecting an edit, press tab to amend with feedback explaining why.[m
+[90m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[m
+[94m>[m
+[90m────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────[mM[3`[?25h[?25l[3A⣾  [90mWorking.[m[38;3H[?25h[?25l[3A⣷  [90mWorking...[m[38;3H[?25h[?25l[3A⣯ 
+
+
+[?25h[?25l[3A⣟ 
+
+
+[?25h[?25l[3A⡿ 
+
+
+[?25h[?25l[3A⢿ 
+
+
+[?25h[?25l[3A⣻ 
+
+
+[?25h[?25l[3A⣽  [94mW[m
+
+
+[?25h[?25l[3A⣾  [94mWo[m
+
+
+[?25h[?25l[3A⣷  [94mWork[m[38;3H[?25h[?25l[3A⣯  [94mWorki[m[38;3H[?25h[?25l[3A⣟  [90mW[94morkin[m[38;3H[?25h[?25l[3A⡿  [90mWo[94mrking[m[38;3H[?25h[?25l[3A⢿  [90mWork[94ming..[m[38;3H[?25h[?25l[3A⣻  [90mWorki[94mng...[m[38;3H[?25h[?25l[3A⣽  [90mWorkin[m[38;3H[?25h[?25l[3A⣾  [90mWorking[m[38;3H[?25h[?25l[3A⣷  [90mWorking..[m[38;3H[?25h[?25l[3A⣯  [90mWorking...[m[38;3H[?25h[?25l[3A⣟  [90mGenerating...[m[38;3H[?25h[?25l[3A⡿ 
+
+
+[?25h[?25l[3A⢿  [94mG[m
+
+
+[?25h[?25l[3A⣻  [94mGe[m
+
+
+[?25h[?25l[3A⣽  [94mGen[m[38;3H[?25h[?25l[3A⣾  [94mGene[m[38;3H[?25h[?25l[3A⣷  [90mG[94menera[m[38;3H[?25h[?25l[3A⣯  [90mGe[94mnerat[m[38;3H[?25h[?25l[3A⣟  [90mGen[94merati[m[38;3H[?25h[?25l[3A⡿  [90mGene[94mratin[m[38;3H[?25h[?25l[3A⢿  [90mGenera[94mting.[m[38;3H[?25h[?25l[3A⣻  [90mGenerat[94ming..[m[38;3H[?25h[?25l[3A⣽  [90mGenerati[94mng...[m[38;3H[?25h[?25l[3A⣾  [90mGeneratin[m[38;3H[?25h[?25l[3A⣷  [90mGenerating.[m[38;3H[?25h[?25l[3A⣯  [90mGenerating..[m[38;3H[?25h[?25l[3A⣟  [90mGenerating...[m[38;3H[?25h[?25l[3A⡿ 
+
+
+[?25h[?25l[3A⢿ 
+
+
+[?25h[?25l[3A⣻ 
+
+
+[?25h[?25l[3A⣽ 
+
+
+[?25h[?25l[3A⣾ 
+
+
+[?25h[?25l[3A⣷  [94mGe[m
+
+
+[?25h[?25l[3A⣯  [94mGen[m[38;3H[?25h[?25l[3A⣟  [94mGene[m[38;3H[?25h[?25l[3A⡿  [94mGener[m[38;3H[?25h[?25l[3A⢿  [90mGe[94mnerat[m[38;3H[?25h[?25l[3A⣻  [90mGen[94merati[m[38;3H[?25h[?25l[3A⣽  [90mGene[94mratin[m[38;3H[?25h[?25l[3A⣾  [90mGenera[94mting.[m[38;3H[?25h[?25l[3A⣷  [90mGenerat[94ming..[m[38;3H[?25h[?25l[3A⣯  [90mGenerati[94mng...[m[38;3H[?25h[?25l[3A⣟  [90mGeneratin[m[38;3H[?25h[?25l[3A⡿  [90mGenerating[m[38;3H[?25h[?25l[3A⢿  [90mGenerating..[m[38;3H[?25h[?25l[3A⣻  [90mGenerating...[m[38;3H[?25h[?25l[3A⣽ 
+
+
+[?25h[?25l[3A⣾ 
+
+
+[?25h[?25l[3A⣷ 
+
+
+[?25h[?25l[3A⣯ 
+
+
+[?25h[?25l[3A⣟ 
+
+
+[?25h[?25l[3A⡿  [94mG[m
+
+
+[?25h[?25l[3A⢿  [94mGen[m[38;3H[?25h[?25l[3A⣻  [94mGene[m[38;3H[?25h[?25l[3A⣽  [94mGener[m[38;3H[?25h[?25l[3A⣾  [90mGe[94mnerat[m[38;3H[?25h[?25l[3A⣷  [90mGen[94merati[m[38;3H[?25h[?25l[3A⣯  [90mGene[94mratin[m[38;3H[?25h[?25l[3A⣟  [90mGener[94mating[m[38;3H[?25h[?25l[3A⡿  [90mGenerat[94ming..[m[38;3H[?25h[?25l[3A⢿  [90mGenerati[94mng...[m[38;3H[?25h[?25l[3A⣻  [90mGeneratin[m[38;3H[?25h[?25l[3A⣽  [90mGenerating[m[38;3H[?25h[?25l[3A⣾  [90mGenerating.[m[38;3H[?25h[?25l[3A⣷  [90mGenerating...[m[38;3H[?25h[?25l[3A⣯ 
+
+
+[?25h[?25l[3A⣟ 
+
+
+[?25h[?25l[3A⡿ 
+
+
+[?25h[?25l[3A⢿ 
+
+
+[?25h[?25l[3A⣻ 
+
+
+[?25h[?25l[3A⣽  [90mWo[94mrking[90m...[m[K[38;3H[?25h[?25l[3A⣾  [90mWor[94mking.[m[38;3H[?25h[?25l[3A⣷  [90mWorki[94mng...[m[38;3H[?25h[?25l[3A⣯  [90mWorkin[m[38;3H[?25h[?25l[3A⣟  [90mWorking[m[38;3H[?25h[?25l[3A⡿  [90mWorking..[m[38;3H[?25h[?25l[3A⢿  [90mWorking...[m[38;3H[?25h[?25l[3A⣻ 
+
+
+[?25h[?25l[3A⣽ 
+
+
+[?25h[?25l[3A⣾ 
+
+
+[?25h[?25l[3A⣷ 
+
+
+[?25h[?25l[3A⣯ 
+
+
+[?25h[?25l[3A⣟  [94mW[m
+
+
+[?25h[?25l[3A⡿  [94mWor[m[38;3H[?25h[?25l[3A⢿  [94mWork[m[38;3H[?25h[?25l[3A⣻  [94mWorki[m[38;3H[?25h[?25l[3A⣽  [90mW[94morkin[m[38;3H[?25h[?25l[3A⣾  [90mWor[94mking.[m[38;3H[?25h[?25l[3A⣷  [90mWork[94ming..[m[38;3H[?25h[?25l[3A⣯  [90mWorki[94mng...[m[38;3H[?25h[?25l[3A⣟  [90mWorkin[m[38;3H[?25h[?25l[3A⡿  [90mWorking.[m[38;3H[?25h[?25l[3A⢿  [90mWorking..[m[38;3H[?25h[?25l[3A⣻  [90mWorking...[m[38;3H[?25h[?25l[3A⣽ 
+
+
+[?25h[?25l[3A⣾ 
+
+
+[?25h[?25l[3A⣷ 
+
+
+[?25h[?25l[3A⣯ 
+
+
+[?25h[?25l[3A⣟ 
+
+
+[?25h[?25l[3A⡿  [94mWo[m
+
+
+[?25h[?25l[3A⢿  [94mWor[m[38;3H[?25h[?25l[3A⣻  [94mWork[m[38;3H[?25h[?25l[3A⣽  [94mWorki[m[38;3H[?25h[?25l[3A⣾  [90mWo[94mrking[m[38;3H[?25h[?25l[3A⣷  [90mWor[94mking.[m[38;3H[?25h[?25l[3A⣯  [90mWork[94ming..[m[38;3H[?25h[?25l[3A⣟  [90mWorki[94mng...[m[38;3H[?25h[?25l[3A⡿  [90mWorking[m[38;3H[?25h[?25l[3A⢿  [90mWorking.[m[38;3H[?25h[?25l[3A⣻  [90mWorking..[m[38;3H[?25h[?25l[3A⣽  [90mWorking...[m[38;3H[?25h[?25l[1;34r[34;1H
+[;r[35;1H  Got it — y[K
+⣽  [90mWorking...[m[K
+
+[3`[?25h[?25l[35;13Hou prefer
+⣾ 
+
+[?25h[?25l[35;23H[1mTeal[m. Stopping here as[38;3H[?25h[?25l[35;46Hrequested.[38;3H[?25h]9;Antigravity CLI is ready for input[?25l[2A[K[4B[90m? for shortcuts[m[38;3H[?25h

@@ -1,0 +1,41 @@
+# bell-04-settled off=19680 t_ms=359313 alt=true cursor=(38, 28) show_cursor=false kitty=5 sync_pending=0
+00|  Antigravity CLI 1.5.20
+01|  nobody@example.com (Google AI Pro)
+02|  Gemini 4 Neon (XHigh)
+03|  /private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpa
+04|
+05|────────────────────────────────────────────────────────────
+06|> Run `echo hello` in the terminal.
+07|
+08|● Bash(echo hello) (ctrl+o to expand)
+09|
+10|  Ran echo hello:
+11|
+12|    hello
+13|
+14|────────────────────────────────────────────────────────────
+15|> Run `echo hello` in the terminal again.
+16|
+17|● Bash(echo hello) (ctrl+o to expand)
+18|
+19|  Ran echo hello:
+20|
+21|    hello
+22|
+23|────────────────────────────────────────────────────────────
+24|> Create hello.txt containing hi
+25|
+26|● Create(/private/tmp/claude-501/-Users-user1-Docume...000000/scratchpad/agy-fixtures-ws/hello.txt) (ctrl+o to expand)
+27|
+28|Create file
+29|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+30|
+31|/private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpad/
+32|  1  +  hi
+33|
+34|Allow creation of this file?
+35|> 1. Yes, allow creation
+36|  2. No, deny creation
+37|
+38|  ↑/↓ Navigate · f full diff
+39|esc to cancel                                                                                      Gemini 4 Neon · xhigh

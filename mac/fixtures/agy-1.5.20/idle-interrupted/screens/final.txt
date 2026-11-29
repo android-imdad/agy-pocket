@@ -1,0 +1,41 @@
+# final off=22437 t_ms=66773 alt=true cursor=(37, 2) show_cursor=true kitty=5 sync_pending=0
+00|
+01|      ▄▀▀▄
+02|     ▀▀▀▀▀▀
+03|    ▀▀▀▀▀▀▀▀
+04|   ▄▀▀    ▀▀▄
+05|  ▄▀▀      ▀▀▄
+06|
+07|  Antigravity CLI 1.5.20
+08|  nobody@example.com (Google AI Pro)
+09|  Gemini 4 Neon (XHigh)
+10|  /private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpa
+11|
+12|────────────────────────────────────────────────────────────
+13|> Delete hello.txt
+14|
+15|19.3k in | 338 out | 254 thinking
+16|● Bash(rm hello.txt) (ctrl+o to expand)
+17|
+18|  Deleted hello.txt.
+19|
+20|────────────────────────────────────────────────────────────
+21|> Run `echo bye` in the terminal.
+22|
+23|● Bash(echo bye) (ctrl+o to expand)
+24|
+25|
+26|
+27|
+28|
+29|
+30|
+31|
+32|
+33|
+34|
+35|  ⎿  Interrupted · What should Antigravity CLI do instead?
+36|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+37|>
+38|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+39|? for shortcuts                                                                                    Gemini 4 Neon · xhigh

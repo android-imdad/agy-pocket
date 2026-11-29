@@ -1,0 +1,41 @@
+# bell-05-settled off=24500 t_ms=398372 alt=true cursor=(37, 2) show_cursor=true kitty=5 sync_pending=0
+00|      ▄▀▀▄
+01|     ▀▀▀▀▀▀
+02|    ▀▀▀▀▀▀▀▀
+03|   ▄▀▀    ▀▀▄
+04|  ▄▀▀      ▀▀▄
+05|
+06|  Antigravity CLI 1.5.20
+07|  nobody@example.com (Google AI Pro)
+08|  Gemini 4 Neon (XHigh)
+09|  /private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpa
+10|
+11|────────────────────────────────────────────────────────────
+12|> Run `echo hello` in the terminal.
+13|
+14|● Bash(echo hello) (ctrl+o to expand)
+15|
+16|  Ran echo hello:
+17|
+18|    hello
+19|
+20|────────────────────────────────────────────────────────────
+21|> Run `echo hello` in the terminal again.
+22|
+23|● Bash(echo hello) (ctrl+o to expand)
+24|
+25|  Ran echo hello:
+26|
+27|    hello
+28|
+29|────────────────────────────────────────────────────────────
+30|> Create hello.txt containing hi
+31|
+32|● Create(/private/tmp/claude-501/-Users-user1-Docume...000000/scratchpad/agy-fixtures-ws/hello.txt) (ctrl+o to expand)
+33|
+34|  Created hello.txt containing hi.
+35|
+36|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+37|>
+38|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+39|? for shortcuts                                                                                    Gemini 4 Neon · xhigh

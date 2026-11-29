@@ -1,0 +1,108 @@
+{
+  "state": "idle-interrupted",
+  "agy_version": "1.5.20",
+  "source_session": "s3",
+  "terminal_profile": "ghostty-like",
+  "terminal_profile_note": "alacritty_terminal answered every query (DECRQM ?2026 supported, ?2027 not, OSC 11, CSI ? u -> flags), like Ghostty would; agy wrapped every frame in CSI ?2026h ... CSI ?2026l.",
+  "agent_mode": "default",
+  "size": {
+    "cols": 120,
+    "rows": 40
+  },
+  "summary": "The command card from command-approval-sync, answered with Esc (CSI 27 u, kitty-encoded). agy interrupted the turn and went idle WITHOUT ringing the bell. A bell-only \"finished\" detector would miss this.",
+  "files": {
+    "output": "output.bin",
+    "timeline": "timeline.jsonl",
+    "analysis": "analysis.json"
+  },
+  "bells": [
+    {
+      "n": 1,
+      "off": 18184,
+      "t_ms": 30064,
+      "osc9": "Antigravity CLI is ready for input"
+    },
+    {
+      "n": 2,
+      "off": 20529,
+      "t_ms": 58542,
+      "osc9": "Antigravity CLI needs tool confirmation"
+    }
+  ],
+  "state_bell": null,
+  "screens": {
+    "prompt": "screens/bell-02-settled.txt",
+    "interrupted": "screens/final.txt"
+  },
+  "inputs": [
+    {
+      "n": 1,
+      "off": 3609,
+      "t_ms": 6062,
+      "bytes": "\\e[I"
+    },
+    {
+      "n": 2,
+      "off": 3609,
+      "t_ms": 6106,
+      "bytes": "Delete hello.txt"
+    },
+    {
+      "n": 3,
+      "off": 3674,
+      "t_ms": 6546,
+      "bytes": "\\r"
+    },
+    {
+      "n": 4,
+      "off": 18286,
+      "t_ms": 52110,
+      "bytes": "\\e[O"
+    },
+    {
+      "n": 5,
+      "off": 18286,
+      "t_ms": 52449,
+      "bytes": "\\e[Z"
+    },
+    {
+      "n": 6,
+      "off": 18389,
+      "t_ms": 52989,
+      "bytes": "\\e[Z"
+    },
+    {
+      "n": 7,
+      "off": 18428,
+      "t_ms": 54073,
+      "bytes": "Run `echo bye` in the terminal."
+    },
+    {
+      "n": 8,
+      "off": 18536,
+      "t_ms": 54512,
+      "bytes": "\\r"
+    },
+    {
+      "n": 9,
+      "off": 21504,
+      "t_ms": 66755,
+      "bytes": "\\e[27u"
+    },
+    {
+      "n": 10,
+      "off": 22438,
+      "t_ms": 77828,
+      "bytes": "\\e[99;5u"
+    }
+  ],
+  "expected": {
+    "kind": "idle",
+    "bell": false,
+    "anchors": [
+      "'  ⎿  Interrupted · What should Antigravity CLI do instead?' above the input box"
+    ],
+    "input_box": "row 37 starts with '>' between two full-width '─' rules (rows 36 and 38)",
+    "footer": "row 39 starts with '? for shortcuts'"
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "state": "idle-finished-appleterm",
+  "agy_version": "1.5.20",
+  "source_session": "s4",
+  "terminal_profile": "apple-terminal-env",
+  "terminal_profile_note": "Same as ghostty-like, but agy saw TERM=xterm-256color TERM_PROGRAM=Apple_Terminal (no GHOSTTY_* vars); it probed with XTVERSION and DA1 instead of DECRQM and did not use synchronized output.",
+  "agent_mode": "auto",
+  "size": {
+    "cols": 120,
+    "rows": 40
+  },
+  "summary": "\"Reply with only the word OK.\" with a Terminal.app-like environment. BEL + OSC 9 \"Antigravity CLI is ready for input\" still appear, so OSC 9 is not gated on TERM_PROGRAM=ghostty.",
+  "files": {
+    "output": "output.bin",
+    "timeline": "timeline.jsonl",
+    "analysis": "analysis.json"
+  },
+  "bells": [
+    {
+      "n": 1,
+      "off": 3877,
+      "t_ms": 10044,
+      "osc9": "Antigravity CLI is ready for input"
+    }
+  ],
+  "state_bell": 1,
+  "screens": {
+    "bell_at": "screens/bell-01-at.txt",
+    "settled": "screens/bell-01-settled.txt"
+  },
+  "inputs": [
+    {
+      "n": 1,
+      "off": 1979,
+      "t_ms": 5959,
+      "bytes": "Reply with only the word OK."
+    },
+    {
+      "n": 2,
+      "off": 2064,
+      "t_ms": 6398,
+      "bytes": "\\r"
+    },
+    {
+      "n": 3,
+      "off": 3971,
+      "t_ms": 19237,
+      "bytes": "\\e[99;5u"
+    }
+  ],
+  "expected": {
+    "kind": "idle",
+    "osc9": "Antigravity CLI is ready for input",
+    "input_box": "row 37 starts with '>' between two full-width '─' rules (rows 36 and 38)",
+    "footer": "row 39 starts with '? for shortcuts'"
+  }
+}

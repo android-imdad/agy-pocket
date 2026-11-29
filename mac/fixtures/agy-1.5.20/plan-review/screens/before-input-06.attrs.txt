@@ -1,0 +1,68 @@
+r01 c006-006 fg=#dbb131 bg=- Flags(0x0) |▄|
+r01 c007-007 fg=#f2922e bg=#f6912e Flags(0x0) |▀|
+r01 c008-008 fg=#f07236 bg=#f37337 Flags(0x0) |▀|
+r01 c009-009 fg=#f0583b bg=- Flags(0x0) |▄|
+r02 c005-005 fg=#9ec345 bg=#86c64e Flags(0x0) |▀|
+r02 c006-006 fg=#b5b43e bg=#75b45e Flags(0x0) |▀|
+r02 c007-007 fg=#e2993d bg=#cc954d Flags(0x0) |▀|
+r02 c008-008 fg=#f67a34 bg=#ef7947 Flags(0x0) |▀|
+r02 c009-009 fg=#f86a35 bg=#e16652 Flags(0x0) |▀|
+r02 c010-010 fg=#ef5442 bg=#e14f59 Flags(0x0) |▀|
+r03 c004-004 fg=#7cc251 bg=#80c654 Flags(0x0) |▀|
+r03 c005-005 fg=#71c25c bg=#54b881 Flags(0x0) |▀|
+r03 c006-006 fg=#5ca98f bg=#4097de Flags(0x0) |▀|
+r03 c007-007 fg=#5c91b3 bg=- Flags(0x0) |▀|
+r03 c008-008 fg=#8373b0 bg=- Flags(0x0) |▀|
+r03 c009-009 fg=#746fc3 bg=#4a7ee4 Flags(0x0) |▀|
+r03 c010-010 fg=#995da8 bg=#706ece Flags(0x0) |▀|
+r03 c011-011 fg=#9c5b97 bg=#8f64b4 Flags(0x0) |▀|
+r04 c003-003 fg=#6dc694 bg=- Flags(0x0) |▄|
+r04 c004-004 fg=#61c37d bg=#62bad5 Flags(0x0) |▀|
+r04 c005-005 fg=#43aeab bg=#47a8dc Flags(0x0) |▀|
+r04 c010-010 fg=#4a80ea bg=#3d89fb Flags(0x0) |▀|
+r04 c011-011 fg=#6c73d8 bg=#4a81f0 Flags(0x0) |▀|
+r04 c012-012 fg=#6579e1 bg=- Flags(0x0) |▄|
+r05 c002-002 fg=#67b9f4 bg=- Flags(0x0) |▄|
+r05 c003-003 fg=#6bc7a3 bg=#64b6f6 Flags(0x0) |▀|
+r05 c004-004 fg=#64b6f6 bg=- Flags(0x0) |▀|
+r05 c011-011 fg=#3886fb bg=- Flags(0x0) |▀|
+r05 c012-012 fg=#4881f4 bg=#3883f9 Flags(0x0) |▀|
+r05 c013-013 fg=#3d85fc bg=- Flags(0x0) |▄|
+r07 c002-023 fg=BrightBlue bg=- Flags(BOLD) |Antigravity CLI 1.5.20|
+r08 c002-035 fg=BrightBlack bg=- Flags(0x0) |nobody@example.com (Google AI Pro)|
+r09 c002-022 fg=BrightBlack bg=- Flags(0x0) |Gemini 4 Neon (XHigh)|
+r10 c002-119 fg=BrightBlack bg=- Flags(0x0) |/private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpa|
+r12 c000-059 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────|
+r13 c000-083 fg=Blue bg=- Flags(BOLD) |> /plan Plan adding a file bye.txt containing bye. Keep the plan to two short steps.|
+r17 c000-033 fg=Yellow bg=- Flags(BOLD) |4.8k in | 1.8k out | 1.3k thinking|
+r18 c000-000 fg=Green bg=- Flags(0x0) |●|
+r18 c002-007 fg=Yellow bg=- Flags(BOLD) |Create|
+r18 c008-098 fg=White bg=- Flags(0x0) |(~/.gemini/antigravity-cli/brain/57ce8f3b-52...36-96ef-9c0b354ff078/implementation_plan.md)|
+r18 c100-117 fg=White bg=- Flags(0x0) |(ctrl+o to expand)|
+r21 c002-092 fg=Blue bg=- Flags(UNDERLINE) |~/.gemini/antigravity-cli/brain/57ce8f3b-523a-4c36-96ef-9c0b354ff078/implementation_plan.md|
+r30 c088-119 fg=Yellow bg=- Flags(BOLD) |1 artifact · /artifact to review|
+r31 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r32 c000-000 fg=BrightBlue bg=- Flags(0x0) |>|
+r33 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r34 c000-023 fg=- bg=- Flags(BOLD) |Action required (1 left)|
+r35 c000-001 fg=BrightBlue bg=- Flags(0x0) |› |
+r35 c002-006 fg=BrightBlack bg=- Flags(0x0) |□ new|
+r35 c008-029 fg=BrightBlue bg=- Flags(0x0) |implementation_plan.md|
+r35 c032-037 fg=Blue bg=- Flags(INVERSE) | open |
+r35 c039-045 fg=Green bg=- Flags(BOLD) |approve|
+r35 c047-052 fg=Red bg=- Flags(BOLD) |reject|
+r37 c000-009 fg=- bg=- Flags(BOLD) |Keyboard: |
+r37 c010-012 fg=BrightBlue bg=- Flags(0x0) |↑/↓|
+r37 c014-021 fg=BrightBlack bg=- Flags(0x0) |Navigate|
+r37 c024-026 fg=BrightBlue bg=- Flags(0x0) |y/n|
+r37 c028-041 fg=BrightBlack bg=- Flags(0x0) |Approve/reject|
+r37 c044-050 fg=BrightBlue bg=- Flags(0x0) |shift+a|
+r37 c052-062 fg=BrightBlack bg=- Flags(0x0) |Approve all|
+r37 c065-065 fg=BrightBlue bg=- Flags(0x0) |p|
+r37 c067-073 fg=BrightBlack bg=- Flags(0x0) |Preview|
+r37 c076-081 fg=BrightBlue bg=- Flags(0x0) |ctrl+g|
+r37 c083-096 fg=BrightBlack bg=- Flags(0x0) |open in editor|
+r37 c099-101 fg=BrightBlue bg=- Flags(0x0) |esc|
+r37 c103-106 fg=BrightBlack bg=- Flags(0x0) |Done|
+r39 c092-095 fg=BrightBlue bg=- Flags(0x0) |plan|
+r39 c096-119 fg=- bg=- Flags(DIM) | · Gemini 4 Neon · xhigh|

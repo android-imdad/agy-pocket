@@ -1,0 +1,41 @@
+# before-input-02 off=4165 t_ms=47407 alt=true cursor=(37, 2) show_cursor=true kitty=5 sync_pending=0
+00|
+01|      ▄▀▀▄
+02|     ▀▀▀▀▀▀
+03|    ▀▀▀▀▀▀▀▀
+04|   ▄▀▀    ▀▀▄
+05|  ▄▀▀      ▀▀▄
+06|
+07|  Antigravity CLI 1.5.20
+08|  nobody@example.com (Google AI Pro)
+09|  Gemini 4 Neon (XHigh)
+10|  /private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpa
+11|
+12|
+13|
+14|
+15|
+16|
+17|
+18|
+19|
+20|
+21|
+22|
+23|
+24|
+25|
+26|
+27|
+28|
+29|
+30|
+31|
+32|
+33|
+34|
+35|
+36|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+37|> Auto mode: edits & safe commands auto-approved (shift+tab to cycle)
+38|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+39|? for shortcuts                                                                             auto · Gemini 4 Neon · xhigh

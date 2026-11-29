@@ -1,0 +1,54 @@
+r01 c006-006 fg=#dbb131 bg=- Flags(0x0) |▄|
+r01 c007-007 fg=#f2922e bg=#f6912e Flags(0x0) |▀|
+r01 c008-008 fg=#f07236 bg=#f37337 Flags(0x0) |▀|
+r01 c009-009 fg=#f0583b bg=- Flags(0x0) |▄|
+r02 c005-005 fg=#9ec345 bg=#86c64e Flags(0x0) |▀|
+r02 c006-006 fg=#b5b43e bg=#75b45e Flags(0x0) |▀|
+r02 c007-007 fg=#e2993d bg=#cc954d Flags(0x0) |▀|
+r02 c008-008 fg=#f67a34 bg=#ef7947 Flags(0x0) |▀|
+r02 c009-009 fg=#f86a35 bg=#e16652 Flags(0x0) |▀|
+r02 c010-010 fg=#ef5442 bg=#e14f59 Flags(0x0) |▀|
+r03 c004-004 fg=#7cc251 bg=#80c654 Flags(0x0) |▀|
+r03 c005-005 fg=#71c25c bg=#54b881 Flags(0x0) |▀|
+r03 c006-006 fg=#5ca98f bg=#4097de Flags(0x0) |▀|
+r03 c007-007 fg=#5c91b3 bg=- Flags(0x0) |▀|
+r03 c008-008 fg=#8373b0 bg=- Flags(0x0) |▀|
+r03 c009-009 fg=#746fc3 bg=#4a7ee4 Flags(0x0) |▀|
+r03 c010-010 fg=#995da8 bg=#706ece Flags(0x0) |▀|
+r03 c011-011 fg=#9c5b97 bg=#8f64b4 Flags(0x0) |▀|
+r04 c003-003 fg=#6dc694 bg=- Flags(0x0) |▄|
+r04 c004-004 fg=#61c37d bg=#62bad5 Flags(0x0) |▀|
+r04 c005-005 fg=#43aeab bg=#47a8dc Flags(0x0) |▀|
+r04 c010-010 fg=#4a80ea bg=#3d89fb Flags(0x0) |▀|
+r04 c011-011 fg=#6c73d8 bg=#4a81f0 Flags(0x0) |▀|
+r04 c012-012 fg=#6579e1 bg=- Flags(0x0) |▄|
+r05 c002-002 fg=#67b9f4 bg=- Flags(0x0) |▄|
+r05 c003-003 fg=#6bc7a3 bg=#64b6f6 Flags(0x0) |▀|
+r05 c004-004 fg=#64b6f6 bg=- Flags(0x0) |▀|
+r05 c011-011 fg=#3886fb bg=- Flags(0x0) |▀|
+r05 c012-012 fg=#4881f4 bg=#3883f9 Flags(0x0) |▀|
+r05 c013-013 fg=#3d85fc bg=- Flags(0x0) |▄|
+r07 c002-023 fg=BrightBlue bg=- Flags(BOLD) |Antigravity CLI 1.5.20|
+r08 c002-035 fg=BrightBlack bg=- Flags(0x0) |nobody@example.com (Google AI Pro)|
+r09 c002-022 fg=BrightBlack bg=- Flags(0x0) |Gemini 4 Neon (XHigh)|
+r10 c002-119 fg=BrightBlack bg=- Flags(0x0) |/private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpa|
+r12 c000-059 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────|
+r13 c000-017 fg=Blue bg=- Flags(BOLD) |> Delete hello.txt|
+r15 c000-032 fg=Yellow bg=- Flags(BOLD) |19.3k in | 338 out | 254 thinking|
+r16 c000-000 fg=Green bg=- Flags(0x0) |●|
+r16 c002-005 fg=Yellow bg=- Flags(BOLD) |Bash|
+r16 c006-019 fg=White bg=- Flags(0x0) |(rm hello.txt)|
+r16 c021-038 fg=White bg=- Flags(0x0) |(ctrl+o to expand)|
+r18 c010-018 fg=Blue bg=- Flags(UNDERLINE) |hello.txt|
+r20 c000-059 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────|
+r21 c000-032 fg=Blue bg=- Flags(BOLD) |> Run `echo bye` in the terminal.|
+r23 c000-000 fg=BrightBlack bg=- Flags(0x0) |●|
+r23 c002-005 fg=Yellow bg=- Flags(BOLD) |Bash|
+r23 c006-015 fg=White bg=- Flags(0x0) |(echo bye)|
+r23 c017-034 fg=White bg=- Flags(0x0) |(ctrl+o to expand)|
+r35 c000-057 fg=BrightBlack bg=- Flags(0x0) |  ⎿  Interrupted · What should Antigravity CLI do instead?|
+r36 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r37 c000-000 fg=BrightBlue bg=- Flags(0x0) |>|
+r38 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r39 c000-014 fg=BrightBlack bg=- Flags(0x0) |? for shortcuts|
+r39 c099-119 fg=- bg=- Flags(DIM) |Gemini 4 Neon · xhigh|

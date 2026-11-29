@@ -1,0 +1,40 @@
+r00 c002-023 fg=BrightBlue bg=- Flags(BOLD) |Antigravity CLI 1.5.20|
+r01 c002-035 fg=BrightBlack bg=- Flags(0x0) |nobody@example.com (Google AI Pro)|
+r02 c002-022 fg=BrightBlack bg=- Flags(0x0) |Gemini 4 Neon (XHigh)|
+r03 c002-119 fg=BrightBlack bg=- Flags(0x0) |/private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpa|
+r05 c000-059 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────|
+r06 c000-034 fg=Blue bg=- Flags(BOLD) |> Run `echo hello` in the terminal.|
+r08 c000-000 fg=Green bg=- Flags(0x0) |●|
+r08 c002-005 fg=Yellow bg=- Flags(BOLD) |Bash|
+r08 c006-017 fg=White bg=- Flags(0x0) |(echo hello)|
+r08 c019-036 fg=White bg=- Flags(0x0) |(ctrl+o to expand)|
+r10 c006-015 fg=BrightBlue bg=- Flags(0x0) |echo hello|
+r12 c004-008 fg=i252 bg=- Flags(0x0) |hello|
+r14 c000-059 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────|
+r15 c000-040 fg=Blue bg=- Flags(BOLD) |> Run `echo hello` in the terminal again.|
+r17 c000-000 fg=Green bg=- Flags(0x0) |●|
+r17 c002-005 fg=Yellow bg=- Flags(BOLD) |Bash|
+r17 c006-017 fg=White bg=- Flags(0x0) |(echo hello)|
+r17 c019-036 fg=White bg=- Flags(0x0) |(ctrl+o to expand)|
+r19 c006-015 fg=BrightBlue bg=- Flags(0x0) |echo hello|
+r21 c004-008 fg=i252 bg=- Flags(0x0) |hello|
+r23 c000-059 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────|
+r24 c000-031 fg=Blue bg=- Flags(BOLD) |> Create hello.txt containing hi|
+r26 c000-000 fg=Yellow bg=- Flags(0x0) |●|
+r26 c002-007 fg=Yellow bg=- Flags(BOLD) |Create|
+r26 c008-098 fg=White bg=- Flags(0x0) |(/private/tmp/claude-501/-Users-user1-Docume...000000/scratchpad/agy-fixtures-ws/hello.txt)|
+r26 c100-117 fg=White bg=- Flags(0x0) |(ctrl+o to expand)|
+r28 c000-010 fg=Yellow bg=- Flags(BOLD) |Create file|
+r29 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r31 c000-119 fg=White bg=- Flags(BOLD) |/private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpad/|
+r32 c002-003 fg=BrightBlack bg=- Flags(0x0) |1 |
+r32 c005-007 fg=Green bg=#0e340f Flags(0x0) |+  |
+r32 c008-119 fg=- bg=#0e340f Flags(0x0) |hi                                                                                                              |
+r34 c000-027 fg=- bg=- Flags(BOLD) |Allow creation of this file?|
+r35 c000-023 fg=BrightBlue bg=- Flags(0x0) |> 1. Yes, allow creation|
+r38 c002-004 fg=BrightBlue bg=- Flags(BOLD) |↑/↓|
+r38 c005-016 fg=BrightBlack bg=- Flags(0x0) | Navigate · |
+r38 c017-017 fg=BrightBlue bg=- Flags(BOLD) |f|
+r38 c018-027 fg=BrightBlack bg=- Flags(0x0) | full diff|
+r39 c000-012 fg=BrightBlack bg=- Flags(0x0) |esc to cancel|
+r39 c099-119 fg=- bg=- Flags(DIM) |Gemini 4 Neon · xhigh|

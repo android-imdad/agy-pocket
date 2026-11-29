@@ -1,0 +1,41 @@
+# bell-06-at off=27650 t_ms=413578 alt=true cursor=(37, 2) show_cursor=true kitty=5 sync_pending=0
+00|  ▄▀▀      ▀▀▄
+01|
+02|  Antigravity CLI 1.5.20
+03|  nobody@example.com (Google AI Pro)
+04|  Gemini 4 Neon (XHigh)
+05|  /private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpa
+06|
+07|────────────────────────────────────────────────────────────
+08|> Run `echo hello` in the terminal.
+09|
+10|● Bash(echo hello) (ctrl+o to expand)
+11|
+12|  Ran echo hello:
+13|
+14|    hello
+15|
+16|────────────────────────────────────────────────────────────
+17|> Run `echo hello` in the terminal again.
+18|
+19|● Bash(echo hello) (ctrl+o to expand)
+20|
+21|  Ran echo hello:
+22|
+23|    hello
+24|
+25|────────────────────────────────────────────────────────────
+26|> Create hello.txt containing hi
+27|
+28|● Create(/private/tmp/claude-501/-Users-user1-Docume...000000/scratchpad/agy-fixtures-ws/hello.txt) (ctrl+o to expand)
+29|
+30|  Created hello.txt containing hi.
+31|
+32|────────────────────────────────────────────────────────────
+33|> Before doing anything, ask me which colour I prefer using your question tool, then stop
+34|⢿  Generating...
+35|└ Tip: To disable tips, toggle Show Tips in /settings.
+36|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+37|>
+38|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+39|esc to cancel                                                                                      Gemini 4 Neon · xhigh

@@ -1,0 +1,537 @@
+{
+  "bell_events": [
+    {
+      "ev": "bell",
+      "off": 6631,
+      "t_ms": 18692
+    },
+    {
+      "ev": "bell",
+      "off": 37313,
+      "t_ms": 63226
+    },
+    {
+      "ev": "bell",
+      "off": 43096,
+      "t_ms": 94938
+    }
+  ],
+  "bytes": 43198,
+  "dec_private_modes_raw": {
+    "?1003h": 1,
+    "?1004h": 1,
+    "?1006h": 1,
+    "?1049h": 1,
+    "?2004h": 1,
+    "?2026h": 568,
+    "?2026l": 568,
+    "?25h": 3,
+    "?25l": 3,
+    "?7h": 2,
+    "?7l": 2
+  },
+  "inputs": [
+    {
+      "bytes": "Plan adding a file bye.txt containing bye. Keep the plan to two short steps.",
+      "kind": "in",
+      "off": 3590,
+      "src": "fifo",
+      "t_ms": 13505
+    },
+    {
+      "bytes": "\\r",
+      "kind": "in",
+      "off": 3763,
+      "src": "fifo",
+      "t_ms": 13955
+    },
+    {
+      "bytes": "1",
+      "kind": "in",
+      "off": 7602,
+      "src": "fifo",
+      "t_ms": 24858
+    },
+    {
+      "bytes": "/artifact",
+      "kind": "in",
+      "off": 37428,
+      "src": "fifo",
+      "t_ms": 74645
+    },
+    {
+      "bytes": "\\r",
+      "kind": "in",
+      "off": 38102,
+      "src": "fifo",
+      "t_ms": 80679
+    },
+    {
+      "bytes": "n",
+      "kind": "in",
+      "off": 38971,
+      "src": "fifo",
+      "t_ms": 88916
+    },
+    {
+      "bytes": "\\e[99;5u",
+      "kind": "in",
+      "off": 43198,
+      "src": "fifo",
+      "t_ms": 102246
+    }
+  ],
+  "mode_changes": [
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": false,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": true
+      },
+      "off": 0,
+      "t_ms": 126
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": true
+      },
+      "off": 46,
+      "t_ms": 127
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": false
+      },
+      "off": 52,
+      "t_ms": 127
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": false
+      },
+      "off": 65,
+      "t_ms": 127
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": false,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": false
+      },
+      "off": 77,
+      "t_ms": 127
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3392,
+      "t_ms": 146
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 7601,
+      "t_ms": 18693
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 8483,
+      "t_ms": 24876
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 38970,
+      "t_ms": 80700
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 39558,
+      "t_ms": 88939
+    }
+  ],
+  "osc_and_titles": [
+    {
+      "ev": "osc",
+      "off": 24,
+      "params": [
+        "11",
+        "?"
+      ],
+      "response": "",
+      "t_ms": 126
+    },
+    {
+      "ev": "osc",
+      "off": 33,
+      "params": [
+        "7501",
+        "?"
+      ],
+      "response": "",
+      "t_ms": 126
+    },
+    {
+      "ev": "osc",
+      "off": 6675,
+      "params": [
+        "9",
+        "Antigravity CLI needs tool confirmation"
+      ],
+      "response": "",
+      "t_ms": 18692
+    },
+    {
+      "ev": "osc",
+      "off": 36557,
+      "params": [
+        "8",
+        "id=jk91ec2033049e561f",
+        "file://~/.gemini/antigravity-cli/brain/57ce8f3b-523a-4c36-96ef-9c0b354ff078/implementation_plan.md"
+      ],
+      "response": "",
+      "t_ms": 63160
+    },
+    {
+      "ev": "osc",
+      "off": 36657,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 63160
+    },
+    {
+      "ev": "osc",
+      "off": 36827,
+      "params": [
+        "8",
+        "id=jkbd28c5a066e79840",
+        "file://~/.gemini/antigravity-cli/brain/57ce8f3b-523a-4c36-96ef-9c0b354ff078/implementation_plan.md"
+      ],
+      "response": "",
+      "t_ms": 63193
+    },
+    {
+      "ev": "osc",
+      "off": 36927,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 63193
+    },
+    {
+      "ev": "osc",
+      "off": 37109,
+      "params": [
+        "8",
+        "id=jk15d0a5b11c6af96d",
+        "file://~/.gemini/antigravity-cli/brain/57ce8f3b-523a-4c36-96ef-9c0b354ff078/implementation_plan.md"
+      ],
+      "response": "",
+      "t_ms": 63210
+    },
+    {
+      "ev": "osc",
+      "off": 37209,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 63210
+    },
+    {
+      "ev": "osc",
+      "off": 37352,
+      "params": [
+        "9",
+        "Antigravity CLI is ready for input"
+      ],
+      "response": "",
+      "t_ms": 63226
+    },
+    {
+      "ev": "osc",
+      "off": 42971,
+      "params": [
+        "8",
+        "id=jk33a2f322f803d678",
+        "file://~/.gemini/antigravity-cli/brain/57ce8f3b-523a-4c36-96ef-9c0b354ff078/implementation_plan.md"
+      ],
+      "response": "",
+      "t_ms": 94921
+    },
+    {
+      "ev": "osc",
+      "off": 43071,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 94921
+    },
+    {
+      "ev": "osc",
+      "off": 43135,
+      "params": [
+        "9",
+        "Antigravity CLI is ready for input"
+      ],
+      "response": "",
+      "t_ms": 94938
+    }
+  ],
+  "osc_terminator_or_other_0x07": 13,
+  "queries": [
+    {
+      "ev": "query",
+      "off": 8,
+      "response": "",
+      "sig": "CSI ?2026$p",
+      "t_ms": 126
+    },
+    {
+      "ev": "query",
+      "off": 17,
+      "response": "",
+      "sig": "CSI ?2027$p",
+      "t_ms": 126
+    },
+    {
+      "ev": "query",
+      "off": 81,
+      "response": "",
+      "sig": "CSI ?0u",
+      "t_ms": 127
+    }
+  ],
+  "screens": [
+    {
+      "name": "before-input-01",
+      "off": 3589,
+      "t_ms": 2916
+    },
+    {
+      "name": "before-input-02",
+      "off": 3762,
+      "t_ms": 13559
+    },
+    {
+      "name": "bell-01-at",
+      "off": 6631,
+      "t_ms": 18692
+    },
+    {
+      "name": "before-input-03",
+      "off": 7601,
+      "t_ms": 18693
+    },
+    {
+      "name": "bell-01-settled",
+      "off": 7601,
+      "t_ms": 18693
+    },
+    {
+      "name": "bell-02-at",
+      "off": 37313,
+      "t_ms": 63226
+    },
+    {
+      "name": "before-input-04",
+      "off": 37427,
+      "t_ms": 63227
+    },
+    {
+      "name": "bell-02-settled",
+      "off": 37427,
+      "t_ms": 63227
+    },
+    {
+      "name": "before-input-05",
+      "off": 38101,
+      "t_ms": 74666
+    },
+    {
+      "name": "before-input-06",
+      "off": 38970,
+      "t_ms": 80700
+    },
+    {
+      "name": "bell-03-at",
+      "off": 43096,
+      "t_ms": 94938
+    },
+    {
+      "name": "before-input-07",
+      "off": 43197,
+      "t_ms": 94939
+    },
+    {
+      "name": "bell-03-settled",
+      "off": 43197,
+      "t_ms": 94939
+    },
+    {
+      "name": "final",
+      "off": 43197,
+      "t_ms": 94939
+    }
+  ],
+  "standalone_bells": [
+    6631,
+    37313,
+    43096
+  ],
+  "total_0x07_bytes": 16,
+  "unhandled_seqs_first_seen": [
+    "CSI >4m",
+    "CSI ?5W",
+    "CSI >4;2m",
+    "CSI >5u",
+    "CSI 6`",
+    "CSI 5`",
+    "CSI 4`",
+    "CSI 5b",
+    "CSI ?2026h",
+    "CSI ?1004h",
+    "CSI  0q",
+    "CSI 4b",
+    "CSI 117`",
+    "CSI ?7l",
+    "CSI ?7h",
+    "CSI ?2026l",
+    "CSI 3`"
+  ]
+}

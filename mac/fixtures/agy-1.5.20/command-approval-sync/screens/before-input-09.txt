@@ -1,0 +1,41 @@
+# before-input-09 off=21503 t_ms=58543 alt=true cursor=(38, 55) show_cursor=false kitty=5 sync_pending=0
+00|
+01|      ▄▀▀▄
+02|     ▀▀▀▀▀▀
+03|    ▀▀▀▀▀▀▀▀
+04|   ▄▀▀    ▀▀▄
+05|  ▄▀▀      ▀▀▄
+06|
+07|  Antigravity CLI 1.5.20
+08|  nobody@example.com (Google AI Pro)
+09|  Gemini 4 Neon (XHigh)
+10|  /private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpa
+11|
+12|────────────────────────────────────────────────────────────
+13|> Delete hello.txt
+14|
+15|19.3k in | 338 out | 254 thinking
+16|● Bash(rm hello.txt) (ctrl+o to expand)
+17|
+18|  Deleted hello.txt.
+19|
+20|────────────────────────────────────────────────────────────
+21|> Run `echo bye` in the terminal.
+22|
+23|● Bash(echo bye) (ctrl+o to expand)
+24|
+25|
+26|Command
+27|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+28|
+29|Requesting permission for:
+30|   echo bye
+31|
+32|Run this command?
+33|> 1. Yes, run command
+34|  2. Yes, and always allow in this conversation for commands that start with 'echo'
+35|  3. Yes, and always allow for commands that start with 'echo' (Persist to settings.json)
+36|  4. No, cancel
+37|
+38|  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command
+39|esc to cancel                                                                                      Gemini 4 Neon · xhigh

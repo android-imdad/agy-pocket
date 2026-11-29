@@ -1,0 +1,12 @@
+# Rust
+/mac/**/target/
+
+# Android / Gradle
+/android/.gradle/
+/android/**/build/
+/android/local.properties
+/android/.idea/
+*.iml
+
+# macOS
+.DS_Store

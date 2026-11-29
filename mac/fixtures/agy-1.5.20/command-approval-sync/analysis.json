@@ -1,0 +1,412 @@
+{
+  "bell_events": [
+    {
+      "ev": "bell",
+      "off": 18184,
+      "t_ms": 30064
+    },
+    {
+      "ev": "bell",
+      "off": 20529,
+      "t_ms": 58542
+    }
+  ],
+  "bytes": 21504,
+  "dec_private_modes_raw": {
+    "?1003h": 1,
+    "?1004h": 1,
+    "?1006h": 1,
+    "?1049h": 1,
+    "?2004h": 1,
+    "?2026h": 318,
+    "?2026l": 318,
+    "?25h": 1,
+    "?25l": 2,
+    "?7h": 1,
+    "?7l": 1
+  },
+  "inputs": [
+    {
+      "bytes": "\\e[I",
+      "kind": "in",
+      "off": 3609,
+      "src": "fifo",
+      "t_ms": 6062
+    },
+    {
+      "bytes": "Delete hello.txt",
+      "kind": "in",
+      "off": 3609,
+      "src": "fifo",
+      "t_ms": 6106
+    },
+    {
+      "bytes": "\\r",
+      "kind": "in",
+      "off": 3674,
+      "src": "fifo",
+      "t_ms": 6546
+    },
+    {
+      "bytes": "\\e[O",
+      "kind": "in",
+      "off": 18286,
+      "src": "fifo",
+      "t_ms": 52110
+    },
+    {
+      "bytes": "\\e[Z",
+      "kind": "in",
+      "off": 18286,
+      "src": "fifo",
+      "t_ms": 52449
+    },
+    {
+      "bytes": "\\e[Z",
+      "kind": "in",
+      "off": 18389,
+      "src": "fifo",
+      "t_ms": 52989
+    },
+    {
+      "bytes": "Run `echo bye` in the terminal.",
+      "kind": "in",
+      "off": 18428,
+      "src": "fifo",
+      "t_ms": 54073
+    },
+    {
+      "bytes": "\\r",
+      "kind": "in",
+      "off": 18536,
+      "src": "fifo",
+      "t_ms": 54512
+    },
+    {
+      "bytes": "\\e[27u",
+      "kind": "in",
+      "off": 21504,
+      "src": "fifo",
+      "t_ms": 66755
+    }
+  ],
+  "mode_changes": [
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": false,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": true
+      },
+      "off": 0,
+      "t_ms": 119
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": true
+      },
+      "off": 46,
+      "t_ms": 120
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": false
+      },
+      "off": 52,
+      "t_ms": 120
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": false
+      },
+      "off": 65,
+      "t_ms": 120
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": false,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": false
+      },
+      "off": 77,
+      "t_ms": 120
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 3297,
+      "t_ms": 138
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": false
+      },
+      "off": 21503,
+      "t_ms": 58543
+    }
+  ],
+  "osc_and_titles": [
+    {
+      "ev": "osc",
+      "off": 26,
+      "params": [
+        "7501",
+        "?"
+      ],
+      "response": "",
+      "t_ms": 119
+    },
+    {
+      "ev": "osc",
+      "off": 33,
+      "params": [
+        "11",
+        "?"
+      ],
+      "response": "",
+      "t_ms": 119
+    },
+    {
+      "ev": "osc",
+      "off": 17848,
+      "params": [
+        "8",
+        "id=jk1dcd9518abf8826c",
+        "file:///private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpad/agy-fixtures-ws/hello.txt"
+      ],
+      "response": "",
+      "t_ms": 29580
+    },
+    {
+      "ev": "osc",
+      "off": 17866,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 29580
+    },
+    {
+      "ev": "osc",
+      "off": 18223,
+      "params": [
+        "9",
+        "Antigravity CLI is ready for input"
+      ],
+      "response": "",
+      "t_ms": 30064
+    },
+    {
+      "ev": "osc",
+      "off": 20573,
+      "params": [
+        "9",
+        "Antigravity CLI needs tool confirmation"
+      ],
+      "response": "",
+      "t_ms": 58542
+    }
+  ],
+  "osc_terminator_or_other_0x07": 6,
+  "queries": [
+    {
+      "ev": "query",
+      "off": 8,
+      "response": "",
+      "sig": "CSI ?2026$p",
+      "t_ms": 119
+    },
+    {
+      "ev": "query",
+      "off": 17,
+      "response": "",
+      "sig": "CSI ?2027$p",
+      "t_ms": 119
+    },
+    {
+      "ev": "query",
+      "off": 81,
+      "response": "",
+      "sig": "CSI ?0u",
+      "t_ms": 120
+    }
+  ],
+  "screens": [
+    {
+      "name": "before-input-01",
+      "off": 3608,
+      "t_ms": 2990
+    },
+    {
+      "name": "before-input-02",
+      "off": 3608,
+      "t_ms": 2990
+    },
+    {
+      "name": "before-input-03",
+      "off": 3673,
+      "t_ms": 6114
+    },
+    {
+      "name": "bell-01-at",
+      "off": 18184,
+      "t_ms": 30064
+    },
+    {
+      "name": "before-input-04",
+      "off": 18285,
+      "t_ms": 30064
+    },
+    {
+      "name": "before-input-05",
+      "off": 18285,
+      "t_ms": 30064
+    },
+    {
+      "name": "bell-01-settled",
+      "off": 18285,
+      "t_ms": 30064
+    },
+    {
+      "name": "before-input-06",
+      "off": 18388,
+      "t_ms": 52462
+    },
+    {
+      "name": "before-input-07",
+      "off": 18427,
+      "t_ms": 53007
+    },
+    {
+      "name": "before-input-08",
+      "off": 18535,
+      "t_ms": 54110
+    },
+    {
+      "name": "bell-02-at",
+      "off": 20529,
+      "t_ms": 58542
+    },
+    {
+      "name": "before-input-09",
+      "off": 21503,
+      "t_ms": 58543
+    },
+    {
+      "name": "bell-02-settled",
+      "off": 21503,
+      "t_ms": 58543
+    },
+    {
+      "name": "final",
+      "off": 21503,
+      "t_ms": 58543
+    }
+  ],
+  "standalone_bells": [
+    18184,
+    20529
+  ],
+  "total_0x07_bytes": 8,
+  "unhandled_seqs_first_seen": [
+    "CSI >4m",
+    "CSI ?5W",
+    "CSI >4;2m",
+    "CSI >5u",
+    "CSI 6`",
+    "CSI 5`",
+    "CSI 4`",
+    "CSI 5b",
+    "CSI ?2026h",
+    "CSI ?1004h",
+    "CSI  0q",
+    "CSI 4b",
+    "CSI ?2026l",
+    "CSI ?7l",
+    "CSI ?7h",
+    "CSI 3`",
+    "CSI 6b"
+  ]
+}

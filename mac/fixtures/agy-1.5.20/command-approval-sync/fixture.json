@@ -1,0 +1,118 @@
+{
+  "state": "command-approval-sync",
+  "agy_version": "1.5.20",
+  "source_session": "s3",
+  "terminal_profile": "ghostty-like",
+  "terminal_profile_note": "alacritty_terminal answered every query (DECRQM ?2026 supported, ?2027 not, OSC 11, CSI ? u -> flags), like Ghostty would; agy wrapped every frame in CSI ?2026h ... CSI ?2026l.",
+  "agent_mode": "default (shift+tab twice from auto)",
+  "size": {
+    "cols": 120,
+    "rows": 40
+  },
+  "summary": "Same command card as command-approval, captured with synchronized output on. BEL + OSC 9 sit between frames: after CSI ?2026l, before the CSI ?2026h frame that draws the card. Earlier in the slice: focus-in was sent, then \"Delete hello.txt\" ran unasked in auto mode and still rang BEL at turn end.",
+  "files": {
+    "output": "output.bin",
+    "timeline": "timeline.jsonl",
+    "analysis": "analysis.json"
+  },
+  "bells": [
+    {
+      "n": 1,
+      "off": 18184,
+      "t_ms": 30064,
+      "osc9": "Antigravity CLI is ready for input"
+    },
+    {
+      "n": 2,
+      "off": 20529,
+      "t_ms": 58542,
+      "osc9": "Antigravity CLI needs tool confirmation"
+    }
+  ],
+  "state_bell": 2,
+  "screens": {
+    "bell_at": "screens/bell-02-at.txt",
+    "prompt": "screens/bell-02-settled.txt",
+    "auto_mode_finished": "screens/bell-01-settled.txt"
+  },
+  "inputs": [
+    {
+      "n": 1,
+      "off": 3609,
+      "t_ms": 6062,
+      "bytes": "\\e[I"
+    },
+    {
+      "n": 2,
+      "off": 3609,
+      "t_ms": 6106,
+      "bytes": "Delete hello.txt"
+    },
+    {
+      "n": 3,
+      "off": 3674,
+      "t_ms": 6546,
+      "bytes": "\\r"
+    },
+    {
+      "n": 4,
+      "off": 18286,
+      "t_ms": 52110,
+      "bytes": "\\e[O"
+    },
+    {
+      "n": 5,
+      "off": 18286,
+      "t_ms": 52449,
+      "bytes": "\\e[Z"
+    },
+    {
+      "n": 6,
+      "off": 18389,
+      "t_ms": 52989,
+      "bytes": "\\e[Z"
+    },
+    {
+      "n": 7,
+      "off": 18428,
+      "t_ms": 54073,
+      "bytes": "Run `echo bye` in the terminal."
+    },
+    {
+      "n": 8,
+      "off": 18536,
+      "t_ms": 54512,
+      "bytes": "\\r"
+    },
+    {
+      "n": 9,
+      "off": 21504,
+      "t_ms": 66755,
+      "bytes": "\\e[27u"
+    }
+  ],
+  "expected": {
+    "kind": "command_approval",
+    "osc9": "Antigravity CLI needs tool confirmation",
+    "command": "echo bye",
+    "question": "Run this command?",
+    "options": [
+      {
+        "n": 1,
+        "label": "Yes, run command"
+      },
+      {
+        "n": 2,
+        "label": "Yes, and always allow in this conversation for commands that start with 'echo'"
+      },
+      {
+        "n": 3,
+        "label": "Yes, and always allow for commands that start with 'echo' (Persist to settings.json)"
+      },
+      {
+        "n": 4,
+        "label": "No, cancel"
+      }
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+# bell-01-settled off=7601 t_ms=18693 alt=true cursor=(38, 55) show_cursor=false kitty=5 sync_pending=0
+00|
+01|      ▄▀▀▄
+02|     ▀▀▀▀▀▀
+03|    ▀▀▀▀▀▀▀▀
+04|   ▄▀▀    ▀▀▄
+05|  ▄▀▀      ▀▀▄
+06|
+07|  Antigravity CLI 1.5.20
+08|  nobody@example.com (Google AI Pro)
+09|  Gemini 4 Neon (XHigh)
+10|  /private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpa
+11|
+12|────────────────────────────────────────────────────────────
+13|> /plan Plan adding a file bye.txt containing bye. Keep the plan to two short steps.
+14|
+15|  Checking the workspace contents first so the plan matches the existing directory layout.
+16|
+17|● Bash(ls -la) (ctrl+o to expand)
+18|
+19|
+20|
+21|
+22|
+23|
+24|
+25|
+26|Command
+27|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+28|
+29|Requesting permission for:
+30|   ls -la
+31|
+32|Run this command?
+33|> 1. Yes, run command
+34|  2. Yes, and always allow in this conversation for commands that start with 'ls'
+35|  3. Yes, and always allow for commands that start with 'ls' (Persist to settings.json)
+36|  4. No, cancel
+37|
+38|  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command
+39|esc to cancel                                                                               plan · Gemini 4 Neon · xhigh

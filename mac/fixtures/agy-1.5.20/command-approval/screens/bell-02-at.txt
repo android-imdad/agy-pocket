@@ -1,0 +1,41 @@
+# bell-02-at off=11239 t_ms=307400 alt=true cursor=(37, 2) show_cursor=true kitty=5 sync_pending=0
+00|
+01|      ▄▀▀▄
+02|     ▀▀▀▀▀▀
+03|    ▀▀▀▀▀▀▀▀
+04|   ▄▀▀    ▀▀▄
+05|  ▄▀▀      ▀▀▄
+06|
+07|  Antigravity CLI 1.5.20
+08|  nobody@example.com (Google AI Pro)
+09|  Gemini 4 Neon (XHigh)
+10|  /private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpa
+11|
+12|────────────────────────────────────────────────────────────
+13|> Run `echo hello` in the terminal.
+14|
+15|● Bash(echo hello) (ctrl+o to expand)
+16|
+17|  Ran echo hello:
+18|
+19|    hello
+20|
+21|────────────────────────────────────────────────────────────
+22|> Run `echo hello` in the terminal again.
+23|
+24|
+25|
+26|
+27|
+28|
+29|
+30|
+31|
+32|
+33|
+34|⣻  Working...
+35|└ Tip: Press ? to see keyboard shortcuts.
+36|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+37|>
+38|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+39|esc to cancel                                                                                      Gemini 4 Neon · xhigh

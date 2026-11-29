@@ -1,0 +1,41 @@
+# bell-02-settled off=12200 t_ms=307401 alt=true cursor=(38, 55) show_cursor=false kitty=5 sync_pending=0
+00|
+01|      ▄▀▀▄
+02|     ▀▀▀▀▀▀
+03|    ▀▀▀▀▀▀▀▀
+04|   ▄▀▀    ▀▀▄
+05|  ▄▀▀      ▀▀▄
+06|
+07|  Antigravity CLI 1.5.20
+08|  nobody@example.com (Google AI Pro)
+09|  Gemini 4 Neon (XHigh)
+10|  /private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/00000000-0000-0000-0000-000000000000/scratchpa
+11|
+12|────────────────────────────────────────────────────────────
+13|> Run `echo hello` in the terminal.
+14|
+15|● Bash(echo hello) (ctrl+o to expand)
+16|
+17|  Ran echo hello:
+18|
+19|    hello
+20|
+21|────────────────────────────────────────────────────────────
+22|> Run `echo hello` in the terminal again.
+23|
+24|● Bash(echo hello) (ctrl+o to expand)
+25|
+26|Command
+27|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+28|
+29|Requesting permission for:
+30|   echo hello
+31|
+32|Run this command?
+33|> 1. Yes, run command
+34|  2. Yes, and always allow in this conversation for commands that start with 'echo'
+35|  3. Yes, and always allow for commands that start with 'echo' (Persist to settings.json)
+36|  4. No, cancel
+37|
+38|  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command
+39|esc to cancel                                                                                      Gemini 4 Neon · xhigh
