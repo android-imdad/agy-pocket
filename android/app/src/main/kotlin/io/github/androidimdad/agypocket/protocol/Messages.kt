@@ -106,6 +106,9 @@ object ErrorCodes {
     const val NOT_AUTHENTICATED = "not_authenticated"
     const val BAD_REQUEST = "bad_request"
     const val UNKNOWN_SESSION = "unknown_session"
+
+    /** The input named a card that is no longer open, or that was already answered. */
+    const val CARD_STALE = "card_stale"
 }
 
 // ---------------------------------------------------------------------------
@@ -152,6 +155,11 @@ data class Subscribe(@SerialName("session_id") val sessionId: String) : ClientMe
 @SerialName("unsubscribe")
 data class Unsubscribe(@SerialName("session_id") val sessionId: String) : ClientMessage
 
+/** Asks the Mac to forget this phone (the phone's "Forget"); answered with [Unpaired]. */
+@Serializable
+@SerialName("unpair")
+data object Unpair : ClientMessage
+
 @Serializable
 @SerialName("input")
 data class InputMessage(
@@ -177,13 +185,22 @@ enum class Key {
 @Serializable
 @JsonClassDiscriminator("kind")
 sealed interface Input {
+    /** Answers option [index] of card [cardId]; the Mac applies it only while that card is open and unanswered. */
     @Serializable
     @SerialName("option")
-    data class Option(val index: Int) : Input
+    data class Option(
+        val index: Int,
+        @SerialName("card_id") @EncodeDefault(EncodeDefault.Mode.NEVER) val cardId: String? = null,
+    ) : Input
 
+    /** Types [text]. With [cardId] it answers that card's write-in box and is gated like an option. */
     @Serializable
     @SerialName("text")
-    data class Text(val text: String, val submit: Boolean) : Input
+    data class Text(
+        val text: String,
+        val submit: Boolean,
+        @SerialName("card_id") @EncodeDefault(EncodeDefault.Mode.NEVER) val cardId: String? = null,
+    ) : Input
 
     @Serializable
     @SerialName("key")
@@ -221,16 +238,26 @@ data class Welcome(
     val v: Int = PROTOCOL_VERSION,
     @SerialName("mac_id") val macId: String,
     @SerialName("mac_name") val macName: String,
+    /** The Mac's current `ip:port` addresses; empty from a daemon before M2. */
+    val addrs: List<String> = emptyList(),
     val epoch: String,
     @SerialName("last_seq") val lastSeq: Long = 0,
     val sessions: List<Session> = emptyList(),
 ) : ServerMessage
+
+/** Reply to [Unpair]: the Mac forgot this phone and closes the connection. */
+@Serializable
+@SerialName("unpaired")
+data object Unpaired : ServerMessage
 
 @Serializable
 @SerialName("error")
 data class ErrorMessage(
     val code: String,
     val message: String? = null,
+    /** For `card_stale`: the session and card the refused input named. */
+    @SerialName("session_id") @EncodeDefault(EncodeDefault.Mode.NEVER) val sessionId: String? = null,
+    @SerialName("card_id") @EncodeDefault(EncodeDefault.Mode.NEVER) val cardId: String? = null,
 ) : ServerMessage
 
 @Serializable
@@ -238,6 +265,8 @@ data class ErrorMessage(
 data class SessionStarted(
     override val seq: Long,
     val session: Session,
+    /** A running session registered again after the daemon restarted (same id, current card). */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val resumed: Boolean = false,
 ) : ServerMessage, Event {
     override val sessionId: String get() = session.id
 }

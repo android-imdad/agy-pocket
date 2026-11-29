@@ -26,7 +26,7 @@ object ProtocolJson {
 
     /** Every Mac-to-phone `type` this client understands. Others are ignored. */
     val serverTypes: Set<String> = setOf(
-        "paired", "welcome", "error", "session_started", "state", "card",
+        "paired", "welcome", "unpaired", "error", "session_started", "state", "card",
         "card_resolved", "finished", "session_ended", "screen",
     )
 
