@@ -18,7 +18,11 @@ notifications and the session screen already work.
 - Use a scratch folder for agy, for example `~/agy-pocket-test`, and only
   approve harmless commands in it.
 
-Build and install:
+Install from a release (`agy-pocket-X.Y.Z.dmg` and `agy-pocket-X.Y.Z.apk`
+from the
+[latest release](https://github.com/android-imdad/agy-pocket/releases/latest),
+as in the [M1 checklist](m1-device-test.md#before-you-start)), or build and
+install from source:
 
 ```sh
 cd agy-pocket
@@ -30,8 +34,10 @@ export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Restart the menu-bar app (`Quit agy-pocket`, then
-`mac/target/release/agy-pocket app`) so the M2 daemon runs.
+Restart the menu-bar app (`Quit agy-pocket`, then open agy-pocket again, or
+run `mac/target/release/agy-pocket app`) so the new daemon runs. With the
+release app, use `/Applications/agy-pocket.app/Contents/MacOS/agy-pocket`
+wherever this checklist runs `mac/target/release/agy-pocket`.
 
 ## 1. Home Wi-Fi
 
@@ -132,7 +138,8 @@ Pair a second phone (or the emulator) with the same Mac.
 2. Mac menu > `Quit agy-pocket`.
    - agy keeps running in its terminal and still shows the card.
    - The phone says the Mac is not reachable and keeps retrying.
-3. Start the app again: `mac/target/release/agy-pocket app`.
+3. Start the app again: open agy-pocket, or run
+   `mac/target/release/agy-pocket app`.
    - Within about 5 seconds the wrapper registers the session again. The
      phone reconnects at its next retry (the countdown on its Macs screen,
      longer the longer the app was down), and the session is back: the same
@@ -220,12 +227,15 @@ If alerts are late or stop, check the battery settings for agy-pocket:
 While the app runs and a phone is connected:
 
 ```sh
-lsof -nP -a -p "$(pgrep -f 'agy-pocket app')" -i
+lsof -nP -a -p "$(pgrep -n -f 'agy-pocket( app)?$')" -i
 ```
 
 The only entries are `TCP *:47347 (LISTEN)` and `ESTABLISHED` connections to
 port 47347 from the phones, including from a phone's Tailscale address when
-it connects over Tailscale. Nothing connects out.
+it connects over Tailscale. The one exception is the update check, about 30
+seconds after the app starts and then once a day: a short connection to port
+443 of `api.github.com` (turn off `Check for updates automatically` to rule it
+out). Nothing else connects out.
 
 ## Known limits in M2
 

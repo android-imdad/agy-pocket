@@ -1,52 +1,160 @@
 # agy-pocket
 
-Answer your Mac's `agy` (Google Antigravity CLI) sessions from an Android
-phone.
+Answer your Mac's `agy` sessions from your Android phone.
 
-A shell function sends every `agy` through `agy-pocket run`, which starts the
-unmodified agy in a PTY and mirrors it to your terminal byte for byte. The
-wrapper watches agy's screen for prompt cards and the end of each turn, and
-reports them to the agy-pocket menu-bar app, which sends them to paired phones
-over a pinned TLS 1.3 WebSocket, on your LAN or over Tailscale. The phone
-shows a notification, the prompt card and a live mirror of the terminal, and
-sends your answer back as keystrokes. agy-pocket itself makes no outbound
-connections and has no telemetry (agy still talks to Google as usual).
+`agy` is the command-line agent of Google Antigravity. When it stops to ask
+something ("Run this command?", a question with options, "Trust this
+folder?"), agy-pocket puts the question on your phone as a notification. Tap
+an answer and it reaches agy as if you had typed it. The phone also shows a
+live copy of the terminal, with a keys bar and a text box for sending agy
+its next prompt.
 
-Status: M2. M1 was the LAN loop. M2 adds Tailscale and changing networks,
-several phones and Macs, and sessions that survive a restart of the Mac app.
-The on-device checklists are [`docs/m1-device-test.md`](docs/m1-device-test.md)
-and [`docs/m2-device-test.md`](docs/m2-device-test.md).
+## How it works
 
-## Build
-
-```sh
-export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"
-export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
-export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
-
-(cd mac && cargo build --release)              # mac/target/release/agy-pocket
-(cd android && ./gradlew assembleDebug)        # android/app/build/outputs/apk/debug/app-debug.apk
+```
++-- Terminal on the Mac ---------------+
+| $ agy                                |
+|   -> agy-pocket run                  |
+|      -> agy, unmodified, in a PTY    |
++--------------------------------------+
+                    | Unix socket
++-- Menu bar on the Mac ---------------+
+| agy-pocket.app: daemon on port 47347 |
++--------------------------------------+
+                    | TLS 1.3 WebSocket, pinned certificate,
+                    | local network or Tailscale
++-- Android phone ---------------------+
+| agy-pocket: notifications, prompt    |
+| cards, terminal mirror, keys bar     |
++--------------------------------------+
 ```
 
-## Run
+A shell function sends every `agy` you type through `agy-pocket run`. That
+starts the real agy in a pseudo-terminal and copies everything to your
+terminal byte for byte, so agy looks and behaves as usual. The wrapper reads
+agy's screen to spot prompt cards and the end of each turn, and reports them
+to the menu-bar app. The app sends them to your paired phones over a TLS
+WebSocket and types the phone's answers back into agy.
+
+## Install
+
+Download both files from the
+[latest release](https://github.com/android-imdad/agy-pocket/releases/latest).
+
+On the Mac (Apple silicon or Intel), open `agy-pocket-X.Y.Z.dmg`, drag
+`agy-pocket` to Applications, and open it from there. It puts an icon in the
+menu bar and has no Dock icon. The app is signed with a Developer ID and
+notarized by Apple.
+
+On the phone (Android 10 or later), download `agy-pocket-X.Y.Z.apk` and open
+it. The first time, Android asks you to allow installs from your browser or
+file manager; allow it, then install.
+
+To check the downloads, see [Verifying the artifacts](docs/release.md#verifying-the-artifacts).
+
+## First run
+
+1. On the Mac, open the agy-pocket menu and choose
+   `Install shell integration`. It adds a short `agy` function to `~/.zshrc`
+   and keeps a backup as `~/.zshrc.agy-pocket.bak`. If the app is ever gone,
+   the function runs the real agy.
+2. Choose `Pair new phone…`. A window shows a QR code.
+3. On the phone, open agy-pocket, allow notifications, tap `Pair a Mac` and
+   scan the code. Without a camera, copy the link from the window and paste
+   it into the app.
+4. Open a new terminal and run `agy` as usual.
+
+To pair, the phone has to reach the Mac: on the same Wi-Fi, or on the same
+Tailscale network. When the app asks, let agy-pocket run in the background,
+so prompts arrive on time while the phone sleeps.
+
+`Open at login` in the menu starts agy-pocket when you log in (macOS 13 or
+later).
+
+## Away from home
+
+agy-pocket talks to your Mac directly, on your local network or over
+[Tailscale](https://tailscale.com/). With Tailscale on the Mac and the phone,
+signed in to the same tailnet, the phone reaches the Mac from anywhere. It
+learns the Mac's addresses each time it connects and tries them all at once,
+and it finds the Mac again when it moves between Wi-Fi and mobile data.
+
+Some phones stop background apps aggressively. If prompts arrive late, see
+[the battery settings for your phone](docs/m2-device-test.md#phone-asleep).
+
+## What leaves your Mac
+
+- agy talks to Google exactly as it does without agy-pocket. agy-pocket runs
+  it unmodified: no added flags, settings or hooks, and the same environment.
+- agy-pocket on the Mac talks only to the phones you paired, which connect to
+  it, plus one update check a day. That check is an HTTPS request to
+  `api.github.com` for the latest release, and the only thing it says about
+  you is the app's version, in its `User-Agent`. Turn it off with
+  `Check for updates automatically` in the menu.
+- The phone talks to your Macs, and to `api.github.com` for its own update
+  check. Turn that off in the Macs screen's menu.
+
+There is no account, cloud relay, telemetry or analytics. Neither app
+downloads or installs an update: they tell you a new release exists and open
+its page.
+
+## Limitations
+
+- Only zsh: the shell integration goes into `~/.zshrc`.
+- A session lives in its terminal window. Closing the window ends agy, and
+  the phone can't keep it going.
+- You can't start a new agy session from the phone. It answers sessions you
+  started on the Mac.
+- agy's inline rendering mode (its default when `altScreenMode` is not
+  `always`) and very narrow terminals are untested. So are agy prompts not
+  seen during development, such as file edits, MCP tools and multi-question
+  forms. An unrecognised prompt still raises "Needs input" with the bottom of
+  the screen, and you can answer it with the keys bar.
+- An `agy` started while the menu-bar app was not running stays unconnected
+  until you start it again.
+- The phone must reach the Mac directly: the same network, or Tailscale.
+
+## Terms
+
+agy-pocket runs the unmodified official agy CLI in a terminal wrapper.
+Google's Antigravity FAQ says that wrapping the agy CLI in third-party apps is
+"not supported under consumer plans". Check the terms for your plan, and use
+agy-pocket at your own risk.
+
+agy-pocket is not affiliated with or endorsed by Google. Antigravity is
+Google's product.
+
+## Building from source
+
+You need Rust (stable) on macOS, and JDK 17 with the Android SDK (platform 35)
+for the app. The universal Mac build also needs
+`rustup target add x86_64-apple-darwin` (or `aarch64-apple-darwin` on an
+Intel Mac).
 
 ```sh
-mac/target/release/agy-pocket app              # menu-bar app and daemon
+(cd mac && cargo build --release)            # mac/target/release/agy-pocket
+mac/target/release/agy-pocket app            # the menu-bar app, from a terminal
+mac/packaging/package.sh                     # agy-pocket.app and an ad-hoc-signed DMG
+(cd android && ./gradlew assembleDebug)      # android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-From the menu, choose `Install shell integration`, then `Pair new phone…`,
-and scan the code with the app. Open a new terminal and run `agy` as usual.
-`agy-pocket daemon`, `pair`, `status` and `revoke` do the same from a
-terminal.
+`agy-pocket --help` lists the command line, which also covers the menu's
+actions (`pair`, `status`, `revoke`, `install-shell`). Tests:
+`cargo test` in `mac/` and `./gradlew check` in `android/`.
 
 | Path | Contents |
 | --- | --- |
-| `mac/core/` | library: emulator glue, screen classifier, card parser, session engine, key encoder, protocol types, pairing, shell integration |
+| `mac/core/` | the library: terminal emulator glue, screen classifier, card parser, session engine, key encoder, protocol types, pairing, update-check logic |
 | `mac/agy-pocket/` | the `agy-pocket` binary: wrapper, daemon, menu-bar app |
-| `mac/fixtures/agy-1.5.20/` | recorded agy sessions, replayed in the tests |
-| `mac/tools/capture/` | the Phase 0 PTY capture tool |
-| `android/` | Kotlin + Jetpack Compose app |
-| `protocol/PROTOCOL.md` | the v1 message format both sides implement |
-| `docs/` | toolchain notes, the agy prompt spike, the M1 and M2 device tests |
+| `mac/packaging/` | the app bundle, icon, signing, DMG and notarization scripts |
+| `android/` | the Kotlin and Jetpack Compose app |
+| `protocol/PROTOCOL.md` | the messages between the phone, the Mac app and the wrapper |
+| `docs/release.md` | versions, signing secrets, cutting and checking a release |
+| `docs/m1-device-test.md`, `docs/m2-device-test.md` | on-device test checklists |
 
-License: MIT.
+## Security and license
+
+To report a vulnerability, see [SECURITY.md](SECURITY.md). It also sums up how
+the phone link is secured.
+
+MIT. See [LICENSE](LICENSE). Changes are in [CHANGELOG.md](CHANGELOG.md).

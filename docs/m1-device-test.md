@@ -14,7 +14,17 @@ you saw when something differs.
 - Pick a scratch folder for the test, for example `~/agy-pocket-test`. Only
   approve harmless commands in it.
 
-Build both sides on the Mac:
+Install both sides from a release, or build them from source.
+
+To install a release, open `agy-pocket-X.Y.Z.dmg` from the
+[latest release](https://github.com/android-imdad/agy-pocket/releases/latest),
+drag agy-pocket to Applications and open it from there. Install `agy-pocket-X.Y.Z.apk` on the phone: open it on the phone
+and allow installs from your browser or file manager, or run
+`adb install -r agy-pocket-X.Y.Z.apk`. Where this checklist runs
+`mac/target/release/agy-pocket`, use
+`/Applications/agy-pocket.app/Contents/MacOS/agy-pocket` instead.
+
+To build from source instead, run on the Mac:
 
 ```sh
 cd agy-pocket
@@ -26,9 +36,13 @@ export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
+A release APK and a debug APK are signed with different keys, so one can't
+install over the other. Uninstall the app first (this forgets its pairings).
+
 ## 1. Start the Mac app
 
-1. Run `mac/target/release/agy-pocket app` in a terminal and leave it running.
+1. Open agy-pocket from Applications, or, built from source, run
+   `mac/target/release/agy-pocket app` in a terminal and leave it running.
    - A small phone-shaped icon appears in the menu bar. No Dock icon.
    - The first time, macOS may ask whether `agy-pocket` may accept incoming
      network connections. Choose `Allow`. If you deny it, the phone cannot
@@ -50,8 +64,9 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
    - It says `agy is a shell function`.
    - If zsh prints `defining function based on alias`, `.zshrc` also has an
      `alias agy=...`. Remove the alias and open a new tab.
-   - The function points at the absolute path of the `agy-pocket` binary. If
-     the binary is moved or deleted, `agy` falls back to the real agy.
+   - The function points at the absolute path of the `agy-pocket` binary:
+     `/Applications/agy-pocket.app/Contents/MacOS/agy-pocket` for the app.
+     If the binary is moved or deleted, `agy` falls back to the real agy.
 
 ## 3. Install and open the phone app
 
@@ -199,11 +214,14 @@ only, not agy's settings):
 While the app runs and the phone is connected:
 
 ```sh
-lsof -nP -a -p "$(pgrep -f 'agy-pocket app')" -i
+lsof -nP -a -p "$(pgrep -n -f 'agy-pocket( app)?$')" -i
 ```
 
 The only entries are `TCP *:47347 (LISTEN)` and `ESTABLISHED` connections
-from the phone's IP address to port 47347. Nothing connects out.
+from the phone's IP address to port 47347. The one exception is the update
+check, about 30 seconds after the app starts and then once a day: a short
+connection to port 443 of `api.github.com`. Turn off `Check for updates
+automatically` in the menu to rule it out. Nothing else connects out.
 
 ## Testing in the Android emulator
 
@@ -218,7 +236,8 @@ first check before using a phone.
    "$ANDROID_HOME/emulator/emulator" -avd agy-pocket-test
    ```
 
-2. Install the app with `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`.
+2. Install the app with `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`,
+   or the release APK.
 3. The emulator reaches the Mac at the Mac's LAN address, the same one a phone
    uses (for example `192.168.1.20:47347`), so pairing links work unchanged.
 4. The emulator's camera can't scan the Mac's screen. Pair with the text link
@@ -238,6 +257,7 @@ first check before using a phone.
   card still raises `Needs input`, with the bottom of the screen as its
   detail, and can be answered with the keys bar.
 - `agy-pocket app` runs from a terminal. There is no login item yet.
+  (Since 0.1.0 there is `agy-pocket.app`, with Open at login in its menu.)
 - The phone connects over Android's default network. On a Wi-Fi network
   without internet access, Android may route through mobile data instead and
   the Mac is unreachable.
