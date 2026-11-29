@@ -64,7 +64,7 @@ async fn card_answered_from_phone() {
         .arg(h.socket_path())
         .arg("--agy")
         .arg(&agy)
-        .args(["--no-caffeinate", "--size", "120x40", "--"])
+        .args(["--no-caffeinate", "--headless", "--size", "120x40", "--"])
         .arg(&log)
         .current_dir(tmp.path())
         .stdin(Stdio::piped())
@@ -347,7 +347,7 @@ async fn environment_passes_through_unchanged() {
     let status = tokio::process::Command::new(BIN)
         .env_clear()
         .envs(test_env())
-        .args(["run", "--no-caffeinate", "--socket"])
+        .args(["run", "--no-caffeinate", "--headless", "--socket"])
         .arg(h.socket_path())
         .arg("--agy")
         .arg(&agy)
@@ -406,4 +406,44 @@ fn falls_back_to_exec_without_daemon() {
         .unwrap();
     assert!(out.status.success());
     assert_eq!(String::from_utf8_lossy(&out.stdout), "hello --mode plan\n");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn runs_without_agy_ui_are_not_sessions() {
+    let tmp = tempfile::tempdir().unwrap();
+    let agy = fake_agy(tmp.path());
+    let h = start(tmp.path(), 600_000).await;
+    let (mut phone, _, _, _) = pair(&h).await;
+
+    // A pipe on stdout: exec agy directly even though the daemon is up.
+    let out = tokio::process::Command::new(BIN)
+        .args(["run", "--socket"])
+        .arg(h.socket_path())
+        .args(["--agy", "/bin/echo", "--", "piped"])
+        .output()
+        .await
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&out.stdout), "piped\n");
+
+    // Wrapped, but agy exits without drawing its UI (like `agy --version`).
+    let status = tokio::process::Command::new(BIN)
+        .args(["run", "--no-caffeinate", "--headless", "--socket"])
+        .arg(h.socket_path())
+        .arg("--agy")
+        .arg(&agy)
+        .args(["--", "--env"])
+        .arg(tmp.path().join("env.json"))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .status()
+        .await
+        .unwrap();
+    assert!(status.success());
+
+    assert!(
+        phone.recv(Duration::from_millis(500)).await.is_none(),
+        "no session events: {:?}",
+        phone.seen
+    );
+    assert!(h.sessions().is_empty());
 }

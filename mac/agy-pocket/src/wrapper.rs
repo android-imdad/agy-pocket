@@ -29,7 +29,10 @@ pub struct RunOptions {
     /// Run this instead of searching PATH (tests use a fake agy).
     pub agy: Option<PathBuf>,
     pub caffeinate: bool,
-    /// PTY size when no terminal is attached (default 120x40).
+    /// Wrap agy in a PTY even without a terminal on stdin/stdout (tests,
+    /// headless runs). Without it, a non-terminal run execs agy directly.
+    pub headless: bool,
+    /// PTY size in headless mode (default 120x40).
     pub size: Option<(u16, u16)>,
     pub args: Vec<OsString>,
 }
@@ -155,11 +158,40 @@ enum Ev {
     Exit(i32),
 }
 
+/// The daemon connection. The session is registered lazily, on the first
+/// state change away from `starting`: `agy --version`, `agy -p` and other
+/// runs that never draw agy's UI do not become sessions (or notifications).
 struct DaemonLink {
     stream: Option<UnixStream>,
+    hello: Option<LocalMsg>,
+    held: Vec<LocalMsg>,
 }
 
 impl DaemonLink {
+    fn report(&mut self, msg: LocalMsg) {
+        if self.hello.is_none() {
+            self.send(&msg);
+            return;
+        }
+        match msg {
+            LocalMsg::State { .. } => {
+                if let Some(hello) = self.hello.take() {
+                    self.send(&hello);
+                }
+                for m in std::mem::take(&mut self.held) {
+                    self.send(&m);
+                }
+                self.send(&msg);
+            }
+            LocalMsg::Screen { .. } => {
+                self.held.retain(|m| !matches!(m, LocalMsg::Screen { .. }));
+                self.held.push(msg);
+            }
+            LocalMsg::SessionEnded { .. } => {}
+            other => self.held.push(other),
+        }
+    }
+
     fn send(&mut self, msg: &LocalMsg) {
         let Some(s) = self.stream.as_mut() else {
             return;
@@ -188,6 +220,11 @@ pub fn run(opts: RunOptions) -> i32 {
             }
         }
     };
+    // Pipes and scripts (`agy -p ... > out.txt`) get the real agy with the
+    // real file descriptors: a PTY would change what agy writes.
+    if !opts.headless && !(isatty(0) && isatty(1)) {
+        exec_real(&real, &opts.args);
+    }
     let Ok(stream) = UnixStream::connect(&opts.socket) else {
         exec_real(&real, &opts.args);
     };
@@ -223,11 +260,12 @@ fn run_wrapped(real: &Path, opts: RunOptions, stream: UnixStream) -> io::Result<
     let sid = session.id.clone();
     let mut link = DaemonLink {
         stream: Some(stream.try_clone()?),
+        hello: Some(LocalMsg::WrapperHello {
+            v: PROTOCOL_VERSION,
+            session,
+        }),
+        held: Vec::new(),
     };
-    link.send(&LocalMsg::WrapperHello {
-        v: PROTOCOL_VERSION,
-        session,
-    });
 
     let (master, slave) = openpty(cols, rows)?;
     let mut cmd = Command::new(real);
@@ -251,10 +289,6 @@ fn run_wrapped(real: &Path, opts: RunOptions, stream: UnixStream) -> io::Result<
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
-            link.send(&LocalMsg::SessionEnded {
-                session_id: sid,
-                exit_code: Some(127),
-            });
             return Err(io::Error::new(
                 e.kind(),
                 format!("cannot start {}: {e}", real.display()),
@@ -382,7 +416,7 @@ fn run_wrapped(real: &Path, opts: RunOptions, stream: UnixStream) -> io::Result<
                 Out::Pty(bytes) => {
                     let _ = writer.lock().expect("pty writer").write_all(&bytes);
                 }
-                Out::Msg(m) => link.send(&m),
+                Out::Msg(m) => link.report(m),
             }
         }
     };
@@ -415,7 +449,7 @@ fn run_wrapped(real: &Path, opts: RunOptions, stream: UnixStream) -> io::Result<
             if output_closed || exit_deadline.is_some_and(|d| Instant::now() >= d) {
                 let t = now() + 1000;
                 handle_out(engine.on_tick(t), &mut link);
-                link.send(&LocalMsg::SessionEnded {
+                link.report(LocalMsg::SessionEnded {
                     session_id: sid.clone(),
                     exit_code: Some(code),
                 });

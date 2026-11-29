@@ -12,7 +12,7 @@ use agy_pocket_core::protocol::LocalMsg;
 use agy_pocket_core::shell;
 
 const USAGE: &str = "usage:
-  agy-pocket run [--socket PATH] [--agy PATH] [--no-caffeinate] [--size COLSxROWS] -- [agy args...]
+  agy-pocket run [--socket PATH] [--agy PATH] [--no-caffeinate] [--headless [--size COLSxROWS]] -- [agy args...]
   agy-pocket app [--dir DIR]                     menu-bar app with the daemon
   agy-pocket daemon [--dir DIR] [--port N] [--bind ADDR]   daemon without the menu bar
   agy-pocket pair [--dir DIR]                    print a pairing code (QR + text)
@@ -99,7 +99,7 @@ fn main() {
     }
     let cmd = args.remove(0).to_string_lossy().into_owned();
     let code = match cmd.as_str() {
-        "run" => match Flags::parse(args, &["no-caffeinate"]) {
+        "run" => match Flags::parse(args, &["no-caffeinate", "headless"]) {
             Ok(f) => {
                 let size = f.get("size").and_then(|s| {
                     let (c, r) = s.split_once('x')?;
@@ -112,6 +112,7 @@ fn main() {
                         .unwrap_or_else(|| state::socket_path(&state::default_dir())),
                     agy: f.get("agy").map(PathBuf::from),
                     caffeinate: !f.has("no-caffeinate"),
+                    headless: f.has("headless"),
                     size,
                     args: f.rest,
                 })
