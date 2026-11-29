@@ -21,6 +21,9 @@ const USAGE: &str = "usage:
   agy-pocket revoke DEVICE_ID [--dir DIR]
   agy-pocket install-shell | remove-shell [--zshrc PATH]
 
+Options may come before or after DEVICE_ID. For run, agy's own arguments go
+after -- and are passed on unchanged.
+
 testing only (for a second test \"Mac\" on the same machine):
   agy-pocket daemon ... [--name NAME] [--advertise IP:PORT,...]
       --name       show NAME to phones instead of the Mac's name
@@ -50,36 +53,113 @@ fn parse_advertise(list: &str) -> Result<Vec<String>, String> {
     Ok(addrs)
 }
 
+/// What a subcommand accepts on its command line.
+struct Spec {
+    /// `--name VALUE` options.
+    values: &'static [&'static str],
+    /// `--name` switches.
+    switches: &'static [&'static str],
+    /// How many positional arguments it takes, exactly.
+    positional: usize,
+    /// `run`: `--`, or the first positional argument, starts agy's own
+    /// arguments, which are kept verbatim.
+    passthrough: bool,
+}
+
+const RUN: Spec = Spec {
+    values: &["socket", "agy", "size"],
+    switches: &["no-caffeinate", "headless"],
+    positional: 0,
+    passthrough: true,
+};
+const APP: Spec = Spec {
+    values: &["dir"],
+    switches: &[],
+    positional: 0,
+    passthrough: false,
+};
+const DAEMON: Spec = Spec {
+    values: &["dir", "port", "bind", "name", "advertise"],
+    switches: &[],
+    positional: 0,
+    passthrough: false,
+};
+const CONTROL: Spec = Spec {
+    values: &["dir"],
+    switches: &[],
+    positional: 0,
+    passthrough: false,
+};
+const REVOKE: Spec = Spec {
+    values: &["dir"],
+    switches: &[],
+    positional: 1,
+    passthrough: false,
+};
+const SHELL: Spec = Spec {
+    values: &["zshrc"],
+    switches: &[],
+    positional: 0,
+    passthrough: false,
+};
+
 struct Flags {
     values: Vec<(String, Option<String>)>,
     rest: Vec<OsString>,
 }
 
 impl Flags {
-    /// Parse `--name value` / `--switch` options until `--` or the first
-    /// positional argument; everything after `--` is kept verbatim.
-    fn parse(args: Vec<OsString>, switches: &[&str]) -> Result<Flags, String> {
+    /// Parse a subcommand's arguments. Options may come before or after the
+    /// positional arguments (`revoke ID --dir DIR` and `revoke --dir DIR ID`
+    /// mean the same). Anything that looks like an option but is not one of
+    /// [`Spec`]'s, an option without its value, and a wrong number of
+    /// positional arguments are errors, so a command never goes to the wrong
+    /// daemon because a flag was misread. For `run`, `--` or the first
+    /// positional argument ends agy-pocket's options: everything after it is
+    /// agy's, untouched.
+    fn parse(args: Vec<OsString>, spec: &Spec) -> Result<Flags, String> {
         let mut values = Vec::new();
         let mut rest = Vec::new();
         let mut it = args.into_iter();
         while let Some(a) = it.next() {
             let s = a.to_string_lossy().into_owned();
-            if s == "--" {
+            if s == "--" && spec.passthrough {
                 rest.extend(it);
                 break;
             }
-            if let Some(name) = s.strip_prefix("--") {
-                if switches.contains(&name) {
+            if let Some(name) = s.strip_prefix("--").filter(|n| !n.is_empty()) {
+                if spec.switches.contains(&name) {
                     values.push((name.to_string(), None));
+                } else if spec.values.contains(&name) {
+                    let v = it
+                        .next()
+                        .map(|v| v.to_string_lossy().into_owned())
+                        .filter(|v| !v.starts_with("--"))
+                        .ok_or_else(|| format!("--{name} needs a value"))?;
+                    values.push((name.to_string(), Some(v)));
                 } else {
-                    let v = it.next().ok_or_else(|| format!("--{name} needs a value"))?;
-                    values.push((name.to_string(), Some(v.to_string_lossy().into_owned())));
+                    return Err(format!("unknown option --{name}"));
                 }
-            } else {
-                rest.push(a);
+                continue;
+            }
+            if s.starts_with('-') {
+                return Err(if spec.passthrough {
+                    format!("unknown option {s} (put agy's own options after --)")
+                } else {
+                    format!("unknown option {s}")
+                });
+            }
+            rest.push(a);
+            if spec.passthrough {
                 rest.extend(it);
                 break;
             }
+        }
+        if !spec.passthrough && rest.len() != spec.positional {
+            return Err(match spec.positional {
+                0 => format!("unexpected argument {}", rest[0].to_string_lossy()),
+                n => format!("expected {n} argument(s), got {}", rest.len()),
+            });
         }
         Ok(Flags { values, rest })
     }
@@ -128,7 +208,7 @@ fn main() {
             println!("{USAGE}");
             0
         }
-        "run" => match Flags::parse(args, &["no-caffeinate", "headless"]) {
+        "run" => match Flags::parse(args, &RUN) {
             Ok(f) => {
                 let size = f.get("size").and_then(|s| {
                     let (c, r) = s.split_once('x')?;
@@ -151,7 +231,7 @@ fn main() {
                 usage()
             }
         },
-        "app" => match Flags::parse(args, &[]) {
+        "app" => match Flags::parse(args, &APP) {
             #[cfg(target_os = "macos")]
             Ok(f) => agy_pocket::tray::run_app(f.dir()),
             #[cfg(not(target_os = "macos"))]
@@ -164,10 +244,17 @@ fn main() {
                 usage()
             }
         },
-        "daemon" => match Flags::parse(args, &[]) {
+        "daemon" => match Flags::parse(args, &DAEMON) {
             Ok(f) => {
                 let mut opts = Options::new(f.dir());
-                opts.port = f.get("port").and_then(|p| p.parse().ok());
+                match f.get("port").map(str::parse::<u16>) {
+                    Some(Err(_)) => {
+                        eprintln!("agy-pocket: --port needs a number from 0 to 65535");
+                        std::process::exit(usage());
+                    }
+                    Some(Ok(p)) => opts.port = Some(p),
+                    None => {}
+                }
                 opts.bind = f.get("bind").map(String::from);
                 opts.mac_name = f.get("name").map(String::from);
                 match f.get("advertise").map(parse_advertise) {
@@ -210,62 +297,64 @@ fn main() {
                 usage()
             }
         },
-        "pair" | "status" | "revoke" => match Flags::parse(args, &[]) {
-            Ok(f) => {
-                let msg = match cmd.as_str() {
-                    "pair" => LocalMsg::Control {
-                        cmd: "pair_token".into(),
-                        device_id: None,
-                    },
-                    "status" => LocalMsg::Control {
-                        cmd: "status".into(),
-                        device_id: None,
-                    },
-                    _ => match f.rest.first() {
-                        Some(id) => LocalMsg::Control {
-                            cmd: "revoke".into(),
-                            device_id: Some(id.to_string_lossy().into_owned()),
+        "pair" | "status" | "revoke" => {
+            match Flags::parse(args, if cmd == "revoke" { &REVOKE } else { &CONTROL }) {
+                Ok(f) => {
+                    let msg = match cmd.as_str() {
+                        "pair" => LocalMsg::Control {
+                            cmd: "pair_token".into(),
+                            device_id: None,
                         },
-                        None => std::process::exit(usage()),
-                    },
-                };
-                match control(&f.dir(), &msg) {
-                    Ok(LocalMsg::PairPayload { uri, expires_at }) => {
-                        if let Ok(qr) = qrcode::QrCode::new(uri.as_bytes()) {
-                            let art = qr
-                                .render::<qrcode::render::unicode::Dense1x2>()
-                                .dark_color(qrcode::render::unicode::Dense1x2::Light)
-                                .light_color(qrcode::render::unicode::Dense1x2::Dark)
-                                .build();
-                            println!("{art}");
+                        "status" => LocalMsg::Control {
+                            cmd: "status".into(),
+                            device_id: None,
+                        },
+                        _ => match f.rest.first() {
+                            Some(id) => LocalMsg::Control {
+                                cmd: "revoke".into(),
+                                device_id: Some(id.to_string_lossy().into_owned()),
+                            },
+                            None => std::process::exit(usage()),
+                        },
+                    };
+                    match control(&f.dir(), &msg) {
+                        Ok(LocalMsg::PairPayload { uri, expires_at }) => {
+                            if let Ok(qr) = qrcode::QrCode::new(uri.as_bytes()) {
+                                let art = qr
+                                    .render::<qrcode::render::unicode::Dense1x2>()
+                                    .dark_color(qrcode::render::unicode::Dense1x2::Light)
+                                    .light_color(qrcode::render::unicode::Dense1x2::Dark)
+                                    .build();
+                                println!("{art}");
+                            }
+                            let mins = expires_at.saturating_sub(daemon::now_ms()).div_ceil(60_000);
+                            println!("{uri}\n(single use, expires in {mins} minutes)");
+                            0
                         }
-                        let mins = expires_at.saturating_sub(daemon::now_ms()).div_ceil(60_000);
-                        println!("{uri}\n(single use, expires in {mins} minutes)");
-                        0
-                    }
-                    Ok(LocalMsg::Error { code, message }) => {
-                        eprintln!("agy-pocket: {code}: {message}");
-                        1
-                    }
-                    Ok(other) => {
-                        println!(
-                            "{}",
-                            serde_json::to_string_pretty(&other).unwrap_or_default()
-                        );
-                        0
-                    }
-                    Err(e) => {
-                        eprintln!("agy-pocket: {e}");
-                        1
+                        Ok(LocalMsg::Error { code, message }) => {
+                            eprintln!("agy-pocket: {code}: {message}");
+                            1
+                        }
+                        Ok(other) => {
+                            println!(
+                                "{}",
+                                serde_json::to_string_pretty(&other).unwrap_or_default()
+                            );
+                            0
+                        }
+                        Err(e) => {
+                            eprintln!("agy-pocket: {e}");
+                            1
+                        }
                     }
                 }
+                Err(e) => {
+                    eprintln!("agy-pocket: {e}");
+                    usage()
+                }
             }
-            Err(e) => {
-                eprintln!("agy-pocket: {e}");
-                usage()
-            }
-        },
-        "install-shell" | "remove-shell" => match Flags::parse(args, &[]) {
+        }
+        "install-shell" | "remove-shell" => match Flags::parse(args, &SHELL) {
             Ok(f) => {
                 let rc = f.get("zshrc").map(PathBuf::from).unwrap_or_else(|| {
                     std::env::var_os("HOME")
@@ -312,6 +401,74 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn parse(spec: &Spec, args: &[&str]) -> Result<Flags, String> {
+        Flags::parse(args.iter().map(OsString::from).collect(), spec)
+    }
+
+    fn rest(f: &Flags) -> Vec<String> {
+        f.rest
+            .iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect()
+    }
+
+    #[test]
+    fn options_parse_before_and_after_positional_arguments() {
+        for args in [["d_1", "--dir", "/x"], ["--dir", "/x", "d_1"]] {
+            let f = parse(&REVOKE, &args).unwrap();
+            assert_eq!(f.get("dir"), Some("/x"), "{args:?}");
+            assert_eq!(rest(&f), ["d_1"]);
+        }
+        let f = parse(&CONTROL, &["--dir", "/x"]).unwrap();
+        assert_eq!(f.get("dir"), Some("/x"));
+    }
+
+    #[test]
+    fn misread_options_are_errors_not_positional_arguments() {
+        for (spec, args) in [
+            (&REVOKE, &["d_1", "--dri", "/x"][..]),
+            (&REVOKE, &["d_1", "-d", "/x"][..]),
+            (&REVOKE, &["d_1", "d_2"][..]),
+            (&REVOKE, &["--dir", "/x"][..]),
+            (&CONTROL, &["--dir"][..]),
+            (&CONTROL, &["--dir", "--port"][..]),
+            (&CONTROL, &["--dir", "/x", "extra"][..]),
+            (&CONTROL, &["--"][..]),
+            (&DAEMON, &["--foo", "1"][..]),
+            (&SHELL, &["--dir", "/x"][..]),
+        ] {
+            assert!(parse(spec, args).is_err(), "{args:?}");
+        }
+    }
+
+    #[test]
+    fn run_keeps_everything_after_the_separator_for_agy() {
+        let f = parse(
+            &RUN,
+            &[
+                "--socket",
+                "/s",
+                "--headless",
+                "--",
+                "--mode",
+                "plan",
+                "--dir",
+                "x",
+            ],
+        )
+        .unwrap();
+        assert_eq!(f.get("socket"), Some("/s"));
+        assert!(f.has("headless"));
+        assert_eq!(rest(&f), ["--mode", "plan", "--dir", "x"]);
+        // The first positional argument also starts agy's arguments.
+        let f = parse(&RUN, &["--no-caffeinate", "hello", "--mode", "plan"]).unwrap();
+        assert_eq!(rest(&f), ["hello", "--mode", "plan"]);
+        assert!(f.get("mode").is_none());
+        // agy-pocket's own options are checked; agy's need the separator.
+        assert!(parse(&RUN, &["--sokcet", "/s", "--"]).is_err());
+        assert!(parse(&RUN, &["-p", "hello"]).is_err());
+    }
 
     #[test]
     fn advertise_takes_ipv4_and_port_only() {

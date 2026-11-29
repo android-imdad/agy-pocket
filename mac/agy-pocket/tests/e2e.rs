@@ -840,3 +840,71 @@ fn help_marks_the_test_only_daemon_flags() {
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("not ipv4:port"));
 }
+
+fn cli(args: &[&std::ffi::OsStr]) -> std::process::Output {
+    std::process::Command::new(BIN).args(args).output().unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn cli_options_work_before_or_after_arguments() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = start(tmp.path(), 600_000).await;
+    let dir = tmp.path().join("state");
+    let d = dir.as_os_str();
+    let (_a, _, first, _) = pair(&h).await;
+    let (_b, _, second, _) = pair(&h).await;
+
+    // `revoke ID --dir DIR`, the order --help shows, reaches this daemon.
+    let out = cli(&["revoke".as_ref(), first.as_ref(), "--dir".as_ref(), d]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(h.devices().iter().all(|x| x.device_id != first));
+    // And `revoke --dir DIR ID`.
+    let out = cli(&["revoke".as_ref(), "--dir".as_ref(), d, second.as_ref()]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(h.devices().is_empty());
+
+    let out = cli(&["status".as_ref(), "--dir".as_ref(), d]);
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["port"], h.port());
+    assert_eq!(v["devices"], json!([]));
+    let out = cli(&["pair".as_ref(), "--dir".as_ref(), d]);
+    let text = String::from_utf8_lossy(&out.stdout);
+    let uri = text
+        .lines()
+        .find(|l| l.starts_with("agypocket://"))
+        .unwrap();
+    assert_eq!(PairUri::parse(uri).unwrap().fp, h.pin());
+
+    // Misread options fail before any daemon is contacted.
+    for (args, why) in [
+        (
+            vec!["revoke", "d_doesnotexist", "--dri"],
+            "unknown option --dri",
+        ),
+        (vec!["revoke", "d_doesnotexist", "-d"], "unknown option -d"),
+        (
+            vec!["revoke", "d_doesnotexist", "d_other"],
+            "expected 1 argument",
+        ),
+        (vec!["revoke"], "expected 1 argument"),
+        (vec!["status", "extra"], "unexpected argument extra"),
+        (vec!["status", "--dir"], "--dir needs a value"),
+    ] {
+        let mut full: Vec<&std::ffi::OsStr> = args.iter().map(|a| a.as_ref()).collect();
+        if args.len() > 1 && args[0] == "revoke" && args[2] == "--dri" {
+            full.push(d);
+        }
+        let out = cli(&full);
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        let err = String::from_utf8_lossy(&out.stderr);
+        assert!(err.contains(why), "{args:?}: {err}");
+    }
+}
