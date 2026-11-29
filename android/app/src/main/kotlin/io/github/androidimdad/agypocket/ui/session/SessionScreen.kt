@@ -162,9 +162,11 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
                     TerminalView(screen, Modifier.weight(1f).fillMaxWidth())
                 }
             }
-            KeysBar(enabled = canType, onKey = { send(Input.KeyPress(it)) })
-            if (PromptLayout.showsTextRow(card)) {
-                TextInputRow(enabled = canType, onSend = { send(Input.Text(it, submit = true)) })
+            if (PromptLayout.showsInputControls(sessionRunning = session != null, ended = ended, connected = connected)) {
+                KeysBar(enabled = canType, onKey = { send(Input.KeyPress(it)) })
+                if (PromptLayout.showsTextRow(card)) {
+                    TextInputRow(enabled = canType, onSend = { send(Input.Text(it, submit = true)) })
+                }
             }
         }
     }

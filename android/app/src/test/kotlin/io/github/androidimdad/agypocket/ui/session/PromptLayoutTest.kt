@@ -47,6 +47,20 @@ class PromptLayoutTest {
     }
 
     @Test
+    fun keysAndTextHideOnceTheSessionIsGone() {
+        // Running: shown, connected or not (disabled while not connected).
+        assertTrue(PromptLayout.showsInputControls(sessionRunning = true, ended = false, connected = true))
+        assertTrue(PromptLayout.showsInputControls(sessionRunning = true, ended = false, connected = false))
+        // "This session has ended."
+        assertFalse(PromptLayout.showsInputControls(sessionRunning = false, ended = true, connected = true))
+        assertFalse(PromptLayout.showsInputControls(sessionRunning = false, ended = true, connected = false))
+        // "This session isn't running.": the connected Mac does not list it.
+        assertFalse(PromptLayout.showsInputControls(sessionRunning = false, ended = false, connected = true))
+        // Still connecting, nothing known yet: kept, disabled.
+        assertTrue(PromptLayout.showsInputControls(sessionRunning = false, ended = false, connected = false))
+    }
+
+    @Test
     fun theDetailsToggleShowsForDetailRowsOrClampedText() {
         assertTrue(PromptLayout.showsDetailsToggle(wrapped, anythingClamped = false))
         val noDetail = wrapped.copy(detail = emptyList())

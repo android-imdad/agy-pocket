@@ -3,8 +3,8 @@ package io.github.androidimdad.agypocket.ui.session
 import io.github.androidimdad.agypocket.protocol.Card
 
 /**
- * Layout decisions for the session screen while a prompt card is open, kept free of
- * Compose so they run on the JVM in unit tests.
+ * Layout decisions for the session screen, kept free of Compose so they run on the JVM in
+ * unit tests.
  *
  * The card gets priority over the terminal mirror: it may take up to [CARD_SHARE] of the
  * area the two share, and the mirror takes the rest. Budget for the target (a 360x640 dp
@@ -34,6 +34,15 @@ object PromptLayout {
      * not recognise) keeps the row so the user can still type.
      */
     fun showsTextRow(card: Card?): Boolean = card == null || card.options.isEmpty()
+
+    /**
+     * Whether the keys bar and the text row show. Not once the session is gone: it ended,
+     * or the connected Mac does not list it (the screen says so instead). While the phone
+     * is still connecting they stay, disabled, so the screen does not jump when the
+     * session arrives.
+     */
+    fun showsInputControls(sessionRunning: Boolean, ended: Boolean, connected: Boolean): Boolean =
+        sessionRunning || (!ended && !connected)
 
     /** Max lines for an option label: clamped unless the details are shown or it was long-pressed. */
     fun optionMaxLines(expanded: Boolean): Int = if (expanded) Int.MAX_VALUE else OPTION_MAX_LINES
