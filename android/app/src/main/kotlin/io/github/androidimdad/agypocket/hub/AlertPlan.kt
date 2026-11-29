@@ -45,6 +45,9 @@ object AlertKeys {
     /** The per-Mac group summary uses this id with [summaryTag]. */
     const val SUMMARY_ID = 20
 
+    /** The "Updates" notification for a newer agy-pocket release. */
+    const val UPDATE_ID = 30
+
     fun sessionTag(macId: String, sessionId: String): String = "$macId/$sessionId"
 
     fun summaryTag(macId: String): String = "summary/$macId"

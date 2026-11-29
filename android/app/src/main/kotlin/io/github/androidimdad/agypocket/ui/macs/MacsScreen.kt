@@ -27,9 +27,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -67,8 +71,10 @@ import io.github.androidimdad.agypocket.appGraph
 import io.github.androidimdad.agypocket.hub.ForgetResult
 import io.github.androidimdad.agypocket.hub.MacView
 import io.github.androidimdad.agypocket.net.LinkStatus
+import io.github.androidimdad.agypocket.service.AndroidNotifier
 import io.github.androidimdad.agypocket.ui.linkStatusText
 import io.github.androidimdad.agypocket.ui.offersRepair
+import io.github.androidimdad.agypocket.update.UpdateResult
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -80,6 +86,13 @@ fun MacsScreen(onPair: () -> Unit, onOpenMac: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var forgetTarget by remember { mutableStateOf<MacView?>(null) }
+    val updates by graph.updates.state.collectAsStateWithLifecycle(initialValue = null)
+    var menuOpen by remember { mutableStateOf(false) }
+    val openRelease: (String) -> Unit = { url ->
+        if (!openReleasePage(context, url)) {
+            scope.launch { snackbar.showSnackbar(context.getString(R.string.update_no_browser)) }
+        }
+    }
 
     var notificationsAllowed by remember { mutableStateOf(notificationsAllowed(context)) }
     var batteryExempt by remember { mutableStateOf(isBatteryExempt(context)) }
@@ -101,7 +114,41 @@ fun MacsScreen(onPair: () -> Unit, onOpenMac: (String) -> Unit) {
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.macs_title)) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.macs_title)) },
+                actions = {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options))
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        val auto = updates?.autoCheck ?: true
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.update_auto_check)) },
+                            trailingIcon = { Checkbox(checked = auto, onCheckedChange = null) },
+                            onClick = {
+                                menuOpen = false
+                                scope.launch { graph.updates.setAutoCheck(!auto) }
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.update_check_now)) },
+                            onClick = {
+                                menuOpen = false
+                                scope.launch {
+                                    val checking = launch {
+                                        snackbar.showSnackbar(context.getString(R.string.update_checking))
+                                    }
+                                    val result = graph.updates.checkNow()
+                                    checking.cancel()
+                                    snackbar.showSnackbar(updateResultText(context, result, graph.version.toString()))
+                                }
+                            },
+                        )
+                    }
+                },
+            )
+        },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             val pairLabel = stringResource(R.string.macs_pair)
@@ -124,6 +171,15 @@ fun MacsScreen(onPair: () -> Unit, onOpenMac: (String) -> Unit) {
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            updates?.available?.let { release ->
+                item(key = "update") {
+                    Banner(
+                        text = stringResource(R.string.update_banner, release.version.toString(), graph.version.toString()),
+                        action = stringResource(R.string.update_banner_action),
+                        onAction = { openRelease(release.url) },
+                    )
+                }
+            }
             if (!notificationsAllowed) {
                 item(key = "notifications") {
                     Banner(
@@ -282,5 +338,23 @@ private fun requestBatteryExemption(context: Context) {
         context.startActivity(intent)
     } catch (e: ActivityNotFoundException) {
         context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+    }
+}
+
+private fun updateResultText(context: Context, result: UpdateResult, current: String): String = when (result) {
+    is UpdateResult.UpToDate -> context.getString(R.string.update_up_to_date, current)
+    is UpdateResult.Available -> context.getString(R.string.update_found, result.release.version.toString())
+    UpdateResult.NoRelease -> context.getString(R.string.update_no_release)
+    is UpdateResult.Failed -> context.getString(R.string.update_failed)
+}
+
+/** Opens an agy-pocket release page in the browser. False if nothing can open it. */
+private fun openReleasePage(context: Context, url: String): Boolean {
+    val intent = AndroidNotifier.releasePageIntent(url) ?: return false
+    return try {
+        context.startActivity(intent)
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
     }
 }

@@ -13,6 +13,8 @@
     <string name="channel_finished_description">An agy turn ended and the session is ready for input.</string>
     <string name="channel_service">Connection</string>
     <string name="channel_service_description">Shows while the app keeps a connection to your Macs.</string>
+    <string name="channel_updates">Updates</string>
+    <string name="channel_updates_description">A newer version of agy-pocket is on GitHub.</string>
 
     <!-- Notifications -->
     <string name="notif_new_session_title">New session: %1$s</string>
@@ -88,6 +90,21 @@
     <string name="forget_done_removed">Forgot %1$s. The Mac removed this phone too.</string>
     <string name="forget_done_not_told">Forgot %1$s. The Mac wasn\'t reachable, so it lists this phone until you revoke it there.</string>
     <string name="mac_pair_again">Pair again</string>
+
+    <!-- Updates -->
+    <string name="more_options">More options</string>
+    <string name="update_auto_check">Check for updates automatically</string>
+    <string name="update_check_now">Check for updates now</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_available_title">agy-pocket %1$s is available</string>
+    <string name="update_available_text">Open the release page to download it.</string>
+    <string name="update_banner">agy-pocket %1$s is available. This phone has %2$s.</string>
+    <string name="update_banner_action">View release</string>
+    <string name="update_up_to_date">agy-pocket is up to date (%1$s).</string>
+    <string name="update_found">agy-pocket %1$s is available.</string>
+    <string name="update_no_release">Couldn\'t check for updates: GitHub has no published release.</string>
+    <string name="update_failed">Couldn\'t check for updates. Check the connection and try again.</string>
+    <string name="update_no_browser">No browser to open the release page.</string>
 
     <!-- Pairing -->
     <string name="pair_title">Pair a Mac</string>

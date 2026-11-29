@@ -13,6 +13,7 @@ import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import io.github.androidimdad.agypocket.MainActivity
 import io.github.androidimdad.agypocket.R
 import io.github.androidimdad.agypocket.hub.AlertBook
@@ -26,6 +27,9 @@ import io.github.androidimdad.agypocket.hub.SummaryPlan
 import io.github.androidimdad.agypocket.protocol.Card
 import io.github.androidimdad.agypocket.protocol.CardKind
 import io.github.androidimdad.agypocket.protocol.Session
+import io.github.androidimdad.agypocket.update.Release
+import io.github.androidimdad.agypocket.update.ReleaseCheck
+import io.github.androidimdad.agypocket.update.UpdateNotifier
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -42,7 +46,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Alerts have no action buttons. Tapping one opens its session; tapping the summary
  * opens the session when only one is alerting, otherwise that Mac's sessions.
  */
-class AndroidNotifier(context: Context) : Notifier {
+class AndroidNotifier(context: Context) : Notifier, UpdateNotifier {
     private val context = context.applicationContext
     private val manager = NotificationManagerCompat.from(this.context)
     private val book = AlertBook()
@@ -143,6 +147,27 @@ class AndroidNotifier(context: Context) : Notifier {
         apply(macId, book.reconcile(macId, onScreen))
     }
 
+    /** A newer agy-pocket release: a quiet notification that opens its release page. */
+    override fun updateAvailable(release: Release) {
+        val intent = releasePageIntent(release.url) ?: return
+        val open = PendingIntent.getActivity(
+            context,
+            AlertKeys.UPDATE_ID,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES)
+            .setSmallIcon(R.drawable.ic_stat_agy)
+            .setContentTitle(context.getString(R.string.update_available_title, release.version.toString()))
+            .setContentText(context.getString(R.string.update_available_text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+            .build()
+        post(null, AlertKeys.UPDATE_ID, notification)
+    }
+
     /** The persistent notification of [ConnectionService]; [counts] is null until they are known. */
     fun serviceNotification(counts: ServiceCounts?): Notification {
         val text = when {
@@ -239,7 +264,7 @@ class AndroidNotifier(context: Context) : Notifier {
         )
 
     /** Returns false when notifications are not permitted. */
-    private fun post(tag: String, id: Int, notification: Notification): Boolean {
+    private fun post(tag: String?, id: Int, notification: Notification): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -258,9 +283,18 @@ class AndroidNotifier(context: Context) : Notifier {
         const val CHANNEL_NEW_SESSION = "new_session"
         const val CHANNEL_NEEDS_INPUT = "needs_input"
         const val CHANNEL_FINISHED = "finished"
+        const val CHANNEL_UPDATES = "updates"
 
         const val ID_SERVICE = AlertKeys.SERVICE_ID
         private const val EXTRA_KIND = "io.github.androidimdad.agypocket.alert_kind"
+
+        /** Opens an agy-pocket release page in the browser; null for any other URL. */
+        fun releasePageIntent(url: String): Intent? {
+            if (!ReleaseCheck.isReleasePage(url)) return null
+            return Intent(Intent.ACTION_VIEW, url.toUri())
+                .addCategory(Intent.CATEGORY_BROWSABLE)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
 
         fun createChannels(context: Context) {
             val manager = context.getSystemService(NotificationManager::class.java)
@@ -295,6 +329,12 @@ class AndroidNotifier(context: Context) : Notifier {
                         R.string.channel_service_description,
                         NotificationManager.IMPORTANCE_LOW,
                     ).apply { setShowBadge(false) },
+                    channel(
+                        CHANNEL_UPDATES,
+                        R.string.channel_updates,
+                        R.string.channel_updates_description,
+                        NotificationManager.IMPORTANCE_LOW,
+                    ),
                 ),
             )
         }

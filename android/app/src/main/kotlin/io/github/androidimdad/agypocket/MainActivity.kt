@@ -27,6 +27,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) openTarget.value = parseTarget(intent)?.also(::tapped)
+        // Once per process (UpdateManager keeps track), if automatic checks are on.
+        appGraph.appScope.launch { appGraph.updates.onAppStart() }
         setContent {
             val target by openTarget.collectAsStateWithLifecycle()
             AgyPocketTheme {

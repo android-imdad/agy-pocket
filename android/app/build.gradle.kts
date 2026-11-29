@@ -12,6 +12,33 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// ---------------------------------------------------------------------------
+// Version. The project has one version: [workspace.package] version in
+// mac/Cargo.toml (scripts/version.sh reads the same line). versionName is that
+// string; versionCode is MAJOR*10000 + MINOR*100 + PATCH, so a pre-release
+// (0.2.0-rc.1) shares its release's code and the release installs over it.
+// Release CI fails if the tag is not "v" + this version.
+// ---------------------------------------------------------------------------
+val agyVersion: String = providers
+    .fileContents(rootProject.layout.projectDirectory.file("../mac/Cargo.toml"))
+    .asText
+    .map { cargo ->
+        val section = cargo.substringAfter("\n[workspace.package]", "").substringBefore("\n[")
+        Regex("""(?m)^version\s*=\s*"([^"]+)"""").find(section)?.groupValues?.get(1)
+            ?: throw GradleException("mac/Cargo.toml has no [workspace.package] version")
+    }
+    .get()
+
+fun versionCodeOf(version: String): Int {
+    val match = Regex("""^(0|[1-9]\d*)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$""").matchEntire(version)
+        ?: throw GradleException("version $version is not MAJOR.MINOR.PATCH[-suffix]")
+    val (major, minor, patch) = match.destructured
+    if (minor.toInt() > 99 || patch.toInt() > 99) {
+        throw GradleException("version $version: MINOR and PATCH must be below 100 for versionCode")
+    }
+    return major.toInt() * 10000 + minor.toInt() * 100 + patch.toInt()
+}
+
 android {
     namespace = "io.github.androidimdad.agypocket"
     compileSdk = 35
@@ -20,8 +47,8 @@ android {
         applicationId = "io.github.androidimdad.agypocket"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = versionCodeOf(agyVersion)
+        versionName = agyVersion
     }
 
     buildTypes {
@@ -37,6 +64,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     lint {

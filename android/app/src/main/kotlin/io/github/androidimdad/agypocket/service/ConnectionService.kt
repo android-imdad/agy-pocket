@@ -84,6 +84,8 @@ class ConnectionService : LifecycleService() {
                 if (empty) stopSelf()
             }
         }
+        // At most one automatic update check per 24 h while the service runs.
+        lifecycleScope.launch { graph.updates.runWhileServiceRuns() }
     }
 
     private fun applyWake(decision: ReconnectWakePolicy.Decision) {
