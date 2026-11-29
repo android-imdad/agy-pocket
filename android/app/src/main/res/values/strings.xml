@@ -34,11 +34,15 @@
     <string name="status_stopped">Not connected</string>
     <string name="status_not_connected">Not connected</string>
     <string name="status_connecting">Connecting to %1$s…</string>
-    <string name="status_connected">Connected (%1$s)</string>
+    <string name="status_connected">Connected · %1$s</string>
+    <string name="status_connected_via">Connected via %1$s · %2$s</string>
+    <string name="via_wifi">Wi-Fi</string>
+    <string name="via_ethernet">Ethernet</string>
+    <string name="via_tailscale">Tailscale</string>
     <string name="status_retrying">%1$s. Retrying in %2$d s</string>
     <string name="status_rate_limited">Too many failed attempts. Retrying at %1$s</string>
-    <string name="blocked_revoked">This phone was removed on the Mac. Forget this Mac and pair again.</string>
-    <string name="blocked_auth_failed">The Mac no longer knows this phone. Forget this Mac and pair again.</string>
+    <string name="blocked_revoked">Removed by the Mac</string>
+    <string name="blocked_auth_failed">Removed by the Mac</string>
     <string name="blocked_version">The Mac uses a different protocol version. Update agy-pocket on both sides.</string>
     <string name="blocked_secret">The saved credentials can\'t be read. Forget this Mac and pair again.</string>
     <string name="blocked_other">The Mac refused the connection (%1$s).</string>
@@ -78,8 +82,12 @@
     <string name="banner_battery_action">Allow</string>
     <string name="forget_action">Forget %1$s</string>
     <string name="forget_title">Forget %1$s?</string>
-    <string name="forget_text">This phone stops connecting to the Mac. To remove the phone from the Mac too, revoke it there.</string>
+    <string name="forget_text">This phone stops connecting to the Mac and asks the Mac to remove it. If the Mac can\'t be reached, it keeps this phone listed until you revoke it in its menu.</string>
     <string name="forget_confirm">Forget</string>
+    <string name="forget_done">Forgot %1$s.</string>
+    <string name="forget_done_removed">Forgot %1$s. The Mac removed this phone too.</string>
+    <string name="forget_done_not_told">Forgot %1$s. The Mac wasn\'t reachable, so it lists this phone until you revoke it there.</string>
+    <string name="mac_pair_again">Pair again</string>
 
     <!-- Pairing -->
     <string name="pair_title">Pair a Mac</string>
@@ -117,6 +125,7 @@
     <string name="session_not_running">This session isn\'t running.</string>
     <string name="session_not_connected">Not connected to the Mac</string>
     <string name="session_error_unknown">The Mac no longer has this session.</string>
+    <string name="session_already_answered">Already answered on another device or at the Mac</string>
     <string name="session_error_other">The Mac reported an error: %1$s</string>
     <string name="session_input_hint">Send text and Enter</string>
     <string name="session_send">Send</string>

@@ -36,6 +36,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,9 +64,11 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.androidimdad.agypocket.R
 import io.github.androidimdad.agypocket.appGraph
+import io.github.androidimdad.agypocket.hub.ForgetResult
 import io.github.androidimdad.agypocket.hub.MacView
 import io.github.androidimdad.agypocket.net.LinkStatus
 import io.github.androidimdad.agypocket.ui.linkStatusText
+import io.github.androidimdad.agypocket.ui.offersRepair
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,6 +78,7 @@ fun MacsScreen(onPair: () -> Unit, onOpenMac: (String) -> Unit) {
     val graph = context.appGraph
     val macs by graph.hub.macs.collectAsStateWithLifecycle(initialValue = null)
     val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
     var forgetTarget by remember { mutableStateOf<MacView?>(null) }
 
     var notificationsAllowed by remember { mutableStateOf(notificationsAllowed(context)) }
@@ -97,6 +102,7 @@ fun MacsScreen(onPair: () -> Unit, onOpenMac: (String) -> Unit) {
 
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.macs_title)) }) },
+        snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             val pairLabel = stringResource(R.string.macs_pair)
             ExtendedFloatingActionButton(
@@ -141,7 +147,7 @@ fun MacsScreen(onPair: () -> Unit, onOpenMac: (String) -> Unit) {
                 list == null -> Unit
                 list.isEmpty() -> item(key = "empty") { EmptyMacs() }
                 else -> items(list, key = { it.macId }) { mac ->
-                    MacCard(mac, onClick = { onOpenMac(mac.macId) }, onForget = { forgetTarget = mac })
+                    MacCard(mac, onClick = { onOpenMac(mac.macId) }, onForget = { forgetTarget = mac }, onPairAgain = onPair)
                 }
             }
         }
@@ -155,7 +161,14 @@ fun MacsScreen(onPair: () -> Unit, onOpenMac: (String) -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     forgetTarget = null
-                    scope.launch { graph.hub.forget(mac.macId) }
+                    scope.launch {
+                        val message = when (graph.hub.forget(mac.macId)) {
+                            ForgetResult.REMOVED_ON_MAC -> R.string.forget_done_removed
+                            ForgetResult.ALREADY_REMOVED -> R.string.forget_done
+                            ForgetResult.MAC_NOT_TOLD -> R.string.forget_done_not_told
+                        }
+                        snackbar.showSnackbar(context.getString(message, mac.name))
+                    }
                 }) { Text(stringResource(R.string.forget_confirm)) }
             },
             dismissButton = {
@@ -166,7 +179,7 @@ fun MacsScreen(onPair: () -> Unit, onOpenMac: (String) -> Unit) {
 }
 
 @Composable
-private fun MacCard(mac: MacView, onClick: () -> Unit, onForget: () -> Unit) {
+private fun MacCard(mac: MacView, onClick: () -> Unit, onForget: () -> Unit, onPairAgain: () -> Unit) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             StatusDot(mac.status)
@@ -190,6 +203,9 @@ private fun MacCard(mac: MacView, onClick: () -> Unit, onForget: () -> Unit) {
                         sessions
                     }
                     Text(text, style = MaterialTheme.typography.bodySmall)
+                }
+                if (offersRepair(mac.status)) {
+                    TextButton(onClick = onPairAgain) { Text(stringResource(R.string.mac_pair_again)) }
                 }
             }
             IconButton(onClick = onForget) {

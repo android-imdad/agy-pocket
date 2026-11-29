@@ -64,6 +64,21 @@ sealed interface HubNotice {
     val macId: String
 
     data class ServerError(override val macId: String, val code: String, val message: String?) : HubNotice
+
+    /** An answer arrived after another phone, or the Mac's keyboard, had answered the card. */
+    data class AlreadyAnswered(override val macId: String, val sessionId: String) : HubNotice
+}
+
+/** What became of "Forget" on this phone. */
+enum class ForgetResult {
+    /** The Mac confirmed and no longer lists this phone. */
+    REMOVED_ON_MAC,
+
+    /** The Mac had already removed this phone (revoked, or it no longer knew it). */
+    ALREADY_REMOVED,
+
+    /** The Mac could not be told; it lists this phone until it is revoked there. */
+    MAC_NOT_TOLD,
 }
 
 /**
@@ -242,10 +257,24 @@ class MacHub(
         )
     }
 
-    /** Removes a paired Mac from this phone. The daemon keeps the device until it is revoked there. */
-    suspend fun forget(macId: String) {
+    /**
+     * Removes a paired Mac from this phone. When connected, it first asks the Mac to
+     * forget this phone too (`unpair`); otherwise the Mac keeps the phone until it is
+     * revoked there. The phone forgets the Mac either way.
+     */
+    suspend fun forget(macId: String): ForgetResult {
+        val result = withContext(dispatcher) {
+            val connection = connections[macId]?.connection
+            when {
+                statuses.value[macId] is LinkStatus.Blocked -> ForgetResult.ALREADY_REMOVED
+                connection != null && connection.unpair() -> ForgetResult.REMOVED_ON_MAC
+                else -> ForgetResult.MAC_NOT_TOLD
+            }
+        }
+        val blocked = store.get(macId)?.blockedCode
         store.remove(macId)
         withContext(dispatcher) { dropRuntime(macId) }
+        return if (blocked != null && result == ForgetResult.MAC_NOT_TOLD) ForgetResult.ALREADY_REMOVED else result
     }
 
     // -----------------------------------------------------------------------
@@ -330,6 +359,14 @@ class MacHub(
         subscriptionCounts.keys.filter { it.macId == macId }.map { it.sessionId }
 
     override fun onStatus(macId: String, status: LinkStatus) {
+        if (status is LinkStatus.Blocked) {
+            // Removed by the Mac (or unusable): its sessions and alerts go before the status
+            // says so, so nothing that sees "removed" still finds them.
+            sessionsByMac.update { it - macId }
+            notifiedCards.keys.removeAll { it.macId == macId }
+            pendingAlerts.remove(macId)
+            notifier.cancelAll(macId)
+        }
         statuses.update { it + (macId to status) }
     }
 
@@ -358,7 +395,14 @@ class MacHub(
             is SessionStarted -> {
                 sessionsByMac.update { all -> all + (macId to (all[macId].orEmpty() + (event.session.id to event.session))) }
                 endedSessions.update { it - key }
-                alert(macId, AlertKind.NEW_SESSION, event.session.id, null, replayed)
+                val card = event.session.card
+                if (!event.resumed) {
+                    alert(macId, AlertKind.NEW_SESSION, event.session.id, null, replayed)
+                } else if (card != null && notifiedCards[key] != card.id) {
+                    // Back after a daemon restart with a card still waiting.
+                    notifiedCards[key] = card.id
+                    alert(macId, AlertKind.NEEDS_INPUT, event.session.id, card.id, replayed)
+                }
             }
             is StateChanged -> updateSession(macId, event.sessionId) { it.copy(state = event.state) }
             is CardOpened -> {
@@ -394,6 +438,15 @@ class MacHub(
     }
 
     override fun onServerError(macId: String, error: ErrorMessage) {
+        val sessionId = error.sessionId
+        if (error.code == ErrorCodes.CARD_STALE && sessionId != null) {
+            // Someone else answered first: drop the card from view until the next card event.
+            updateSession(macId, sessionId) { if (it.card?.id == error.cardId) it.copy(card = null) else it }
+            pendingAlerts[macId]?.remove(sessionId to AlertKind.NEEDS_INPUT)
+            notifier.cancelNeedsInput(macId, sessionId)
+            noticeFlow.tryEmit(HubNotice.AlreadyAnswered(macId, sessionId))
+            return
+        }
         noticeFlow.tryEmit(HubNotice.ServerError(macId, error.code, error.message))
     }
 

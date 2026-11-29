@@ -10,9 +10,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.io.File
 
-/** Paired Macs, persisted with DataStore in `files/datastore/macs.json`. One instance per process. */
-class MacStore(context: Context) {
+/**
+ * Paired Macs, persisted with DataStore in `files/datastore/macs.json`. One instance per
+ * file and process. JVM tests pass their own file.
+ */
+class MacStore(produceFile: () -> File) {
+    constructor(context: Context) : this({ context.applicationContext.dataStoreFile("macs.json") })
+
     private val dataStore: DataStore<StoredState> = DataStoreFactory.create(
         serializer = StoredStateSerializer,
         corruptionHandler = ReplaceFileCorruptionHandler { error ->
@@ -20,7 +26,7 @@ class MacStore(context: Context) {
             Log.e(TAG, "Mac store was corrupt and has been reset", error)
             StoredState()
         },
-        produceFile = { context.applicationContext.dataStoreFile("macs.json") },
+        produceFile = produceFile,
     )
 
     val records: Flow<List<MacRecord>> = dataStore.data.map { it.macs }.distinctUntilChanged()

@@ -80,13 +80,19 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
     }
     LaunchedEffect(macId) {
         hub.notices.collect { notice ->
-            if (notice.macId == macId && notice is HubNotice.ServerError) {
-                val text = if (notice.code == ErrorCodes.UNKNOWN_SESSION) {
-                    context.getString(R.string.session_error_unknown)
-                } else {
-                    context.getString(R.string.session_error_other, notice.message ?: notice.code)
+            if (notice.macId != macId) return@collect
+            when (notice) {
+                is HubNotice.ServerError -> {
+                    val text = if (notice.code == ErrorCodes.UNKNOWN_SESSION) {
+                        context.getString(R.string.session_error_unknown)
+                    } else {
+                        context.getString(R.string.session_error_other, notice.message ?: notice.code)
+                    }
+                    snackbar.showSnackbar(text)
                 }
-                snackbar.showSnackbar(text)
+                is HubNotice.AlreadyAnswered -> if (notice.sessionId == sessionId) {
+                    snackbar.showSnackbar(context.getString(R.string.session_already_answered))
+                }
             }
         }
     }
@@ -146,8 +152,9 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
                         PromptCard(
                             card = card,
                             enabled = connected,
-                            onOption = { send(Input.Option(it.index)) },
-                            onWriteIn = { send(Input.Text(it, submit = true)) },
+                            // Answers name their card, so a late one cannot land on the next card.
+                            onOption = { send(Input.Option(it.index, cardId = card.id)) },
+                            onWriteIn = { send(Input.Text(it, submit = true, cardId = card.id)) },
                             modifier = Modifier.heightIn(max = cardMax).padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                     }

@@ -10,6 +10,7 @@ import io.github.androidimdad.agypocket.R
 import io.github.androidimdad.agypocket.net.LinkProblem
 import io.github.androidimdad.agypocket.net.LinkStatus
 import io.github.androidimdad.agypocket.net.MacConnection
+import io.github.androidimdad.agypocket.net.Via
 import io.github.androidimdad.agypocket.protocol.ErrorCodes
 import io.github.androidimdad.agypocket.protocol.SessionState
 import kotlinx.coroutines.delay
@@ -30,7 +31,12 @@ fun rememberNow(): Long {
 fun linkStatusText(status: LinkStatus): String = when (status) {
     LinkStatus.Stopped -> stringResource(R.string.status_stopped)
     is LinkStatus.Connecting -> stringResource(R.string.status_connecting, status.addr.toString())
-    is LinkStatus.Connected -> stringResource(R.string.status_connected, status.addr.toString())
+    is LinkStatus.Connected -> when (status.via) {
+        Via.WIFI -> stringResource(R.string.status_connected_via, stringResource(R.string.via_wifi), status.addr.toString())
+        Via.ETHERNET -> stringResource(R.string.status_connected_via, stringResource(R.string.via_ethernet), status.addr.toString())
+        Via.TAILSCALE -> stringResource(R.string.status_connected_via, stringResource(R.string.via_tailscale), status.addr.toString())
+        Via.NETWORK -> stringResource(R.string.status_connected, status.addr.toString())
+    }
     is LinkStatus.Waiting -> {
         val seconds = ((status.retryAtMillis - rememberNow()) / 1000).coerceAtLeast(0)
         val problem = status.problem?.let { linkProblemText(it) } ?: stringResource(R.string.status_not_connected)
@@ -42,6 +48,9 @@ fun linkStatusText(status: LinkStatus): String = when (status) {
     )
     is LinkStatus.Blocked -> blockedText(status.code)
 }
+
+/** Whether pairing again is the way out of [status]: the Mac removed this phone, or its secret is unreadable. */
+fun offersRepair(status: LinkStatus): Boolean = status is LinkStatus.Blocked && status.code != ErrorCodes.VERSION
 
 @Composable
 fun blockedText(code: String): String = when (code) {
