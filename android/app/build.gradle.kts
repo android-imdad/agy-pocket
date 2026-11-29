@@ -39,6 +39,20 @@ fun versionCodeOf(version: String): Int {
     return major.toInt() * 10000 + minor.toInt() * 100 + patch.toInt()
 }
 
+// ---------------------------------------------------------------------------
+// Release signing comes from the environment only (docs/release.md). Without
+// all four variables, assembleRelease fails with the list of missing names;
+// debug builds, tests and lint do not need them.
+// ---------------------------------------------------------------------------
+val releaseSigningVars = listOf(
+    "ANDROID_KEYSTORE_PATH",
+    "ANDROID_KEYSTORE_PASSWORD",
+    "ANDROID_KEY_ALIAS",
+    "ANDROID_KEY_PASSWORD",
+)
+val releaseSigning: Map<String, String?> =
+    releaseSigningVars.associateWith { providers.environmentVariable(it).orNull?.takeIf(String::isNotEmpty) }
+
 android {
     namespace = "io.github.androidimdad.agypocket"
     compileSdk = 35
@@ -51,9 +65,23 @@ android {
         versionName = agyVersion
     }
 
+    signingConfigs {
+        if (releaseSigning.values.all { it != null }) {
+            create("release") {
+                storeFile = file(releaseSigning.getValue("ANDROID_KEYSTORE_PATH")!!)
+                storePassword = releaseSigning.getValue("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = releaseSigning.getValue("ANDROID_KEY_ALIAS")
+                keyPassword = releaseSigning.getValue("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
@@ -245,4 +273,147 @@ androidComponents {
 
 tasks.named("check") {
     dependsOn(checkBannedDependencies)
+}
+
+// ---------------------------------------------------------------------------
+// Release APK: named agy-pocket-<version>.apk, and only built signed.
+// ---------------------------------------------------------------------------
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.outputs.forEach { output ->
+            val named = output as? com.android.build.api.variant.impl.VariantOutputImpl
+                ?: throw GradleException("cannot rename the release APK with this Android Gradle plugin")
+            named.outputFileName.set("agy-pocket-$agyVersion.apk")
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// R8 serialization check. R8 shrinks and obfuscates the release build, which
+// can break kotlinx.serialization where a serializer is found by reflection
+// (Navigation's typed routes do that). This runs the release build's R8 (the
+// one inside the Android Gradle plugin) with AGP's default rules and
+// proguard-rules.pro over the app's release classes and R8SerializationProbe
+// (src/test), writing JVM class files, then runs the probe on the result.
+// Part of `check`.
+//
+// kotlinx.serialization's own R8 rules are stripped from its jar for this run,
+// so it checks that proguard-rules.pro alone is enough (the APK build has
+// both). Without either set of rules the probe fails. Not the same as the APK:
+// the AndroidX code (Navigation itself) is not in this run, and the result runs
+// on a JVM, not ART.
+// ---------------------------------------------------------------------------
+val r8Tool: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val r8ProbeLibraries: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+    }
+}
+dependencies {
+    r8Tool("com.android.tools.build:builder:${libs.versions.agp.get()}")
+    r8ProbeLibraries(libs.kotlinx.serialization.json)
+}
+
+val r8CheckDir = layout.buildDirectory.dir("r8-serialization-check")
+
+// R8's command line takes jars, not class directories.
+val r8ProbeInput = tasks.register<Zip>("r8ProbeInput") {
+    description = "Puts the release classes and R8SerializationProbe in one jar for R8."
+    from(tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileReleaseKotlin").flatMap { it.destinationDirectory })
+    from(tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileReleaseUnitTestKotlin").flatMap { it.destinationDirectory })
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    archiveFileName.set("input.jar")
+    destinationDirectory.set(r8CheckDir)
+}
+
+val r8ProbeLibrariesJar = tasks.register<Zip>("r8ProbeLibrariesJar") {
+    description = "kotlin-stdlib and kotlinx.serialization in one jar, without kotlinx.serialization's R8 rules."
+    from(r8ProbeLibraries.elements.map { jars -> jars.map { zipTree(it.asFile) } }) {
+        exclude("META-INF/com.android.tools/**/kotlinx-serialization-*", "META-INF/proguard/kotlinx-serialization-*")
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    archiveFileName.set("libraries.jar")
+    destinationDirectory.set(r8CheckDir)
+}
+
+val r8SerializationShrink = tasks.register<JavaExec>("r8SerializationShrink") {
+    description = "Shrinks the release classes and R8SerializationProbe with R8, as JVM class files."
+    dependsOn("extractProguardFiles")
+    val output = r8CheckDir.map { it.file("probe.jar") }
+    val log = r8CheckDir.map { it.file("r8.log") }
+    val input = r8ProbeInput.flatMap { it.archiveFile }
+    val libraries = r8ProbeLibrariesJar.flatMap { it.archiveFile }
+    val bootClasspath = androidComponents.sdkComponents.bootClasspath
+    val javaHome = javaLauncher.map { it.metadata.installationPath.asFile.path }
+    inputs.files(input, libraries, "proguard-rules.pro", "r8-probe-rules.pro")
+    outputs.file(output)
+    classpath = r8Tool
+    mainClass.set("com.android.tools.r8.R8")
+    argumentProviders.add(
+        CommandLineArgumentProvider {
+            val rules = listOf(
+                android.getDefaultProguardFile("proguard-android-optimize.txt"),
+                file("proguard-rules.pro"),
+                file("r8-probe-rules.pro"),
+            )
+            listOf("--classfile", "--release", "--output", output.get().asFile.path, "--lib", javaHome.get()) +
+                bootClasspath.get().flatMap { listOf("--lib", it.asFile.path) } +
+                rules.flatMap { listOf("--pg-conf", it.path) } +
+                listOf(input.get().asFile.path, libraries.get().asFile.path)
+        },
+    )
+    // R8 notes every rule that matches nothing; keep that in a log.
+    isIgnoreExitValue = true
+    doFirst {
+        val stream = log.get().asFile.outputStream()
+        standardOutput = stream
+        errorOutput = stream
+    }
+    doLast {
+        val code = executionResult.get().exitValue
+        if (code != 0) {
+            throw GradleException("R8 failed ($code):\n" + log.get().asFile.readText().takeLast(4000))
+        }
+    }
+}
+
+val r8SerializationCheck = tasks.register<JavaExec>("r8SerializationCheck") {
+    group = "verification"
+    description = "Runs R8SerializationProbe against the R8-shrunk release classes."
+    dependsOn(r8SerializationShrink)
+    classpath = files(r8CheckDir.map { it.file("probe.jar") })
+    mainClass.set("io.github.androidimdad.agypocket.R8SerializationProbe")
+    args(rootProject.file("../protocol/PROTOCOL.md").path)
+}
+
+tasks.named("check") {
+    dependsOn(r8SerializationCheck)
+}
+
+val verifyReleaseSigning = tasks.register("verifyReleaseSigning") {
+    group = "verification"
+    description = "Fails unless the release signing variables are set (docs/release.md)."
+    val missing = releaseSigning.filterValues { it == null }.keys.toList()
+    val keystore = releaseSigning["ANDROID_KEYSTORE_PATH"]
+    doLast {
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "Release builds are signed with a keystore from the environment. Missing: " +
+                    missing.joinToString(", ") + ". See docs/release.md.",
+            )
+        }
+        if (!File(keystore!!).isFile) {
+            throw GradleException("ANDROID_KEYSTORE_PATH does not name a keystore file.")
+        }
+    }
+}
+
+tasks.matching {
+    it.name in setOf("validateSigningRelease", "packageRelease", "signReleaseBundle", "packageReleaseBundle")
+}.configureEach {
+    dependsOn(verifyReleaseSigning)
 }
