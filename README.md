@@ -50,7 +50,39 @@ On the phone (Android 10 or later), download `agy-pocket-X.Y.Z.apk` and open
 it. The first time, Android asks you to allow installs from your browser or
 file manager; allow it, then install.
 
-To check the downloads, see [Verifying the artifacts](docs/release.md#verifying-the-artifacts).
+## Verify your download
+
+The release has a SHA-256 checksum for each file. In the folder that holds
+the downloads and `SHA256SUMS.txt`:
+
+```sh
+shasum -a 256 -c SHA256SUMS.txt
+```
+
+The APK is signed with the agy-pocket release key. The SHA-256 fingerprint of
+its certificate is:
+
+```
+68:D8:30:E9:5A:7B:C6:D1:9D:6F:C6:62:6F:27:08:AE:C9:E2:32:DC:DE:D8:5D:71:A0:D1:73:8B:09:9D:94:C5
+```
+
+`apksigner` (in the Android SDK's build-tools) prints it in lower case without
+the colons. Compare its "SHA-256 digest" line:
+
+```sh
+apksigner verify --print-certs agy-pocket-X.Y.Z.apk
+# Signer #1 certificate SHA-256 digest: 68d830e95a7bc6d19d6fc6626f2708aec9e232dcded85d71a0d1738b099d94c5
+```
+
+On the Mac, once the app is in Applications:
+
+```sh
+spctl -a -vv /Applications/agy-pocket.app
+```
+
+It should say `accepted` and `source=Notarized Developer ID`. The checks for
+the disk image itself are in
+[docs/release.md](docs/release.md#verifying-the-artifacts).
 
 ## First run
 
@@ -87,12 +119,14 @@ Some phones stop background apps aggressively. If prompts arrive late, see
 - agy talks to Google exactly as it does without agy-pocket. agy-pocket runs
   it unmodified: no added flags, settings or hooks, and the same environment.
 - agy-pocket on the Mac talks only to the phones you paired, which connect to
-  it, plus one update check a day. That check is an HTTPS request to
-  `api.github.com` for the latest release, and the only thing it says about
-  you is the app's version, in its `User-Agent`. Turn it off with
-  `Check for updates automatically` in the menu.
+  it, plus one update check a day: an HTTPS request to `api.github.com` for
+  the latest release. GitHub sees your IP address, as with any web request.
+  The only data agy-pocket adds is its version, in the `User-Agent` header.
+  Turn it off with `Check for updates automatically` in the menu.
 - The phone talks to your Macs, and to `api.github.com` for its own update
-  check. Turn that off in the Macs screen's menu.
+  check, which works the same way: GitHub sees the phone's IP address, and
+  the only data agy-pocket adds is its version in the `User-Agent`. Turn it
+  off in the Macs screen's menu.
 
 There is no account, cloud relay, telemetry or analytics. Neither app
 downloads or installs an update: they tell you a new release exists and open

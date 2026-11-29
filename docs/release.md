@@ -93,6 +93,17 @@ are the same value. `ANDROID_KEY_ALIAS` is `agy-pocket`. Every later release
 must be signed with this key: Android only installs an update signed with the
 same key as the installed app.
 
+The README's "Verify your download" section publishes the SHA-256 fingerprint
+of this key's certificate, so that people can check the APK. It must match
+the keystore. Print the keystore's fingerprint with
+
+```sh
+keytool -list -v -keystore agy-pocket-release.jks -alias agy-pocket
+```
+
+and compare the `SHA256:` line under "Certificate fingerprints" with the
+README.
+
 ### Setting the secrets with `gh`
 
 `gh secret set NAME` reads the value from standard input. Feed it from a file
@@ -179,8 +190,9 @@ hdiutil detach /Volumes/agy-pocket
 apksigner verify --verbose --print-certs agy-pocket-X.Y.Z.apk
 ```
 
-`spctl` should say `accepted` and `source=Notarized Developer ID`. The APK's
-"certificate SHA-256 digest" must be the same in every release.
+`spctl` should say `accepted` and `source=Notarized Developer ID`. In every release,
+the APK's "certificate SHA-256 digest" must equal the fingerprint in the
+README, which writes it in upper case with colons.
 
 ## Building a release locally
 
