@@ -5,6 +5,7 @@
 /android/.gradle/
 /android/**/build/
 /android/local.properties
+/android/.kotlin/
 /android/.idea/
 *.iml
 
