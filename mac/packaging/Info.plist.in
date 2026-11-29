@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  agy-pocket.app's Info.plist. build-app.sh fills in:
+    @VERSION@        the version from mac/Cargo.toml, e.g. 0.1.0 or 0.2.0-rc.1
+    @BUILD_VERSION@  its MAJOR.MINOR.PATCH part (CFBundleVersion must be numeric)
+    @MIN_MACOS@      the oldest macOS the x86_64 slice is built for
+-->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>agy-pocket</string>
+	<key>CFBundleExecutable</key>
+	<string>agy-pocket</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.androidimdad.agypocket</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>agy-pocket</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@VERSION@</string>
+	<key>CFBundleVersion</key>
+	<string>@BUILD_VERSION@</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.developer-tools</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>@MIN_MACOS@</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>Copyright © 2026 agy-pocket contributors. MIT License.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>agy-pocket accepts connections from the phones you paired with this Mac, on your local network or Tailscale.</string>
+</dict>
+</plist>
