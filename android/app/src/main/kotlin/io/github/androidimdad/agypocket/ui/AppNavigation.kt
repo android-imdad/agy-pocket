@@ -12,7 +12,8 @@ import io.github.androidimdad.agypocket.ui.session.SessionScreen
 import io.github.androidimdad.agypocket.ui.sessions.SessionsScreen
 import kotlinx.serialization.Serializable
 
-data class SessionTarget(val macId: String, val sessionId: String)
+/** Where a notification tap leads: a session, or a Mac's sessions when [sessionId] is null. */
+data class SessionTarget(val macId: String, val sessionId: String?)
 
 @Serializable
 data object MacsRoute
@@ -37,7 +38,7 @@ fun AppNavigation(openTarget: SessionTarget?, onTargetHandled: () -> Unit) {
             popUpTo<MacsRoute>()
             launchSingleTop = true
         }
-        nav.navigate(SessionRoute(target.macId, target.sessionId)) { launchSingleTop = true }
+        target.sessionId?.let { nav.navigate(SessionRoute(target.macId, it)) { launchSingleTop = true } }
         onTargetHandled()
     }
 

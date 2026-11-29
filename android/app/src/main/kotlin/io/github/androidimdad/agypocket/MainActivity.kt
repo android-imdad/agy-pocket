@@ -2,14 +2,16 @@ package io.github.androidimdad.agypocket
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import io.github.androidimdad.agypocket.hub.AlertKeys
+import io.github.androidimdad.agypocket.hub.AlertTarget
 import io.github.androidimdad.agypocket.service.ConnectionService
 import io.github.androidimdad.agypocket.ui.AppNavigation
 import io.github.androidimdad.agypocket.ui.SessionTarget
@@ -24,7 +26,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) openTarget.value = parseTarget(intent)
+        if (savedInstanceState == null) openTarget.value = parseTarget(intent)?.also(::tapped)
         setContent {
             val target by openTarget.collectAsStateWithLifecycle()
             AgyPocketTheme {
@@ -36,7 +38,15 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        parseTarget(intent)?.let { openTarget.value = it }
+        parseTarget(intent)?.let {
+            tapped(it)
+            openTarget.value = it
+        }
+    }
+
+    /** A notification tap removed its alert: bring that Mac's group summary up to date. */
+    private fun tapped(target: SessionTarget) {
+        appGraph.notifier.reconcile(target.macId)
     }
 
     override fun onStart() {
@@ -48,26 +58,34 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ACTION_OPEN_SESSION = "io.github.androidimdad.agypocket.action.OPEN_SESSION"
+        const val ACTION_OPEN_MAC = "io.github.androidimdad.agypocket.action.OPEN_MAC"
         const val EXTRA_MAC_ID = "io.github.androidimdad.agypocket.extra.MAC_ID"
         const val EXTRA_SESSION_ID = "io.github.androidimdad.agypocket.extra.SESSION_ID"
 
-        /** Intent that opens one session; the data URI keeps PendingIntents for different sessions distinct. */
-        fun sessionIntent(context: Context, macId: String, sessionId: String): Intent =
-            Intent(context, MainActivity::class.java)
-                .setAction(ACTION_OPEN_SESSION)
-                .setData(
-                    Uri.Builder().scheme("agypocket-app").authority("session")
-                        .appendPath(macId).appendPath(sessionId).build(),
-                )
-                .putExtra(EXTRA_MAC_ID, macId)
-                .putExtra(EXTRA_SESSION_ID, sessionId)
+        /**
+         * Intent for a notification tap. The data URI (see [AlertKeys.dataUri]) keeps
+         * PendingIntents for different targets distinct, on top of their request codes.
+         */
+        fun intentFor(context: Context, target: AlertTarget): Intent {
+            val intent = Intent(context, MainActivity::class.java)
+                .setData(AlertKeys.dataUri(target).toUri())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            return when (target) {
+                is AlertTarget.Session -> intent.setAction(ACTION_OPEN_SESSION)
+                    .putExtra(EXTRA_MAC_ID, target.macId)
+                    .putExtra(EXTRA_SESSION_ID, target.sessionId)
+                is AlertTarget.MacSessions -> intent.setAction(ACTION_OPEN_MAC)
+                    .putExtra(EXTRA_MAC_ID, target.macId)
+            }
+        }
 
         private fun parseTarget(intent: Intent?): SessionTarget? {
-            if (intent?.action != ACTION_OPEN_SESSION) return null
-            val macId = intent.getStringExtra(EXTRA_MAC_ID) ?: return null
-            val sessionId = intent.getStringExtra(EXTRA_SESSION_ID) ?: return null
-            return SessionTarget(macId, sessionId)
+            val macId = intent?.getStringExtra(EXTRA_MAC_ID) ?: return null
+            return when (intent.action) {
+                ACTION_OPEN_SESSION -> SessionTarget(macId, intent.getStringExtra(EXTRA_SESSION_ID) ?: return null)
+                ACTION_OPEN_MAC -> SessionTarget(macId, null)
+                else -> null
+            }
         }
     }
 }
