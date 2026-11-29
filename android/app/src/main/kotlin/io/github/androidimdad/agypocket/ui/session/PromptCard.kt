@@ -1,12 +1,19 @@
 package io.github.androidimdad.agypocket.ui.session
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -17,29 +24,40 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.androidimdad.agypocket.R
 import io.github.androidimdad.agypocket.protocol.Card
 import io.github.androidimdad.agypocket.protocol.CardKind
 import io.github.androidimdad.agypocket.protocol.CardOption
 
+private val OptionShape = RoundedCornerShape(16.dp)
+
 /**
- * The open prompt card: title, question, summary, collapsible detail rows, one button per option
- * (agy's highlighted option is filled), and a write-in field when the card has one.
+ * The open prompt card: title and question with a details toggle, the summary, one button
+ * per option (agy's highlighted option is filled), and a write-in field when the card has
+ * one.
+ *
+ * It is compact so every option of a long command card fits on a small phone: option
+ * labels are clamped to [PromptLayout.OPTION_MAX_LINES] lines with an ellipsis, and the
+ * full text shows with "Show details" (all options) or a long press (that option).
  */
 @Composable
 fun PromptCard(
@@ -50,16 +68,38 @@ fun PromptCard(
     modifier: Modifier = Modifier,
 ) {
     var showDetail by rememberSaveable(card.id) { mutableStateOf(false) }
+    var expandedOption by rememberSaveable(card.id) { mutableStateOf<Int?>(null) }
     var answer by rememberSaveable(card.id) { mutableStateOf("") }
+    // What the clamping cut off; the toggle also shows for cards without detail rows.
+    var clamped by remember(card.id) { mutableStateOf(emptySet<String>()) }
+    fun reportClamp(key: String, overflow: Boolean) {
+        if (overflow != key in clamped) clamped = if (overflow) clamped + key else clamped - key
+    }
 
     ElevatedCard(modifier = modifier.fillMaxWidth()) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(card.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            if (card.question.isNotBlank()) {
-                Text(card.question, style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(card.title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    if (card.question.isNotBlank()) {
+                        Text(card.question, style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                if (PromptLayout.showsDetailsToggle(card, clamped.isNotEmpty())) {
+                    TextButton(
+                        onClick = { showDetail = !showDetail },
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                    ) {
+                        Icon(
+                            if (showDetail) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                            contentDescription = null,
+                        )
+                        Text(stringResource(if (showDetail) R.string.card_hide_detail else R.string.card_show_detail))
+                    }
+                }
             }
             // The summary names what is being approved: the command, the file, the folder.
             val summary = card.summary?.takeIf { it.isNotBlank() && it != card.question }
@@ -67,43 +107,32 @@ fun PromptCard(
                 val code = card.kind == CardKind.COMMAND || card.kind == CardKind.FILE || card.kind == CardKind.TRUST
                 Text(
                     summary,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     fontFamily = if (code) FontFamily.Monospace else null,
+                    maxLines = if (showDetail) Int.MAX_VALUE else PromptLayout.SUMMARY_MAX_LINES,
+                    overflow = TextOverflow.Ellipsis,
+                    // Measured only while clamped, so expanding does not hide the toggle.
+                    onTextLayout = { if (!showDetail) reportClamp("summary", it.hasVisualOverflow) },
                 )
             }
-            if (card.detail.isNotEmpty()) {
-                TextButton(onClick = { showDetail = !showDetail }) {
-                    Icon(
-                        if (showDetail) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                        contentDescription = null,
-                    )
-                    Text(
-                        if (showDetail) {
-                            stringResource(R.string.card_hide_detail)
-                        } else {
-                            pluralStringResource(R.plurals.card_show_detail, card.detail.size, card.detail.size)
-                        },
-                    )
-                }
-                if (showDetail) {
-                    Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                        card.detail.forEach { row ->
-                            Text(row, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, softWrap = false)
-                        }
+            if (showDetail && card.detail.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    card.detail.forEach { row ->
+                        Text(row, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, softWrap = false)
                     }
                 }
             }
             card.options.forEach { option ->
                 val label = if (card.kind == CardKind.TRUST) option.label else "${option.index}. ${option.label}"
-                if (option.highlighted) {
-                    Button(onClick = { onOption(option) }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-                        Text(label)
-                    }
-                } else {
-                    OutlinedButton(onClick = { onOption(option) }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-                        Text(label)
-                    }
-                }
+                OptionButton(
+                    label = label,
+                    highlighted = option.highlighted,
+                    expanded = showDetail || expandedOption == option.index,
+                    enabled = enabled,
+                    onClick = { onOption(option) },
+                    onLongClick = { expandedOption = if (expandedOption == option.index) null else option.index },
+                    onClamped = { reportClamp("option ${option.index}", it) },
+                )
             }
             if (card.answerOpen) {
                 Text(
@@ -135,6 +164,62 @@ fun PromptCard(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * One option: filled when agy highlights it, outlined otherwise. At least 48 dp tall (the
+ * touch target), label clamped to two lines unless [expanded]. A long press shows the full
+ * label.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun OptionButton(
+    label: String,
+    highlighted: Boolean,
+    expanded: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onClamped: (Boolean) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val container = when {
+        !highlighted -> scheme.surface.copy(alpha = 0f)
+        enabled -> scheme.primary
+        else -> scheme.onSurface.copy(alpha = 0.12f)
+    }
+    val content = when {
+        !enabled -> scheme.onSurface.copy(alpha = 0.38f)
+        highlighted -> scheme.onPrimary
+        else -> scheme.primary
+    }
+    val border = if (highlighted) null else BorderStroke(1.dp, if (enabled) scheme.outline else scheme.onSurface.copy(alpha = 0.12f))
+    Surface(
+        shape = OptionShape,
+        color = container,
+        contentColor = content,
+        border = border,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(OptionShape)
+            .combinedClickable(
+                enabled = enabled,
+                role = Role.Button,
+                onLongClickLabel = stringResource(R.string.card_option_full_text),
+                onLongClick = onLongClick,
+                onClick = onClick,
+            ),
+    ) {
+        Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 4.dp), contentAlignment = Alignment.CenterStart) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = PromptLayout.optionMaxLines(expanded),
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { if (!expanded) onClamped(it.hasVisualOverflow) },
+            )
         }
     }
 }

@@ -2,6 +2,7 @@ package io.github.androidimdad.agypocket.ui.session
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -135,18 +136,28 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
             if (session == null && (ended || connected)) {
                 InfoBar(stringResource(if (ended) R.string.session_ended else R.string.session_not_running))
             }
-            session?.card?.let { card ->
-                PromptCard(
-                    card = card,
-                    enabled = connected,
-                    onOption = { send(Input.Option(it.index)) },
-                    onWriteIn = { send(Input.Text(it, submit = true)) },
-                    modifier = Modifier.padding(8.dp).heightIn(max = 340.dp),
-                )
+            val card = session?.card
+            // The card gets priority over the mirror: up to CARD_SHARE of the height they
+            // share, the mirror takes the rest.
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val cardMax = maxHeight * PromptLayout.CARD_SHARE
+                Column(Modifier.fillMaxSize()) {
+                    if (card != null) {
+                        PromptCard(
+                            card = card,
+                            enabled = connected,
+                            onOption = { send(Input.Option(it.index)) },
+                            onWriteIn = { send(Input.Text(it, submit = true)) },
+                            modifier = Modifier.heightIn(max = cardMax).padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                    TerminalView(screen, Modifier.weight(1f).fillMaxWidth())
+                }
             }
-            TerminalView(screen, Modifier.weight(1f).fillMaxWidth())
             KeysBar(enabled = canType, onKey = { send(Input.KeyPress(it)) })
-            TextInputRow(enabled = canType, onSend = { send(Input.Text(it, submit = true)) })
+            if (PromptLayout.showsTextRow(card)) {
+                TextInputRow(enabled = canType, onSend = { send(Input.Text(it, submit = true)) })
+            }
         }
     }
 }

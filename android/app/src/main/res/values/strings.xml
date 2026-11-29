@@ -122,10 +122,8 @@
     <string name="session_send">Send</string>
     <string name="terminal_waiting">Waiting for the screen…</string>
     <string name="card_hide_detail">Hide details</string>
-    <plurals name="card_show_detail">
-        <item quantity="one">Show details (%d line)</item>
-        <item quantity="other">Show details (%d lines)</item>
-    </plurals>
+    <string name="card_show_detail">Show details</string>
+    <string name="card_option_full_text">Show full text</string>
     <string name="card_answer_open">Answer box open on the Mac: %1$s</string>
     <string name="card_write_in_label">Your answer</string>
     <string name="card_write_in_send">Send answer</string>
