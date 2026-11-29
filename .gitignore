@@ -11,3 +11,17 @@
 
 # macOS
 .DS_Store
+
+# Signing material and local signing settings: never commit these.
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+*.cer
+*.certSigningRequest
+signing.env
+*.signing.env
+.env
+.env.*
+keystore.properties
