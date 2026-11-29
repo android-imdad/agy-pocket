@@ -1,6 +1,7 @@
 //! agy-pocket core: everything the helper does that can be tested without a
 //! terminal, a socket or a GUI.
 
+pub mod addrs;
 pub mod card;
 pub mod classify;
 pub mod emulator;
