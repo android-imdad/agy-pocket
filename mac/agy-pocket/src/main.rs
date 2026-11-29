@@ -6,6 +6,7 @@ use std::net::SocketAddrV4;
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 
+use agy_pocket::bundle;
 use agy_pocket::daemon::{self, Options};
 use agy_pocket::state;
 use agy_pocket::wrapper::{self, RunOptions};
@@ -15,6 +16,7 @@ use agy_pocket_core::shell;
 const USAGE: &str = "usage:
   agy-pocket run [--socket PATH] [--agy PATH] [--no-caffeinate] [--headless [--size COLSxROWS]] -- [agy args...]
   agy-pocket app [--dir DIR]                     menu-bar app with the daemon
+                                                 (opening agy-pocket.app runs this)
   agy-pocket daemon [--dir DIR] [--port N] [--bind ADDR]   daemon without the menu bar
   agy-pocket pair [--dir DIR]                    print a pairing code (QR + text)
   agy-pocket status [--dir DIR]
@@ -23,6 +25,9 @@ const USAGE: &str = "usage:
 
 Options may come before or after DEVICE_ID. For run, agy's own arguments go
 after -- and are passed on unchanged.
+
+The menu-bar app checks GitHub for a newer release once a day (menu: Check for
+updates automatically). No other subcommand connects out.
 
 testing only (for a second test \"Mac\" on the same machine):
   agy-pocket daemon ... [--name NAME] [--advertise IP:PORT,...]
@@ -199,6 +204,15 @@ fn control(dir: &std::path::Path, msg: &LocalMsg) -> Result<LocalMsg, String> {
 
 fn main() {
     let mut args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    // Opened as agy-pocket.app (Finder, `open`, the login item): the menu bar.
+    let as_app = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.canonicalize().ok())
+        .is_some_and(|exe| bundle::launched_as_app(&exe, &args));
+    if as_app {
+        args.clear();
+        args.push("app".into());
+    }
     if args.is_empty() {
         std::process::exit(usage());
     }
@@ -233,7 +247,7 @@ fn main() {
         },
         "app" => match Flags::parse(args, &APP) {
             #[cfg(target_os = "macos")]
-            Ok(f) => agy_pocket::tray::run_app(f.dir()),
+            Ok(f) => agy_pocket::tray::run_app(f.dir(), as_app),
             #[cfg(not(target_os = "macos"))]
             Ok(_) => {
                 eprintln!("agy-pocket: the menu-bar app needs macOS; use `agy-pocket daemon`");
@@ -365,6 +379,10 @@ fn main() {
                 let result = if cmd == "install-shell" {
                     std::env::current_exe()
                         .and_then(|e| e.canonicalize())
+                        .and_then(|exe| {
+                            let read_only = bundle::is_read_only(&exe);
+                            bundle::shell_target(&exe, read_only).map_err(std::io::Error::other)
+                        })
                         .and_then(|exe| shell::install(&rc, &exe))
                 } else {
                     shell::remove(&rc)

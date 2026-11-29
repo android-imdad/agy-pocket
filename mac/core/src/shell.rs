@@ -66,6 +66,13 @@ pub fn is_installed(rc: &Path) -> bool {
         .unwrap_or(false)
 }
 
+/// Whether the block is installed and runs `exe` (not another copy).
+pub fn is_installed_for(rc: &Path, exe: &Path) -> bool {
+    fs::read_to_string(rc)
+        .map(|t| t.contains(&block(exe)))
+        .unwrap_or(false)
+}
+
 /// Copy `rc` to `<rc>.agy-pocket.bak` unless a backup already exists.
 fn backup_once(rc: &Path) -> io::Result<()> {
     let bak = backup_path(rc);
@@ -177,6 +184,53 @@ mod tests {
         fs::write(&rc2, format!("a\n{}b\n", block(Path::new("/old")))).unwrap();
         assert!(remove(&rc2).unwrap());
         assert_eq!(fs::read_to_string(&rc2).unwrap(), "a\nb\n");
+    }
+
+    /// The installed function, run by a real zsh: it calls the binary inside
+    /// the app bundle, passes arguments unchanged, and runs the real agy
+    /// once the bundle is gone.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn the_function_runs_the_bundle_binary_and_falls_back_to_agy() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let script = |path: &Path, tag: &str| {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(
+                path,
+                format!("#!/bin/sh\necho {tag}\nprintf '%s\\n' \"$@\"\n"),
+            )
+            .unwrap();
+            fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        let exe = dir
+            .path()
+            .join("Applications/agy-pocket.app/Contents/MacOS/agy-pocket");
+        script(&exe, "wrapper");
+        script(&dir.path().join("bin/agy"), "real agy");
+        let rc = dir.path().join(".zshrc");
+        assert!(install(&rc, &exe).unwrap());
+        assert!(is_installed_for(&rc, &exe));
+        assert!(!is_installed_for(&rc, Path::new("/opt/other/agy-pocket")));
+        let run = || {
+            let out = std::process::Command::new("/bin/zsh")
+                // -f: no startup files, so the real ~/.zshrc is never read.
+                .args(["-f", "-c", "source \"$RC\" && agy one 'two three' --flag"])
+                .env_clear()
+                .env("HOME", dir.path())
+                .env("RC", &rc)
+                .env(
+                    "PATH",
+                    format!("{}:/usr/bin:/bin", dir.path().join("bin").display()),
+                )
+                .output()
+                .unwrap();
+            assert!(out.status.success(), "{out:?}");
+            String::from_utf8(out.stdout).unwrap()
+        };
+        assert_eq!(run(), "wrapper\nrun\n--\none\ntwo three\n--flag\n");
+        fs::remove_file(&exe).unwrap();
+        assert_eq!(run(), "real agy\none\ntwo three\n--flag\n");
     }
 
     #[test]

@@ -3,26 +3,37 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use agy_pocket_core::protocol::SessionState;
 use agy_pocket_core::shell;
+use agy_pocket_core::update::{self, CheckResult, Poll, Release, Schedule, Version};
+use objc2::MainThreadMarker;
 use tao::dpi::LogicalSize;
 use tao::event::{Event, StartCause, WindowEvent};
-use tao::event_loop::{ControlFlow, EventLoopBuilder};
+use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy};
 use tao::platform::macos::{ActivationPolicy, EventLoopExtMacOS};
 use tao::window::{Window, WindowBuilder};
-use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
+use tray_icon::menu::{
+    CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu,
+};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 use wry::{WebView, WebViewBuilder};
 
+use crate::bundle;
 use crate::daemon::{self, Handle, Options};
+use crate::macos::{self, LoginItem};
+use crate::state::Config;
+use crate::update_check;
 
 #[derive(Debug)]
 enum UserEvent {
     Refresh,
     Menu(MenuId),
     CopyPayload,
+    UpdateChecked { manual: bool, result: CheckResult },
 }
 
 #[derive(Default)]
@@ -30,8 +41,92 @@ struct MenuIds {
     pair: Option<MenuId>,
     install: Option<MenuId>,
     remove: Option<MenuId>,
+    login_item: Option<MenuId>,
+    auto_update: Option<MenuId>,
+    check_now: Option<MenuId>,
+    update_page: Option<MenuId>,
     quit: Option<MenuId>,
     revoke: HashMap<MenuId, String>,
+}
+
+/// The running binary and what can be installed from it.
+struct Install {
+    /// Where the shell integration points, or why it can't point here.
+    shell: Result<PathBuf, &'static str>,
+    /// Whether "Open at login" can work, or why not.
+    login: Result<(), &'static str>,
+}
+
+impl Install {
+    fn detect() -> Install {
+        match std::env::current_exe().and_then(|p| p.canonicalize()) {
+            Ok(exe) => {
+                let read_only = bundle::is_read_only(&exe);
+                Install {
+                    shell: bundle::shell_target(&exe, read_only),
+                    login: bundle::login_item_support(&exe, read_only, bundle::macos_major()),
+                }
+            }
+            Err(_) => Install {
+                shell: Err("can't find the agy-pocket binary"),
+                login: Err("can't find the agy-pocket binary"),
+            },
+        }
+    }
+}
+
+/// The update check, shared by the menu and the background checker.
+struct Updates {
+    auto: AtomicBool,
+    schedule: Mutex<Schedule>,
+    /// Held while a check runs: one at a time.
+    running: Mutex<()>,
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Run one check and post the result. An automatic check that is no longer
+/// due once it gets its turn (a manual one just ran) is skipped.
+fn run_check(updates: &Updates, proxy: &EventLoopProxy<UserEvent>, manual: bool) {
+    let _one = lock(&updates.running);
+    if !manual
+        && lock(&updates.schedule).poll(updates.auto.load(Ordering::Relaxed), daemon::now_ms())
+            != Poll::CheckNow
+    {
+        return;
+    }
+    let result = update_check::check();
+    lock(&updates.schedule).checked(daemon::now_ms(), &result);
+    if let CheckResult::Failed(why) = &result {
+        eprintln!("agy-pocket: update check: {why}");
+    }
+    let _ = proxy.send_event(UserEvent::UpdateChecked { manual, result });
+}
+
+fn start_update_checker(updates: Arc<Updates>, proxy: EventLoopProxy<UserEvent>) {
+    let spawned = std::thread::Builder::new()
+        .name("update-check".into())
+        .spawn(move || loop {
+            let poll = lock(&updates.schedule)
+                .poll(updates.auto.load(Ordering::Relaxed), daemon::now_ms());
+            match poll {
+                Poll::CheckNow => run_check(&updates, &proxy, false),
+                Poll::Wait(ms) => std::thread::sleep(Duration::from_millis(ms)),
+            }
+        });
+    if let Err(e) = spawned {
+        eprintln!("agy-pocket: update checker: {e}");
+    }
+}
+
+/// What the menu shows besides the daemon's state.
+struct MenuExtras<'a> {
+    install: &'a Install,
+    login_item: Option<LoginItem>,
+    auto_update: bool,
+    available: Option<&'a Release>,
 }
 
 fn zshrc() -> PathBuf {
@@ -76,7 +171,7 @@ fn icon() -> Icon {
     Icon::from_rgba(rgba, w, h).expect("valid icon")
 }
 
-fn build_menu(handle: &Handle, ids: &mut MenuIds) -> Menu {
+fn build_menu(handle: &Handle, extras: &MenuExtras<'_>, ids: &mut MenuIds) -> Menu {
     *ids = MenuIds::default();
     let menu = Menu::new();
     let sessions = handle.sessions();
@@ -90,6 +185,11 @@ fn build_menu(handle: &Handle, ids: &mut MenuIds) -> Menu {
         if devices.len() == 1 { "" } else { "s" }
     );
     let _ = menu.append(&MenuItem::new(status, false, None));
+    if let Some(r) = extras.available {
+        let item = MenuItem::new(update::available_label(r), true, None);
+        ids.update_page = Some(item.id().clone());
+        let _ = menu.append(&item);
+    }
     let _ = menu.append(&PredefinedMenuItem::separator());
 
     let sess = Submenu::new(format!("Sessions ({})", sessions.len()), true);
@@ -130,12 +230,45 @@ fn build_menu(handle: &Handle, ids: &mut MenuIds) -> Menu {
     let _ = menu.append(&PredefinedMenuItem::separator());
 
     let installed = shell::is_installed(&zshrc());
-    let install = MenuItem::new("Install shell integration", !installed, None);
+    let install = match &extras.install.shell {
+        Err(why) => MenuItem::new(format!("Install shell integration ({why})"), false, None),
+        // Installed from another copy, for example a build from source.
+        Ok(exe) if installed && !shell::is_installed_for(&zshrc(), exe) => {
+            MenuItem::new("Update shell integration to this copy", true, None)
+        }
+        Ok(_) => MenuItem::new("Install shell integration", !installed, None),
+    };
     let remove = MenuItem::new("Remove shell integration", installed, None);
     ids.install = Some(install.id().clone());
     ids.remove = Some(remove.id().clone());
     let _ = menu.append(&install);
     let _ = menu.append(&remove);
+    let login = match (extras.install.login, extras.login_item) {
+        (Err(why), _) => CheckMenuItem::new(format!("Open at login ({why})"), false, false, None),
+        (Ok(()), Some(LoginItem::On)) => CheckMenuItem::new("Open at login", true, true, None),
+        (Ok(()), Some(LoginItem::NeedsApproval)) => CheckMenuItem::new(
+            "Open at login (allow it in System Settings)",
+            true,
+            false,
+            None,
+        ),
+        (Ok(()), _) => CheckMenuItem::new("Open at login", true, false, None),
+    };
+    ids.login_item = Some(login.id().clone());
+    let _ = menu.append(&login);
+    let _ = menu.append(&PredefinedMenuItem::separator());
+
+    let auto = CheckMenuItem::new(
+        "Check for updates automatically",
+        true,
+        extras.auto_update,
+        None,
+    );
+    ids.auto_update = Some(auto.id().clone());
+    let _ = menu.append(&auto);
+    let now = MenuItem::new("Check for updates now", true, None);
+    ids.check_now = Some(now.id().clone());
+    let _ = menu.append(&now);
     let _ = menu.append(&PredefinedMenuItem::separator());
 
     let quit = MenuItem::new("Quit agy-pocket", true, None);
@@ -213,25 +346,42 @@ struct PairWindow {
     uri: String,
 }
 
-/// Run the menu-bar app. Only returns on a startup error.
-pub fn run_app(dir: PathBuf) -> i32 {
+/// Report a startup error. Started from Finder or at login there is no
+/// terminal to print to, so `gui` also shows an alert.
+fn startup_error(gui: bool, message: &str) -> i32 {
+    eprintln!("agy-pocket: {message}");
+    if gui {
+        if let Some(mtm) = MainThreadMarker::new() {
+            macos::alert(mtm, "agy-pocket couldn't start", message, &["Quit"]);
+        }
+    }
+    1
+}
+
+/// Run the menu-bar app. Only returns on a startup error. `gui_errors`:
+/// started as an app (no terminal), so startup errors also show an alert.
+pub fn run_app(dir: PathBuf, gui_errors: bool) -> i32 {
     let rt = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
     {
         Ok(rt) => rt,
-        Err(e) => {
-            eprintln!("agy-pocket: {e}");
-            return 1;
-        }
+        Err(e) => return startup_error(gui_errors, &e.to_string()),
     };
-    let handle = match rt.block_on(daemon::start(Options::new(dir))) {
+    let handle = match rt.block_on(daemon::start(Options::new(dir.clone()))) {
         Ok(h) => h,
         Err(e) => {
-            eprintln!("agy-pocket: {e}");
-            return 1;
+            let message = if e.kind() == std::io::ErrorKind::AddrInUse {
+                format!("{e}. Is agy-pocket already running? Quit the other copy first.")
+            } else {
+                e.to_string()
+            };
+            return startup_error(gui_errors, &message);
         }
     };
+    let config = Config::load_or_create(&dir).unwrap_or_default();
+    let install = Install::detect();
+    let current = Version::current();
 
     let mut event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     event_loop.set_activation_policy(ActivationPolicy::Accessory);
@@ -248,19 +398,31 @@ pub fn run_app(dir: PathBuf) -> i32 {
             let _ = proxy.send_event(UserEvent::Menu(e.id));
         })));
     }
+    let updates = Arc::new(Updates {
+        auto: AtomicBool::new(config.check_updates),
+        schedule: Mutex::new(Schedule::new(daemon::now_ms())),
+        running: Mutex::new(()),
+    });
+    start_update_checker(updates.clone(), proxy.clone());
 
     let mut tray: Option<TrayIcon> = None;
     let mut ids = MenuIds::default();
     let mut pair_window: Option<PairWindow> = None;
+    let mut available: Option<Release> = None;
 
     event_loop.run(move |event, target, control_flow| {
         *control_flow = ControlFlow::Wait;
         let _keep_runtime = &rt;
         match event {
             Event::NewEvents(StartCause::Init) => {
-                let menu = build_menu(&handle, &mut ids);
                 tray = TrayIconBuilder::new()
-                    .with_menu(Box::new(menu))
+                    .with_menu(Box::new(make_menu(
+                        &handle,
+                        &install,
+                        &updates,
+                        &mut ids,
+                        available.as_ref(),
+                    )))
                     .with_icon_templated(icon())
                     .with_tooltip("agy-pocket")
                     .build()
@@ -268,12 +430,49 @@ pub fn run_app(dir: PathBuf) -> i32 {
             }
             Event::UserEvent(UserEvent::Refresh) => {
                 if let Some(t) = &tray {
-                    t.set_menu(Some(Box::new(build_menu(&handle, &mut ids))));
+                    t.set_menu(Some(Box::new(make_menu(
+                        &handle,
+                        &install,
+                        &updates,
+                        &mut ids,
+                        available.as_ref(),
+                    ))));
                 }
             }
             Event::UserEvent(UserEvent::CopyPayload) => {
                 if let Some(w) = &pair_window {
                     copy_to_clipboard(&w.uri);
+                }
+            }
+            Event::UserEvent(UserEvent::UpdateChecked { manual, result }) => {
+                match &result {
+                    CheckResult::Available(r) => available = Some(r.clone()),
+                    CheckResult::UpToDate { .. } | CheckResult::NoRelease => available = None,
+                    // Keep what an earlier check found.
+                    CheckResult::Failed(_) => {}
+                }
+                if let Some(t) = &tray {
+                    t.set_menu(Some(Box::new(make_menu(
+                        &handle,
+                        &install,
+                        &updates,
+                        &mut ids,
+                        available.as_ref(),
+                    ))));
+                }
+                if manual {
+                    if let Some(mtm) = MainThreadMarker::new() {
+                        let (title, text) = update::report(&current, &result);
+                        if let CheckResult::Available(r) = &result {
+                            if macos::alert(mtm, &title, &text, &["Open release page", "Later"])
+                                == 0
+                            {
+                                macos::open_release_page(&r.url);
+                            }
+                        } else {
+                            macos::alert(mtm, &title, &text, &["OK"]);
+                        }
+                    }
                 }
             }
             Event::UserEvent(UserEvent::Menu(id)) => {
@@ -311,8 +510,8 @@ pub fn run_app(dir: PathBuf) -> i32 {
                         }
                     }
                 } else if Some(&id) == ids.install.as_ref() {
-                    if let Ok(exe) = std::env::current_exe().and_then(|p| p.canonicalize()) {
-                        if let Err(e) = shell::install(&zshrc(), &exe) {
+                    if let Ok(exe) = &install.shell {
+                        if let Err(e) = shell::install(&zshrc(), exe) {
                             eprintln!("agy-pocket: install shell integration: {e}");
                         }
                     }
@@ -322,6 +521,25 @@ pub fn run_app(dir: PathBuf) -> i32 {
                         eprintln!("agy-pocket: remove shell integration: {e}");
                     }
                     let _ = proxy.send_event(UserEvent::Refresh);
+                } else if Some(&id) == ids.login_item.as_ref() {
+                    toggle_login_item(&install);
+                    let _ = proxy.send_event(UserEvent::Refresh);
+                } else if Some(&id) == ids.auto_update.as_ref() {
+                    let on = !updates.auto.load(Ordering::Relaxed);
+                    updates.auto.store(on, Ordering::Relaxed);
+                    if let Err(e) = Config::set_check_updates(&dir, on) {
+                        eprintln!("agy-pocket: save config.json: {e}");
+                    }
+                    let _ = proxy.send_event(UserEvent::Refresh);
+                } else if Some(&id) == ids.check_now.as_ref() {
+                    let (updates, proxy) = (updates.clone(), proxy.clone());
+                    let _ = std::thread::Builder::new()
+                        .name("update-check-now".into())
+                        .spawn(move || run_check(&updates, &proxy, true));
+                } else if Some(&id) == ids.update_page.as_ref() {
+                    if let Some(r) = &available {
+                        macos::open_release_page(&r.url);
+                    }
                 } else if Some(&id) == ids.quit.as_ref() {
                     handle.shutdown();
                     tray = None;
@@ -343,6 +561,54 @@ pub fn run_app(dir: PathBuf) -> i32 {
             _ => {}
         }
     })
+}
+
+fn make_menu(
+    handle: &Handle,
+    install: &Install,
+    updates: &Updates,
+    ids: &mut MenuIds,
+    available: Option<&Release>,
+) -> Menu {
+    let extras = MenuExtras {
+        install,
+        login_item: install.login.ok().and_then(|()| macos::login_item()),
+        auto_update: updates.auto.load(Ordering::Relaxed),
+        available,
+    };
+    build_menu(handle, &extras, ids)
+}
+
+/// The "Open at login" item was chosen.
+fn toggle_login_item(install: &Install) {
+    if install.login.is_err() {
+        return;
+    }
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    match macos::login_item() {
+        Some(LoginItem::On) => {
+            if let Err(e) = macos::set_login_item(false) {
+                macos::alert(mtm, "Couldn't remove the login item", &e, &["OK"]);
+            }
+        }
+        Some(LoginItem::NeedsApproval) => macos::open_login_items_settings(),
+        Some(LoginItem::Off) | None => {
+            let result = macos::set_login_item(true);
+            if macos::login_item() == Some(LoginItem::NeedsApproval) {
+                macos::alert(
+                    mtm,
+                    "Allow agy-pocket to open at login",
+                    "Turn on agy-pocket in System Settings > General > Login Items.",
+                    &["Open System Settings"],
+                );
+                macos::open_login_items_settings();
+            } else if let Err(e) = result {
+                macos::alert(mtm, "Couldn't add the login item", &e, &["OK"]);
+            }
+        }
+    }
 }
 
 #[cfg(test)]
