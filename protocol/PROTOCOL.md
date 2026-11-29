@@ -23,7 +23,8 @@ unknown `type` with `error` (`bad_request`).
 - The phone does not use the system trust store. It accepts the connection
   only if `base64url_nopad(SHA-256(leaf certificate DER))` equals the `fp`
   from pairing. Hostname verification passes only when that pin matched.
-- One JSON message per WebSocket text frame. Frames over 1 MiB are an error.
+- One JSON message per WebSocket text frame. The daemon closes a connection
+  that sends a frame over 1 MiB. The phone may drop such a frame and carry on.
 - The daemon sends a WebSocket ping every 20 s. The phone may ping too.
 - A connection must send `pair` or `hello` as its first message within 10 s,
   or the daemon closes it.
@@ -37,7 +38,7 @@ agypocket://pair?v=1&name=<mac name>&addrs=<ip:port>,<ip:port>&fp=<pin>&t=<token
 | Param | Meaning |
 | --- | --- |
 | `v` | protocol version, `1` |
-| `name` | the Mac's display name, percent-encoded UTF-8 |
+| `name` | the Mac's display name, percent-encoded UTF-8 (a space is `%20`; the daemon never writes `+`) |
 | `addrs` | comma-separated `ipv4:port` candidates (the Mac's LAN addresses) |
 | `fp` | certificate pin: base64url, no padding, of SHA-256 over the cert DER (43 chars) |
 | `t` | pairing token: 32 random bytes, base64url, no padding (43 chars). Single use, valid 10 minutes |
@@ -65,7 +66,9 @@ On success the daemon marks the token used, creates a device and replies:
 {"type":"paired","device_id":"d_3Jk9Qm2LxV8aPz1R","device_secret":"Q2hhbmdlIG1lIHRvIGEgcmVhbCAzMi1ieXRlIHNlY3JldCE","mac_id":"m_7Hc2Wq9ZsK4bNy0T","mac_name":"Studio Mac"}
 ```
 
-followed by a `welcome`. The connection is then authenticated. The daemon
+followed by a `welcome`. The connection is then authenticated, just like one
+opened with `hello`: the phone may keep using it, or close it and reconnect
+with `hello`. The daemon
 stores only SHA-256 of `device_secret`. The phone stores the secret encrypted
 with an Android Keystore key.
 
@@ -82,7 +85,8 @@ device, oldest first. It first drops queued events with `seq <= ack`, but
 only when `epoch` matches its current epoch (after a daemon restart the queue
 starts empty and old `seq` values mean nothing).
 
-**Failures.** The daemon sends `error` and closes the connection. Codes:
+**Failures.** If `pair` or `hello` fails, the daemon sends `error` and
+closes the connection. Codes:
 `bad_token` (unknown token), `token_used`, `token_expired`, `auth_failed`
 (unknown device or wrong secret), `revoked` (sent to a connected device when
 the user revokes it), `rate_limited`, `version`, `not_authenticated`,
@@ -126,6 +130,14 @@ newest `seq` the daemon has assigned. `sessions` holds only sessions that are
 still running, each with its current `state` and open `card` (or `null`).
 
 ### Events (Mac to phone, queued)
+
+The daemon writes the `welcome`, then the whole replay in `seq` order, before
+any live event. `last_seq` in the `welcome` counts all events of the epoch
+(one counter for all devices), so every replayed event has `seq <= last_seq`
+and every later event is live. The replay can be older than the `welcome`
+snapshot. Applied in order on top of it, it ends in the snapshot's state,
+because every change in the snapshot was also an event. The phone may also
+skip replayed events whose effect the snapshot already shows.
 
 Every event carries `seq`, a per-epoch counter that starts at 1 and only goes
 up. The daemon keeps a bounded queue (1000 events) per paired device of events
@@ -274,8 +286,10 @@ characters appear once, and each takes two columns. Run fields:
 | `text` | `text`, `submit` | If the open card has a write-in option, it first opens the write-in box (that option's digit) and waits for it. Then it types `text`, then Enter if `submit` is true. With no card open, the text goes into agy's input box |
 | `key` | `key`: `enter`, `esc`, `up`, `down`, `left`, `right`, `tab`, `shift-tab`, `backspace`, `ctrl-c` | that key, encoded for agy's current keyboard mode (kitty `CSI u` forms for `esc` and `ctrl-c` when agy turned on kitty flag 1) |
 
-Input for an unknown or ended session gets `error` with code
-`unknown_session`. The connection stays open.
+Input or `subscribe` for an unknown or ended session gets `error` with code
+`unknown_session` (it does not name the session). The connection stays open.
+After the `welcome`, only `revoked` is followed by a close. Other errors
+(`unknown_session`, `bad_request`) leave the connection open.
 
 ### Notifications (phone)
 
@@ -283,6 +297,10 @@ Input for an unknown or ended session gets `error` with code
 | --- | --- | --- |
 | `session_started` | New session | default |
 | `card` (new `id` only) | Needs input | high |
+
+A card that the phone first sees in a `welcome` snapshot (its event was
+dropped from a full queue) may get a notification too; the M1 app does not
+notify for it.
 | `finished` | Finished | default |
 
 ## 2. Local link (Unix socket)

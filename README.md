@@ -3,19 +3,48 @@
 Answer your Mac's `agy` (Google Antigravity CLI) sessions from an Android
 phone.
 
-A Rust menu-bar helper on the Mac runs the unmodified `agy` in a PTY, mirrors
-it to your terminal, watches the screen for prompts, and sends them to paired
-phones over a pinned-TLS WebSocket. The phone shows the prompt and a live
-mirror of the terminal, and sends your answer back as keystrokes.
+A shell function sends every `agy` through `agy-pocket run`, which starts the
+unmodified agy in a PTY and mirrors it to your terminal byte for byte. The
+wrapper watches agy's screen for prompt cards and the end of each turn, and
+reports them to the agy-pocket menu-bar app, which sends them to paired phones
+over a pinned TLS 1.3 WebSocket on your LAN. The phone shows a notification, the
+prompt card and a live mirror of the terminal, and sends your answer back as
+keystrokes. agy-pocket itself makes no outbound connections and has no
+telemetry (agy still talks to Google as usual).
 
-Status: Phase 0. The toolchain is set up, and a spike recorded how agy 1.5.20
-asks for input. No helper or app code yet.
+Status: M1 (the LAN loop). See [`docs/m1-device-test.md`](docs/m1-device-test.md)
+for the on-device checklist.
+
+## Build
+
+```sh
+export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:$PATH"
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
+export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
+
+(cd mac && cargo build --release)              # mac/target/release/agy-pocket
+(cd android && ./gradlew assembleDebug)        # android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+## Run
+
+```sh
+mac/target/release/agy-pocket app              # menu-bar app and daemon
+```
+
+From the menu, choose `Install shell integration`, then `Pair new phone…`,
+and scan the code with the app. Open a new terminal and run `agy` as usual.
+`agy-pocket daemon`, `pair`, `status` and `revoke` do the same from a
+terminal.
 
 | Path | Contents |
 | --- | --- |
-| `mac/` | Rust helper (Phase 1), plus `tools/capture` (the Phase 0 PTY capture tool) and `fixtures/agy-1.5.20` (recorded agy sessions) |
-| `android/` | Kotlin + Jetpack Compose app (Phase 1). Only the Gradle 8.14.3 wrapper for now |
-| `protocol/` | helper-to-phone message format (Phase 1) |
-| `docs/` | [`toolchain.md`](docs/toolchain.md), [`spike-agy-prompts.md`](docs/spike-agy-prompts.md) |
+| `mac/core/` | library: emulator glue, screen classifier, card parser, session engine, key encoder, protocol types, pairing, shell integration |
+| `mac/agy-pocket/` | the `agy-pocket` binary: wrapper, daemon, menu-bar app |
+| `mac/fixtures/agy-1.5.20/` | recorded agy sessions, replayed in the tests |
+| `mac/tools/capture/` | the Phase 0 PTY capture tool |
+| `android/` | Kotlin + Jetpack Compose app |
+| `protocol/PROTOCOL.md` | the v1 message format both sides implement |
+| `docs/` | toolchain notes, the agy prompt spike, the M1 device test |
 
 License: MIT.
