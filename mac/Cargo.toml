@@ -1,0 +1,11 @@
+[workspace]
+resolver = "2"
+members = ["core", "agy-pocket"]
+# The Phase 0 capture spike keeps its own lockfile and target dir.
+exclude = ["tools/capture"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
