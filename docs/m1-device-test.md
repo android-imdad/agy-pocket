@@ -57,9 +57,8 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 1. Open agy-pocket on the phone.
    - Android asks for notification permission (Android 13+). Allow it.
-   - A banner offers to let agy-pocket run in the background (battery
-     optimisation). Tap `Allow` and confirm.
-   - The Macs screen says `No Macs paired yet`.
+   - The Macs screen says `No Macs paired yet`. The battery-optimisation
+     banner does not show yet: it appears once a Mac is paired (step 4).
 
 ## 4. Pair
 
@@ -70,6 +69,8 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
    - The phone shows `Paired with <Mac name>` and returns to the Macs list,
      where the Mac shows `Connected (<address>)`.
    - A low-priority notification `Connected to 1 Mac` stays in the shade.
+   - The Macs screen now shows a banner offering to let agy-pocket run in
+     the background (battery optimisation). Tap `Allow` and confirm.
    - On the Mac, the menu's first row reads `1 of 1 phone connected`, and
      `Paired phones` lists the phone.
 3. Paste fallback (optional): menu > `Pair new phone…` again, `Copy`, send the
@@ -85,12 +86,13 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 1. In the new terminal tab: `cd ~/agy-pocket-test && agy`.
    - agy looks and behaves as it does without agy-pocket: colours, keys,
      mouse and window resizing all work.
-   - If the folder is new to agy, its trust dialog appears first. The phone
-     gets a `Needs input` notification for it. Answer it on the Mac or with
-     the phone's `Yes, I trust this folder` button. As usual, agy then adds
-     the folder to its trusted folders in its own settings.
    - The phone shows a `New session: agy-pocket-test` notification. Tapping
      it opens the session.
+   - If the folder is new to agy, its trust dialog appears first, and a
+     `Needs input` notification replaces the `New session` one: the app keeps
+     one notification per session. Answer it on the Mac or with the phone's
+     `Yes, I trust this folder` button. As usual, agy then adds the folder to
+     its trusted folders in its own settings.
    - The Mac menu > `Sessions (1)` lists `agy-pocket-test · idle`.
 
 ## 6. Switch agy to Default mode
@@ -146,6 +148,11 @@ only, not agy's settings):
    the phone's `Needs input` notification.
 2. Answer the card on the Mac keyboard (for example press `1`).
    - The card disappears from the phone and the notification goes away.
+3. Two sessions at once: start a second `agy` in another terminal tab and
+   trigger a card in each.
+   - The phone groups both notifications under the Mac's name.
+   - Tapping one of the notifications opens its session. Tapping the
+     collapsed group opens the Mac's session list.
 
 ## 11. Keys bar, mirror and exit
 
@@ -197,6 +204,28 @@ lsof -nP -a -p "$(pgrep -f 'agy-pocket app')" -i
 
 The only entries are `TCP *:47347 (LISTEN)` and `ESTABLISHED` connections
 from the phone's IP address to port 47347. Nothing connects out.
+
+## Testing in the Android emulator
+
+The loop also runs in the Android emulator on the Mac, which makes a quick
+first check before using a phone.
+
+1. Install an emulator and an Android 15 image, then create a device:
+
+   ```sh
+   sdkmanager --sdk_root="$ANDROID_HOME" "emulator" "system-images;android-35;default;arm64-v8a"
+   avdmanager create avd -n agy-pocket-test -k "system-images;android-35;default;arm64-v8a" -d pixel_7
+   "$ANDROID_HOME/emulator/emulator" -avd agy-pocket-test
+   ```
+
+2. Install the app with `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`.
+3. The emulator reaches the Mac at the Mac's LAN address, the same one a phone
+   uses (for example `192.168.1.20:47347`), so pairing links work unchanged.
+4. The emulator's camera can't scan the Mac's screen. Pair with the text link
+   instead: run `mac/target/release/agy-pocket pair` (or use `Copy` in the
+   pairing window), and paste the `agypocket://` link into `Pairing link` on
+   the Pair screen.
+5. Everything else follows the steps above.
 
 ## Known limits in M1
 
