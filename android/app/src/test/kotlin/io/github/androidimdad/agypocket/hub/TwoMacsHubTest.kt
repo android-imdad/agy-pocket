@@ -87,7 +87,7 @@ class TwoMacsHubTest {
         """{"type":"welcome","v":1,"mac_id":"$macId","mac_name":"$name","epoch":"e_$macId","last_seq":0,"sessions":[$sessions]}"""
 
     private fun session(id: String) =
-        """{"id":"$id","cwd":"/Users/me/src/$id","project":"$id","started_at":1,"state":"idle","card":null}"""
+        """{"id":"$id","cwd":"/Volumes/work/$id","project":"$id","started_at":1,"state":"idle","card":null}"""
 
     private fun card(seq: Int, sessionId: String, cardId: String) =
         """{"type":"card","seq":$seq,"session_id":"$sessionId","card":{"id":"$cardId","kind":"command","title":"Command","question":"Run this command?","summary":"echo hi","detail":[],"options":[{"index":1,"label":"Yes, run command","highlighted":true,"write_in":false},{"index":2,"label":"No, cancel","highlighted":false,"write_in":false}],"write_in":false,"answer_open":false,"answer_text":null}}"""

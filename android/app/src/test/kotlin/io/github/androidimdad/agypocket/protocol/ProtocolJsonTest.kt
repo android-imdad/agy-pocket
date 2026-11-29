@@ -195,7 +195,7 @@ class ProtocolJsonTest {
 
     @Test
     fun sessionStartedAfterADaemonRestartIsResumed() {
-        val doc = """{"type":"session_started","seq":3,"resumed":true,"session":{"id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","cwd":"/Users/me/src/shop","project":"shop","started_at":1795955930322,"state":"card","card":{"id":"c3","kind":"command","title":"Command","question":"Run this command?","summary":"echo hello","detail":["Requesting permission for:","echo hello"],"options":[{"index":1,"label":"Yes, run command","highlighted":true,"write_in":false},{"index":4,"label":"No, cancel","highlighted":false,"write_in":false}],"write_in":false,"answer_open":false,"answer_text":null}}}"""
+        val doc = """{"type":"session_started","seq":3,"resumed":true,"session":{"id":"9a8b7c6d5e4f30211f2e3d4c5b6a7980","cwd":"/Volumes/work/blog","project":"blog","started_at":1795955930322,"state":"card","card":{"id":"c3","kind":"command","title":"Command","question":"Run this command?","summary":"echo hello","detail":["Requesting permission for:","echo hello"],"options":[{"index":1,"label":"Yes, run command","highlighted":true,"write_in":false},{"index":4,"label":"No, cancel","highlighted":false,"write_in":false}],"write_in":false,"answer_open":false,"answer_text":null}}}"""
         val message = decodeAs<SessionStarted>(doc)
         assertTrue(message.resumed)
         assertEquals("c3", message.session.card!!.id)
