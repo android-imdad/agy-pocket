@@ -126,4 +126,32 @@ class AlertPlanTest {
         book.clear(mac)
         assertEquals(SummaryPlan.Remove, book.summary(mac))
     }
+
+    @Test
+    fun anEndedSessionRemovesItsAlertOfAnyKind() {
+        // A "finished" alert outlives a card resolution, but not the end of its session.
+        assertTrue(AlertPlanner.removeOnSessionEnded(SessionAlert.FINISHED))
+        assertTrue(AlertPlanner.removeOnSessionEnded(SessionAlert.NEW_SESSION))
+        assertTrue(AlertPlanner.removeOnSessionEnded(SessionAlert.NEEDS_INPUT))
+        assertFalse(AlertPlanner.removeOnSessionEnded(null))
+
+        val book = AlertBook()
+        book.posted(mac, ShowingAlert("s1", SessionAlert.FINISHED, "agy-pocket-test finished"))
+        book.posted(mac, ShowingAlert("s2", SessionAlert.NEEDS_INPUT, "blog: Command"))
+        book.posted(other, ShowingAlert("s1", SessionAlert.FINISHED, "other finished"))
+
+        // s1 ends (/exit): its finished alert goes and the summary now opens s2.
+        val plan = book.sessionEnded(mac, "s1") as SummaryPlan.Show
+        assertEquals(AlertTarget.Session(mac, "s2"), plan.target)
+        assertEquals(listOf("blog: Command"), plan.lines)
+        assertNull(book.kindOf(mac, "s1"))
+        assertEquals("another Mac's session with the same id stays", SessionAlert.FINISHED, book.kindOf(other, "s1"))
+
+        // Nothing to do for a session without an alert.
+        assertNull(book.sessionEnded(mac, "s1"))
+        assertNull(book.sessionEnded("m_unknown", "s1"))
+
+        // The last alert of the Mac ending removes the summary.
+        assertEquals(SummaryPlan.Remove, book.sessionEnded(mac, "s2"))
+    }
 }

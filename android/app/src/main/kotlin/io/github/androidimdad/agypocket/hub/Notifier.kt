@@ -11,6 +11,9 @@ interface Notifier {
 
     fun cancelNeedsInput(macId: String, sessionId: String)
 
+    /** The session ended: removes its alert, whatever its kind, and updates the Mac's summary. */
+    fun sessionEnded(macId: String, sessionId: String)
+
     fun finished(macId: String, macName: String, session: Session)
 
     /** Cancels every "needs input" alert for [macId] whose session is not in [openCardSessions]. */

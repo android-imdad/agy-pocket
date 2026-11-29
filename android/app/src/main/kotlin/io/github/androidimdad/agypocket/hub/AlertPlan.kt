@@ -94,6 +94,13 @@ object AlertPlanner {
      * still the "needs input" one, never a newer "finished" or "new session" alert.
      */
     fun removeOnCardResolved(current: SessionAlert?): Boolean = current == SessionAlert.NEEDS_INPUT
+
+    /**
+     * Whether an ended session should remove its alert: always, whatever its kind. A
+     * "finished" or "new session" alert for a session that no longer runs only misleads,
+     * in the shade and on the lock screen.
+     */
+    fun removeOnSessionEnded(current: SessionAlert?): Boolean = current != null
 }
 
 /**
@@ -116,6 +123,18 @@ class AlertBook {
     @Synchronized
     fun removed(macId: String, sessionId: String): SummaryPlan {
         byMac[macId]?.remove(sessionId)
+        return summary(macId)
+    }
+
+    /**
+     * The session ended: forgets its alert of any kind. Returns the new summary, or null when
+     * the book had no alert for it (nothing to change).
+     */
+    @Synchronized
+    fun sessionEnded(macId: String, sessionId: String): SummaryPlan? {
+        val alerts = byMac[macId] ?: return null
+        if (!AlertPlanner.removeOnSessionEnded(alerts[sessionId]?.kind)) return null
+        alerts.remove(sessionId)
         return summary(macId)
     }
 

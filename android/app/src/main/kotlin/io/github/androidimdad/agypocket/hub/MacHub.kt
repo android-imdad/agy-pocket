@@ -353,9 +353,10 @@ class MacHub(
             is SessionEnded -> {
                 sessionsByMac.update { all -> all + (macId to (all[macId].orEmpty() - event.sessionId)) }
                 endedSessions.update { it + (key to event.exitCode) }
-                pendingAlerts[macId]?.remove(event.sessionId to AlertKind.NEEDS_INPUT)
+                pendingAlerts[macId]?.keys?.removeAll { it.first == event.sessionId }
                 notifiedCards.remove(key)
-                notifier.cancelNeedsInput(macId, event.sessionId)
+                // Any alert of an ended session is stale, "finished" included.
+                notifier.sessionEnded(macId, event.sessionId)
             }
         }
     }

@@ -80,6 +80,15 @@ class AndroidNotifier(context: Context) : Notifier {
         apply(macId, book.removed(macId, sessionId))
     }
 
+    override fun sessionEnded(macId: String, sessionId: String) {
+        val plan = book.sessionEnded(macId, sessionId)
+        // Also an alert posted before this process started (the book forgot it).
+        val onScreen = activeAlerts(macId)[sessionId]
+        if (plan == null && !AlertPlanner.removeOnSessionEnded(onScreen)) return
+        manager.cancel(AlertKeys.sessionTag(macId, sessionId), AlertKeys.SESSION_ALERT_ID)
+        apply(macId, plan ?: book.summary(macId))
+    }
+
     override fun finished(macId: String, macName: String, session: Session) {
         val title = context.getString(R.string.notif_finished_title, projectName(session))
         val text = context.getString(R.string.notif_finished_text, macName)
