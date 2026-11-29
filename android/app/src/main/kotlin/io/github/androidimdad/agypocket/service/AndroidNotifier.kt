@@ -134,12 +134,13 @@ class AndroidNotifier(context: Context) : Notifier {
         apply(macId, book.reconcile(macId, onScreen))
     }
 
-    /** The persistent notification of [ConnectionService]. */
-    fun serviceNotification(connected: Int, paired: Int): Notification {
-        val text = if (connected == 0) {
-            context.resources.getQuantityString(R.plurals.service_not_connected, paired, paired)
-        } else {
-            context.resources.getQuantityString(R.plurals.service_connected, connected, connected)
+    /** The persistent notification of [ConnectionService]; [counts] is null until they are known. */
+    fun serviceNotification(counts: ServiceCounts?): Notification {
+        val text = when {
+            counts == null -> context.getString(R.string.service_starting)
+            counts.connected == 0 ->
+                context.resources.getQuantityString(R.plurals.service_not_connected, counts.paired, counts.paired)
+            else -> context.resources.getQuantityString(R.plurals.service_connected, counts.connected, counts.connected)
         }
         val open = PendingIntent.getActivity(
             context,

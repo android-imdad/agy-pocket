@@ -30,11 +30,13 @@ import kotlinx.coroutines.launch
 class ConnectionService : LifecycleService() {
     private var running = false
     private var networkMonitor: NetworkMonitor? = null
+    private val notificationState = ServiceNotificationState()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
-        // Every startForegroundService() call must be followed by startForeground().
-        if (!enterForeground(connected = 0, paired = 0)) {
+        // Every startForegroundService() call must be followed by startForeground(), which
+        // replaces the notification: post the counts already known, not zeros.
+        if (!enterForeground(notificationState.forStartCommand())) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -53,10 +55,10 @@ class ConnectionService : LifecycleService() {
 
         lifecycleScope.launch {
             combine(graph.hub.connectedCount, graph.store.records.map { it.size }) { connected, paired ->
-                connected to paired
-            }.distinctUntilChanged().collect { (connected, paired) ->
+                ServiceCounts(connected, paired)
+            }.distinctUntilChanged().collect { counts ->
                 // Calling startForeground() again replaces the persistent notification.
-                enterForeground(connected, paired)
+                if (notificationState.onCounts(counts)) enterForeground(counts)
             }
         }
         lifecycleScope.launch {
@@ -66,11 +68,11 @@ class ConnectionService : LifecycleService() {
         }
     }
 
-    private fun enterForeground(connected: Int, paired: Int): Boolean = try {
+    private fun enterForeground(counts: ServiceCounts?): Boolean = try {
         ServiceCompat.startForeground(
             this,
             AndroidNotifier.ID_SERVICE,
-            appGraph.notifier.serviceNotification(connected, paired),
+            appGraph.notifier.serviceNotification(counts),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
         )
         true

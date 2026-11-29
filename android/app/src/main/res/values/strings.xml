@@ -20,6 +20,7 @@
     <string name="notif_needs_input_title">%1$s: %2$s</string>
     <string name="notif_finished_title">%1$s finished</string>
     <string name="notif_finished_text">Ready for input on %1$s</string>
+    <string name="service_starting">Connecting to your Macs…</string>
     <plurals name="service_connected">
         <item quantity="one">Connected to %d Mac</item>
         <item quantity="other">Connected to %d Macs</item>
