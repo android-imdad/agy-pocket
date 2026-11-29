@@ -53,11 +53,12 @@ class ConnectionService : LifecycleService() {
 
     private fun begin() {
         val graph = appGraph
+        // Track Wi-Fi and Ethernet first, so the first race can already bind LAN addresses.
+        // A network that comes or goes later races the addresses again if not connected.
+        graph.localNetworks.start { graph.hub.onNetworkChanged(dropExisting = false) }
         graph.hub.start()
         networkMonitor = NetworkMonitor(this) { dropExisting -> graph.hub.onNetworkChanged(dropExisting) }
             .also { it.start() }
-        // A Wi-Fi or Ethernet network came or went: race the addresses again if not connected.
-        graph.localNetworks.start { graph.hub.onNetworkChanged(dropExisting = false) }
 
         // In deep Doze the CPU sleeps through a reconnect backoff; keep it awake for a
         // bounded time per outage (see ReconnectWakePolicy).
