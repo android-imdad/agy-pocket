@@ -109,6 +109,9 @@ object ErrorCodes {
 
     /** The input named a card that is no longer open, or that was already answered. */
     const val CARD_STALE = "card_stale"
+
+    /** A card answer without `card_id`: an option, or text while a write-in card is open. */
+    const val CARD_REQUIRED = "card_required"
 }
 
 // ---------------------------------------------------------------------------
@@ -185,15 +188,21 @@ enum class Key {
 @Serializable
 @JsonClassDiscriminator("kind")
 sealed interface Input {
-    /** Answers option [index] of card [cardId]; the Mac applies it only while that card is open and unanswered. */
+    /**
+     * Answers option [index] of card [cardId]. The id is required: the Mac applies the
+     * answer only while that card is open and unanswered, and refuses it without one.
+     */
     @Serializable
     @SerialName("option")
     data class Option(
         val index: Int,
-        @SerialName("card_id") @EncodeDefault(EncodeDefault.Mode.NEVER) val cardId: String? = null,
+        @SerialName("card_id") val cardId: String,
     ) : Input
 
-    /** Types [text]. With [cardId] it answers that card's write-in box and is gated like an option. */
+    /**
+     * Types [text]. Text that answers a card's write-in box needs [cardId] and is gated
+     * like an option; text while no write-in card is open has none.
+     */
     @Serializable
     @SerialName("text")
     data class Text(

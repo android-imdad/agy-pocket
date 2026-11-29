@@ -201,11 +201,11 @@ class MacConnectionTest {
         assertEquals("hi", eventually { host.screens.firstOrNull() }.lines[0][0].t)
         assertEquals(listOf(mac.addr), host.lastGood)
 
-        assertTrue(connection.send(InputMessage(sessionId, Input.Option(4))))
+        assertTrue(connection.send(InputMessage(sessionId, Input.Option(4, cardId = "c3"))))
         val input = generateSequence { mac.received.poll(2, TimeUnit.SECONDS) }
             .map { json(it) }
             .first { it["type"]!!.jsonPrimitive.content == "input" }
-        assertEquals(json("""{"type":"input","session_id":"$sessionId","input":{"kind":"option","index":4}}"""), input)
+        assertEquals(json("""{"type":"input","session_id":"$sessionId","input":{"kind":"option","index":4,"card_id":"c3"}}"""), input)
         connection.stop()
     }
 

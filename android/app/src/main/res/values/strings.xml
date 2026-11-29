@@ -126,6 +126,7 @@
     <string name="session_not_connected">Not connected to the Mac</string>
     <string name="session_error_unknown">The Mac no longer has this session.</string>
     <string name="session_already_answered">Already answered on another device or at the Mac</string>
+    <string name="session_error_card_required">A prompt opened on the Mac. Answer it on its card.</string>
     <string name="session_error_other">The Mac reported an error: %1$s</string>
     <string name="session_input_hint">Send text and Enter</string>
     <string name="session_send">Send</string>

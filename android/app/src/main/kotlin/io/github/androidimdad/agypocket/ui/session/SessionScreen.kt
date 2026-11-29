@@ -83,10 +83,11 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
             if (notice.macId != macId) return@collect
             when (notice) {
                 is HubNotice.ServerError -> {
-                    val text = if (notice.code == ErrorCodes.UNKNOWN_SESSION) {
-                        context.getString(R.string.session_error_unknown)
-                    } else {
-                        context.getString(R.string.session_error_other, notice.message ?: notice.code)
+                    val text = when (notice.code) {
+                        ErrorCodes.UNKNOWN_SESSION -> context.getString(R.string.session_error_unknown)
+                        // A write-in prompt opened on the Mac before this screen showed it.
+                        ErrorCodes.CARD_REQUIRED -> context.getString(R.string.session_error_card_required)
+                        else -> context.getString(R.string.session_error_other, notice.message ?: notice.code)
                     }
                     snackbar.showSnackbar(text)
                 }

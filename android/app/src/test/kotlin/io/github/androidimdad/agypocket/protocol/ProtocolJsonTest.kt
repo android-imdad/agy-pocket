@@ -92,11 +92,9 @@ class ProtocolJsonTest {
             """{"type":"input","session_id":"$id","input":{"kind":"text","text":"Explain the diff","submit":true}}""",
             InputMessage(id, Input.Text("Explain the diff", submit = true)),
         )
-        // Without a card id the field is left out (an M1-style answer).
-        assertClientRoundTrip(
-            """{"type":"input","session_id":"$id","input":{"kind":"option","index":4}}""",
-            InputMessage(id, Input.Option(4)),
-        )
+        // An option always carries its card: the Mac refuses one without (card_required).
+        val encoded = ProtocolJson.encode(InputMessage(id, Input.Option(4, "c3")))
+        assertTrue(encoded, "\"card_id\":\"c3\"" in encoded)
         assertClientRoundTrip(
             """{"type":"input","session_id":"$id","input":{"kind":"key","key":"shift-tab"}}""",
             InputMessage(id, Input.KeyPress(Key.SHIFT_TAB)),
@@ -213,6 +211,16 @@ class ProtocolJsonTest {
         assertClientRoundTrip("""{"type":"unpair"}""", Unpair)
         assertEquals(Unpaired, decodeAs<Unpaired>("""{"type":"unpaired"}"""))
         assertServerRoundTrip("""{"type":"unpaired"}""", Unpaired)
+    }
+
+    @Test
+    fun cardRequiredNamesTheSession() {
+        val doc = """{"type":"error","code":"card_required","message":"an answer must name its card (card_id)","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3"}"""
+        val message = decodeAs<ErrorMessage>(doc)
+        assertEquals(ErrorCodes.CARD_REQUIRED, message.code)
+        assertEquals("4f1c2b9a7e6d5c4b3a291807f6e5d4c3", message.sessionId)
+        assertNull(message.cardId)
+        assertServerRoundTrip(doc, message)
     }
 
     @Test
