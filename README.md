@@ -7,13 +7,15 @@ A shell function sends every `agy` through `agy-pocket run`, which starts the
 unmodified agy in a PTY and mirrors it to your terminal byte for byte. The
 wrapper watches agy's screen for prompt cards and the end of each turn, and
 reports them to the agy-pocket menu-bar app, which sends them to paired phones
-over a pinned TLS 1.3 WebSocket on your LAN. The phone shows a notification, the
-prompt card and a live mirror of the terminal, and sends your answer back as
-keystrokes. agy-pocket itself makes no outbound connections and has no
-telemetry (agy still talks to Google as usual).
+over a pinned TLS 1.3 WebSocket, on your LAN or over Tailscale. The phone
+shows a notification, the prompt card and a live mirror of the terminal, and
+sends your answer back as keystrokes. agy-pocket itself makes no outbound
+connections and has no telemetry (agy still talks to Google as usual).
 
-Status: M1 (the LAN loop). See [`docs/m1-device-test.md`](docs/m1-device-test.md)
-for the on-device checklist.
+Status: M2. M1 was the LAN loop. M2 adds Tailscale and changing networks,
+several phones and Macs, and sessions that survive a restart of the Mac app.
+The on-device checklists are [`docs/m1-device-test.md`](docs/m1-device-test.md)
+and [`docs/m2-device-test.md`](docs/m2-device-test.md).
 
 ## Build
 
@@ -45,6 +47,6 @@ terminal.
 | `mac/tools/capture/` | the Phase 0 PTY capture tool |
 | `android/` | Kotlin + Jetpack Compose app |
 | `protocol/PROTOCOL.md` | the v1 message format both sides implement |
-| `docs/` | toolchain notes, the agy prompt spike, the M1 device test |
+| `docs/` | toolchain notes, the agy prompt spike, the M1 and M2 device tests |
 
 License: MIT.

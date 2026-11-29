@@ -83,9 +83,9 @@ each about 250 ms after the one before (or at once when every attempt so far
 has failed). Each attempt has about 4 s to connect, finish TLS and open the
 WebSocket. The first attempt that finishes TLS with the matching pin and gets
 a `welcome` to its `hello` wins; the phone cancels the others. The pin check
-makes any address safe to try. An `error` that ends the race (see
-[Failures](#authentication)) stops all attempts. The phone races again on
-every reconnect and when its networks change.
+makes any address safe to try. An `auth_failed`, `revoked` or `version`
+error on any attempt stops all of them (see [Failures](#authentication)). The
+phone races again on every reconnect and when its networks change.
 
 Android sends traffic over its default network, which may be mobile data
 when the Wi-Fi has no internet access. So the phone opens sockets for
@@ -365,12 +365,12 @@ Without the check, a late answer from a second phone (option 4) would type
 because only it knows whether the card was just answered by another phone or
 at the Mac's keyboard: the first answer it applies marks the card answered
 at once, before agy redraws. Choosing a write-in option only opens the text
-box, so it does not count as the answer; the `text` with `submit` that
-follows does. A card that agy still shows 3 s after an answer can be answered
-again (agy did not take the first one).
+box; the answer is the `text` with `submit` that follows. A card that agy
+still shows 3 s after an answer can be answered again (agy did not take the
+first one).
 
-The phone shows "Already answered" (on another device or at the Mac) and
-drops that card from its view until the next `card` event. Raw `key` input,
+The phone shows `Already answered on another device or at the Mac` and drops
+that card from its view until the next `card` event. Raw `key` input,
 and `text` sent while no card is open, are terminal keystrokes and are not
 gated. An `option` or `text` without `card_id` (an M1 phone) is not gated
 either.
@@ -458,16 +458,17 @@ again after 0.5 s, doubling the wait up to 5 s, and never gives up. On
 reconnect it sends `wrapper_hello` again with the same session `id`,
 `started_at`, its current `state` and `card`, and `"resumed": true`, then the
 current `screen`. Events that happened while no daemon was running are not
-replayed; the hello carries the state that matters. The daemon announces the
-session with a `session_started` that has `"resumed": true`.
+replayed; the new hello carries the session's current state and card. The
+daemon announces the session with a `session_started` that has
+`"resumed": true`.
 
 ```json
 {"type":"wrapper_hello","v":1,"resumed":true,"session":{"id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","cwd":"/Users/me/src/shop","project":"shop","started_at":1795955930322,"state":"working","card":null}}
 ```
 
 A wrapper that started while no daemon was running `exec`s agy directly (see
-the top of `wrapper.rs`), so that agy never shows up on the phone, even after
-the daemon starts. Run `agy` again once the app runs.
+the top of `wrapper.rs`). That agy never shows up on the phone, even after the
+daemon starts. Run `agy` again once the app runs.
 
 ### Control commands (CLI)
 
