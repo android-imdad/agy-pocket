@@ -1,10 +1,14 @@
 //! The environment agy gets: exactly the one agy-pocket was started with.
 //!
-//! On macOS, frameworks change a process's environment before `main` runs.
-//! CoreFoundation, which the menu-bar code links, sets
-//! `__CF_USER_TEXT_ENCODING` when it is missing or names another user. So
-//! agy-pocket's `environ` is not quite what the shell passed, and agy must get
-//! what the shell passed.
+//! On macOS, the process environment changes before `main` runs:
+//!
+//! - CoreFoundation, which the menu-bar code links, sets
+//!   `__CF_USER_TEXT_ENCODING` when it is missing or names another user;
+//! - under the hardened runtime (the signed release app), dyld removes every
+//!   `DYLD_*` variable.
+//!
+//! So agy-pocket's `environ` is not quite what the shell passed, and agy must
+//! get what the shell passed.
 //!
 //! The kernel keeps the strings `exec` passed (`sysctl KERN_PROCARGS2`); the
 //! environment's original pointer array, which follows `argv` on the stack,
@@ -113,19 +117,28 @@ pub fn parse_procargs(buf: &[u8]) -> Option<Vec<Vec<u8>>> {
 }
 
 /// Pick the exec-time environment. The kernel's strings are exact; they are
-/// used when they line up with the original pointer array (same count, same
-/// names in the same order). Otherwise the pointer array is used: it is the
-/// exec-time list too, except a variable CoreFoundation rewrote in place.
+/// used when they line up with the original pointer array. Otherwise the
+/// pointer array is used: it is the exec-time list too, except a variable
+/// CoreFoundation rewrote in place and `DYLD_*` variables dyld removed.
 pub fn choose(procargs: Option<Vec<Vec<u8>>>, original: Vec<Vec<u8>>) -> Vec<Vec<u8>> {
     match procargs {
-        Some(p)
-            if p.len() == original.len()
-                && p.iter().zip(&original).all(|(a, b)| key(a) == key(b)) =>
-        {
-            p
-        }
+        Some(p) if lines_up(&p, &original) => p,
         _ => original,
     }
+}
+
+/// Same names in the same order, except that `original` may lack `DYLD_*`
+/// entries (dyld removes them under the hardened runtime).
+fn lines_up(procargs: &[Vec<u8>], original: &[Vec<u8>]) -> bool {
+    let mut rest = original.iter().peekable();
+    for p in procargs {
+        if rest.peek().is_some_and(|o| key(o) == key(p)) {
+            rest.next();
+        } else if !key(p).starts_with(b"DYLD_") {
+            return false;
+        }
+    }
+    rest.next().is_none()
 }
 
 #[cfg(target_os = "macos")]
@@ -264,6 +277,27 @@ mod tests {
         let renamed = vec![b"A=1".to_vec(), b"B=2".to_vec()];
         assert_eq!(choose(Some(kernel), renamed.clone()), renamed);
         assert_eq!(choose(None, array.clone()), array);
+    }
+
+    #[test]
+    fn restores_what_dyld_removed() {
+        let kernel = vec![
+            b"DYLD_LIBRARY_PATH=/a".to_vec(),
+            b"A=1".to_vec(),
+            b"DYLD_FALLBACK_LIBRARY_PATH=/b".to_vec(),
+            b"B=2".to_vec(),
+        ];
+        // The hardened runtime: dyld removed the DYLD_* entries.
+        let pruned = vec![b"A=1".to_vec(), b"B=2".to_vec()];
+        assert_eq!(choose(Some(kernel.clone()), pruned), kernel);
+        // Not pruned (no hardened runtime): the same lists.
+        assert_eq!(choose(Some(kernel.clone()), kernel.clone()), kernel);
+        // Only DYLD_* entries may be missing.
+        let missing_b = vec![b"A=1".to_vec()];
+        assert_eq!(choose(Some(kernel.clone()), missing_b.clone()), missing_b);
+        // An entry the kernel list does not have.
+        let extra = vec![b"A=1".to_vec(), b"B=2".to_vec(), b"C=3".to_vec()];
+        assert_eq!(choose(Some(kernel), extra.clone()), extra);
     }
 
     #[test]
