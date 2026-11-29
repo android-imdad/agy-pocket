@@ -1,0 +1,284 @@
+package io.github.androidimdad.agypocket.net
+
+import io.github.androidimdad.agypocket.protocol.ErrorMessage
+import io.github.androidimdad.agypocket.protocol.Event
+import io.github.androidimdad.agypocket.protocol.HostPort
+import io.github.androidimdad.agypocket.protocol.Input
+import io.github.androidimdad.agypocket.protocol.InputMessage
+import io.github.androidimdad.agypocket.protocol.Screen
+import io.github.androidimdad.agypocket.protocol.Welcome
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/** End-to-end tests of the connection loop against a TLS WebSocket stand-in for the daemon. */
+class MacConnectionTest {
+    private val executor = Executors.newSingleThreadExecutor()
+    private val scope = CoroutineScope(SupervisorJob() + executor.asCoroutineDispatcher())
+    private val client = OkHttpClient.Builder().connectTimeout(2, TimeUnit.SECONDS).build()
+    private val servers = mutableListOf<TlsWebSocketServer>()
+    private val sessionId = "4f1c2b9a7e6d5c4b3a291807f6e5d4c3"
+
+    @After
+    fun tearDown() {
+        scope.cancel()
+        executor.shutdown()
+        servers.forEach { it.close() }
+        client.dispatcher.executorService.shutdown()
+    }
+
+    private class FakeHost(
+        private val addrs: List<HostPort>,
+        private val pin: String,
+        private val subscriptions: Set<String> = emptySet(),
+    ) : MacConnection.Host {
+        val statuses = CopyOnWriteArrayList<LinkStatus>()
+        val welcomes = CopyOnWriteArrayList<Pair<Welcome, Boolean>>()
+        val events = CopyOnWriteArrayList<Pair<Event, Boolean>>()
+        val cursors = CopyOnWriteArrayList<Pair<String, Long>>()
+        val screens = CopyOnWriteArrayList<Screen>()
+        val errors = CopyOnWriteArrayList<ErrorMessage>()
+        val blocked = CopyOnWriteArrayList<String>()
+        val lastGood = CopyOnWriteArrayList<HostPort>()
+
+        @Volatile
+        var caughtUp = 0
+
+        override suspend fun credentials(macId: String) =
+            MacConnection.Credentials(addrs, pin, "d_1", "c2VjcmV0", blockedCode = blocked.lastOrNull())
+
+        override suspend fun saveCursor(macId: String, epoch: String, ack: Long) {
+            cursors += epoch to ack
+        }
+
+        override suspend fun saveLastGoodAddr(macId: String, addr: HostPort) {
+            lastGood += addr
+        }
+
+        override suspend fun saveBlocked(macId: String, code: String) {
+            blocked += code
+        }
+
+        override fun subscriptions(macId: String) = subscriptions
+        override fun onStatus(macId: String, status: LinkStatus) {
+            statuses += status
+        }
+
+        override fun onWelcome(macId: String, welcome: Welcome, epochChanged: Boolean) {
+            welcomes += welcome to epochChanged
+        }
+
+        override fun onEvent(macId: String, event: Event, replayed: Boolean) {
+            events += event to replayed
+        }
+
+        override fun onCaughtUp(macId: String) {
+            caughtUp++
+        }
+
+        override fun onScreen(macId: String, screen: Screen) {
+            screens += screen
+        }
+
+        override fun onServerError(macId: String, error: ErrorMessage) {
+            errors += error
+        }
+    }
+
+    private fun server() = TlsWebSocketServer().start().also { servers += it }
+
+    private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
+
+    private fun welcome(epoch: String, lastSeq: Long) =
+        """{"type":"welcome","v":1,"mac_id":"m_1","mac_name":"Studio Mac","epoch":"$epoch","last_seq":$lastSeq,"sessions":[]}"""
+
+    private fun finished(seq: Long) = """{"type":"finished","seq":$seq,"session_id":"$sessionId"}"""
+
+    private fun connection(host: FakeHost, epoch: String?, ack: Long) = MacConnection(
+        macId = "m_1",
+        initialEpoch = epoch,
+        initialAck = ack,
+        host = host,
+        baseClient = client,
+        scope = scope,
+        backoff = Backoff(baseMillis = 50, capMillis = 200),
+        timing = MacConnection.Timing(openTimeoutMillis = 3_000, welcomeTimeoutMillis = 3_000, replayIdleMillis = 300),
+    )
+
+    @Test
+    fun helloCarriesEpochAndAckThenEventsAreDedupedAndAcked() {
+        val mac = server()
+        mac.enqueueWebSocket { socket, text ->
+            if (json(text)["type"]?.jsonPrimitive?.content == "hello") {
+                socket.send(welcome("e_1", 4))
+                listOf(2L, 3L, 3L, 4L).forEach { socket.send(finished(it)) } // 2 was already handled
+                socket.send("""{"type":"screen","session_id":"$sessionId","cols":2,"rows":1,"lines":[[{"t":"hi"}]]}""")
+                socket.send("""{"type":"mystery","seq":99}""")
+            }
+        }
+        val host = FakeHost(listOf(mac.addr), mac.pin, subscriptions = setOf(sessionId))
+        val connection = connection(host, epoch = "e_1", ack = 2)
+        connection.start()
+
+        val hello = json(mac.nextReceived())
+        assertEquals("hello", hello["type"]!!.jsonPrimitive.content)
+        assertEquals("d_1", hello["device_id"]!!.jsonPrimitive.content)
+        assertEquals("e_1", hello["epoch"]!!.jsonPrimitive.content)
+        assertEquals(2L, hello["ack"]!!.jsonPrimitive.long)
+
+        assertEquals(json("""{"type":"subscribe","session_id":"$sessionId"}"""), json(mac.nextReceived()))
+        eventually { host.statuses.lastOrNull() as? LinkStatus.Connected }
+        eventually { host.events.takeIf { it.size >= 2 } }
+        assertEquals(listOf(3L, 4L), host.events.map { it.first.seq })
+        assertTrue("events up to last_seq are replays", host.events.all { it.second })
+        assertEquals(1, eventually { host.caughtUp.takeIf { it > 0 } })
+        assertEquals(listOf(Welcome(macId = "m_1", macName = "Studio Mac", epoch = "e_1", lastSeq = 4) to false), host.welcomes)
+
+        // The ack goes out once the queued frames are handled; there may be one per drained batch.
+        val acks = generateSequence { mac.received.poll(2, TimeUnit.SECONDS) }
+            .map { json(it) }
+            .first { it["type"]!!.jsonPrimitive.content == "ack" && it["seq"]!!.jsonPrimitive.long == 4L }
+        assertEquals(4L, acks["seq"]!!.jsonPrimitive.long)
+        assertEquals("e_1" to 4L, eventually { host.cursors.lastOrNull()?.takeIf { it.second == 4L } })
+        assertEquals("hi", eventually { host.screens.firstOrNull() }.lines[0][0].t)
+        assertEquals(listOf(mac.addr), host.lastGood)
+
+        assertTrue(connection.send(InputMessage(sessionId, Input.Option(4))))
+        val input = generateSequence { mac.received.poll(2, TimeUnit.SECONDS) }
+            .map { json(it) }
+            .first { it["type"]!!.jsonPrimitive.content == "input" }
+        assertEquals(json("""{"type":"input","session_id":"$sessionId","input":{"kind":"option","index":4}}"""), input)
+        connection.stop()
+    }
+
+    @Test
+    fun firstHelloOmitsEpochAndAck() {
+        val mac = server()
+        mac.enqueueWebSocket { socket, _ -> socket.send(welcome("e_1", 0)) }
+        val host = FakeHost(listOf(mac.addr), mac.pin)
+        val connection = connection(host, epoch = null, ack = 0)
+        connection.start()
+
+        val hello = json(mac.nextReceived())
+        assertFalse("epoch" in hello)
+        assertFalse("ack" in hello)
+        assertEquals(listOf(true), eventually { host.welcomes.takeIf { it.isNotEmpty() } }.map { it.second })
+        connection.stop()
+    }
+
+    @Test
+    fun newEpochResetsTheCursor() {
+        val mac = server()
+        mac.enqueueWebSocket { socket, _ ->
+            socket.send(welcome("e_new", 2))
+            socket.send(finished(1))
+            socket.send(finished(2))
+        }
+        val host = FakeHost(listOf(mac.addr), mac.pin)
+        val connection = connection(host, epoch = "e_old", ack = 40)
+        connection.start()
+
+        val hello = json(mac.nextReceived())
+        assertEquals("e_old", hello["epoch"]!!.jsonPrimitive.content)
+        assertEquals(40L, hello["ack"]!!.jsonPrimitive.long)
+        eventually { host.events.takeIf { it.size == 2 } }
+        assertTrue(host.welcomes.single().second)
+        assertEquals("e_new" to 0L, host.cursors.first())
+        assertEquals("e_new" to 2L, eventually { host.cursors.lastOrNull()?.takeIf { it.second == 2L } })
+        connection.stop()
+    }
+
+    @Test
+    fun reconnectsAfterADropAndResumesFromTheNewAck() {
+        val mac = server()
+        mac.enqueueWebSocket { socket, _ ->
+            socket.send(welcome("e_1", 5))
+            socket.send(finished(5))
+            Thread.sleep(200)
+            socket.close(1001, "going away")
+        }
+        mac.enqueueWebSocket { socket, _ -> socket.send(welcome("e_1", 5)) }
+        val host = FakeHost(listOf(mac.addr), mac.pin)
+        val connection = connection(host, epoch = "e_1", ack = 4)
+        connection.start()
+
+        assertEquals(4L, json(mac.nextReceived())["ack"]!!.jsonPrimitive.long)
+        val second = generateSequence { mac.received.poll(5, TimeUnit.SECONDS) }
+            .map { json(it) }
+            .first { it["type"]!!.jsonPrimitive.content == "hello" }
+        assertEquals(5L, second["ack"]!!.jsonPrimitive.long)
+        assertTrue(host.statuses.any { it is LinkStatus.Waiting && it.problem == LinkProblem.DROPPED })
+        eventually { host.statuses.lastOrNull() as? LinkStatus.Connected }
+        assertEquals(2, mac.connections)
+        connection.stop()
+    }
+
+    @Test
+    fun authFailureBlocksTheMacAndStopsRetrying() {
+        val mac = server()
+        mac.enqueueWebSocket { socket, _ ->
+            socket.send("""{"type":"error","code":"auth_failed","message":"unknown device"}""")
+            socket.close(1008, null)
+        }
+        val host = FakeHost(listOf(mac.addr), mac.pin)
+        connection(host, epoch = "e_1", ack = 0).start()
+
+        assertEquals(LinkStatus.Blocked("auth_failed"), eventually { host.statuses.lastOrNull() as? LinkStatus.Blocked })
+        assertEquals(listOf("auth_failed"), host.blocked)
+        Thread.sleep(300)
+        assertEquals(1, mac.connections)
+    }
+
+    @Test
+    fun pinMismatchIsReportedAndTheNextAddressIsTried() {
+        val impostor = server()
+        val mac = server()
+        mac.enqueueWebSocket { socket, _ -> socket.send(welcome("e_1", 0)) }
+        val host = FakeHost(listOf(impostor.addr, mac.addr), mac.pin)
+        val connection = connection(host, epoch = null, ack = 0)
+        connection.start()
+
+        assertEquals(LinkStatus.Connected(mac.addr), eventually { host.statuses.lastOrNull() as? LinkStatus.Connected })
+        assertTrue(impostor.received.isEmpty())
+        assertEquals(listOf(LinkStatus.Connecting(impostor.addr), LinkStatus.Connecting(mac.addr)), host.statuses.take(2))
+        connection.stop()
+    }
+
+    @Test
+    fun allAddressesFailingWaitsWithBackoffAndReconnectNowSkipsTheWait() {
+        val impostor = server()
+        val host = FakeHost(listOf(impostor.addr), CertificatePins.pinOf(TlsWebSocketServer().certificate.certificate))
+        val connection = MacConnection(
+            macId = "m_1",
+            initialEpoch = null,
+            initialAck = 0,
+            host = host,
+            baseClient = client,
+            scope = scope,
+            backoff = Backoff(baseMillis = 60_000, capMillis = 60_000),
+        )
+        connection.start()
+
+        val waiting = eventually { host.statuses.lastOrNull() as? LinkStatus.Waiting }
+        assertEquals(LinkProblem.PIN_MISMATCH, waiting.problem)
+        val attemptsBefore = host.statuses.count { it is LinkStatus.Connecting }
+        connection.reconnectNow(dropExisting = false)
+        eventually { host.statuses.count { it is LinkStatus.Connecting }.takeIf { it > attemptsBefore } }
+        connection.stop()
+    }
+}
