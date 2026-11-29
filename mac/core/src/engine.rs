@@ -278,8 +278,12 @@ impl Engine {
         let (cols, _) = self.emu.size();
         let c = classify(&self.emu.rows_text(), cols as usize);
         let mut state = c.state;
+        // "starting" only before agy's UI first appears; a blank screen later
+        // (agy leaving the alternate screen on exit) is just unknown.
         if state == SessionState::Unknown && !self.seen_main_ui {
             state = SessionState::Starting;
+        } else if state == SessionState::Starting && self.seen_main_ui {
+            state = SessionState::Unknown;
         }
         let ident = (state, c.card.as_ref().map(|p| p.key()));
         if ident == (self.state, self.card_key.clone()) {
@@ -592,6 +596,16 @@ mod tests {
             kinds(&out),
             vec!["state:idle", "state:working", "state:idle", "finished"]
         );
+    }
+
+    #[test]
+    fn blank_screen_after_the_ui_is_not_starting() {
+        let mut e = Engine::new("s", 40, 40, false);
+        let mut out = e.on_output(&idle_frame(""), 0);
+        out.extend(run(&mut e, 0, 300));
+        out.extend(e.on_output(b"\x1b[H\x1b[2J", 400));
+        out.extend(run(&mut e, 400, 700));
+        assert_eq!(kinds(&out), vec!["state:idle", "state:unknown"]);
     }
 
     #[test]
