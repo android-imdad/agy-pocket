@@ -12,8 +12,9 @@ Mac.
 The project has one version: `version` under `[workspace.package]` in
 [`mac/Cargo.toml`](../mac/Cargo.toml). Everything else reads it:
 
-- the Mac binary (`agy-pocket --help`, the update check's `User-Agent`) and
-  `agy-pocket.app`'s `CFBundleShortVersionString`;
+- the Mac binary, which puts it in the update check's `User-Agent` and
+  messages, and `agy-pocket.app`, which carries it in
+  `CFBundleShortVersionString`;
 - the Android `versionName`, and `versionCode` = MAJOR × 10000 + MINOR × 100 +
   PATCH (0.1.0 is 100), so MINOR and PATCH stay below 100;
 - [`scripts/version.sh`](../scripts/version.sh), which prints it.
