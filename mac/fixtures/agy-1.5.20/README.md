@@ -96,6 +96,18 @@ where it does not move anything on screen.
   name across frames; those fragments were replaced with `user1` by hand,
   keeping the length, and every frame was rendered again to check that no
   part of the name is left.
+- s1 (`question`, `file-create-approval`, `session-exit`) and s3
+  (`command-approval-sync`, `idle-interrupted`) had the same split once each,
+  in a raw `[hello.txt](file:///...)` link agy streamed before drawing it
+  again. In M4, those five bytes per recording were replaced the same way.
+  Rendering the screen dumps and `analysis.json` again gave the same files.
+
+`mac/core/tests/privacy.rs` replays every recording and checks each file and
+the screen after every output chunk: no name after `/Users/` or `-Users-`
+other than the placeholder (or the start of it, while it is being drawn),
+and no e-mail address outside `example.com`. A new fixture directory is
+covered once it has an `output.bin`. Failures report places and lengths but
+not the text itself.
 
 agy conversation and artifact ids (`agy --conversation=...`, `brain/<id>/`)
 are left as printed. They are random ids, and nothing in those folders was read.
@@ -108,4 +120,7 @@ SCRUB_EMAIL=<account e-mail> ./make-fixture.sh <capture dir> <fixture dir> <cut 
 ```
 
 `make-fixture.sh` refuses to finish if the user name or e-mail is still
-present anywhere in the output.
+present anywhere in the output, or if the same scan as the privacy test
+(`cargo run -p agy-pocket-core --example scan_fixture -- <fixture dir>`)
+finds one on any screen. That catches a name agy split across frames, which
+the plain substitutions cannot see; add `--map` arguments for the pieces.

@@ -39,3 +39,14 @@ if [[ -n "$leaks" ]]; then
   echo "$leaks" >&2
   exit 1
 fi
+# agy may stream a path in pieces, so a name split in the bytes can still be
+# whole on screen. Scan every file and every frame for a name after /Users/
+# or -Users- that is not a placeholder, and for an e-mail address outside
+# example.com: the same scan as mac/core/tests/privacy.rs. It prints places
+# and lengths, never the text.
+if ! cargo run --quiet --manifest-path "$here/../../Cargo.toml" \
+  -p agy-pocket-core --example scan_fixture -- "$fix"; then
+  echo "LEAK: $fix still shows a name or an address (see above). Map the" >&2
+  echo "pieces with --map FROM=TO, run again, and do not commit $fix as it is." >&2
+  exit 1
+fi

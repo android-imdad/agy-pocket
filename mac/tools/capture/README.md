@@ -43,5 +43,6 @@ turned on the disambiguate flag. `<esc-legacy>` and `<ctrl-c-legacy>` force
 the single byte.
 
 `scrub` and `render` turn a capture into a fixture, and `make-fixture.sh`
-wraps both (see `mac/fixtures/agy-1.5.20/README.md`). `peek --dir` renders a
+wraps both, then scans every frame for a leftover user name or e-mail
+address (see `mac/fixtures/agy-1.5.20/README.md`). `peek --dir` renders a
 live capture's `raw.bin` and prints it.
