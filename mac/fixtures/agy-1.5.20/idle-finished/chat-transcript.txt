@@ -1,0 +1,12 @@
+=== #1 user
+Run `echo hello` in the terminal.
+
+=== #2 tool Bash(echo hello) done
+
+=== #3 agent
+Ran `echo hello`:
+
+```
+hello
+```
+

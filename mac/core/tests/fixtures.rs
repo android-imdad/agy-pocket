@@ -38,7 +38,8 @@ fn chunks(name: &str) -> (Vec<u8>, Vec<Chunk>) {
 }
 
 /// Feed the recorded output at its recorded times, ticking every 10 ms, then
-/// keep ticking for 3 s. Returns every message except screens.
+/// keep ticking for 3 s. Returns every message except screens and the chat
+/// view (`tests/chat.rs` checks that).
 fn replay(name: &str) -> (Vec<LocalMsg>, Engine) {
     let (data, chunks) = chunks(name);
     let mut e = Engine::new("s", 120, 40, false);
@@ -60,7 +61,12 @@ fn replay(name: &str) -> (Vec<LocalMsg>, Engine) {
     let msgs = out
         .into_iter()
         .filter_map(|o| match o {
-            Out::Msg(LocalMsg::Screen { .. }) => None,
+            Out::Msg(
+                LocalMsg::Screen { .. }
+                | LocalMsg::ChatSnapshot { .. }
+                | LocalMsg::ChatAppend { .. }
+                | LocalMsg::ChatUpdate { .. },
+            ) => None,
             Out::Msg(m) => Some(m),
             Out::Pty(_) => panic!("engine wrote to the PTY without input"),
         })

@@ -3,6 +3,7 @@
 
 pub mod addrs;
 pub mod card;
+pub mod chat;
 pub mod classify;
 pub mod emulator;
 pub mod engine;

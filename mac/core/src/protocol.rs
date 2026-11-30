@@ -152,6 +152,73 @@ pub struct Cursor {
     pub visible: bool,
 }
 
+/// What the dot in front of a tool row says.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum ToolStatus {
+    /// `○`: the tool is running.
+    Running,
+    /// A yellow `●`: agy waits for an answer to a card about this tool.
+    Waiting,
+    /// A green `●` (or any colour not listed here).
+    Done,
+    /// A grey `●`: declined or interrupted.
+    Cancelled,
+    /// A red `●`.
+    Failed,
+}
+
+/// One entry of the chat view. See `protocol/PROTOCOL.md`, "Chat view".
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ChatBody {
+    /// A prompt, slash command or answer the user typed. Plain text.
+    User { text: String },
+    /// agy's reply, in the Markdown subset of PROTOCOL.md.
+    Agent { text: String },
+    /// A tool row: `● Name(args)`. `output` holds the rows agy drew under
+    /// it, and is empty while agy shows the output collapsed.
+    Tool {
+        name: String,
+        args: String,
+        status: ToolStatus,
+        output: Vec<String>,
+    },
+    /// A `⎿` line, `[Rejected] ...` and other short status lines. Plain text.
+    Notice { text: String },
+    /// Lines went by on the screen between two looks: something is missing.
+    Gap,
+    /// The conversation was cleared (`/clear`); a new one starts below.
+    Divider,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ChatMessage {
+    /// Increases through the session; never reused.
+    pub id: u64,
+    #[serde(flatten)]
+    pub body: ChatBody,
+    /// The Mac dropped the start of this message to keep it under the size
+    /// limit.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub trimmed: bool,
+}
+
+impl ChatMessage {
+    /// Bytes of text in the message, for the size limits.
+    pub fn text_len(&self) -> usize {
+        match &self.body {
+            ChatBody::User { text } | ChatBody::Agent { text } | ChatBody::Notice { text } => {
+                text.len()
+            }
+            ChatBody::Tool {
+                name, args, output, ..
+            } => name.len() + args.len() + output.iter().map(|l| l.len() + 1).sum::<usize>(),
+            ChatBody::Gap | ChatBody::Divider => 0,
+        }
+    }
+}
+
 /// Messages on the local Unix-socket link (wrapper or CLI to daemon, and back).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -198,6 +265,28 @@ pub enum LocalMsg {
         session_id: String,
         exit_code: Option<i32>,
     },
+    /// The whole chat, oldest first, in one or more parts. Part 0 replaces
+    /// what the receiver had; later parts add to it; `more` says another
+    /// part follows.
+    ChatSnapshot {
+        session_id: String,
+        part: u32,
+        more: bool,
+        /// Older messages were dropped to stay under the session limits.
+        trimmed: bool,
+        messages: Vec<ChatMessage>,
+    },
+    /// New messages at the end of the chat.
+    ChatAppend {
+        session_id: String,
+        messages: Vec<ChatMessage>,
+    },
+    /// A message changed (a reply still streaming, a tool that finished).
+    /// It replaces the message with the same `id`.
+    ChatUpdate {
+        session_id: String,
+        message: ChatMessage,
+    },
     /// Daemon to wrapper: phone input for this session. With `req`, the
     /// wrapper answers with `input_result`.
     Input {
@@ -237,6 +326,17 @@ pub enum LocalMsg {
 }
 
 impl LocalMsg {
+    /// The session of a chat-view message (`chat_snapshot`, `chat_append`,
+    /// `chat_update`); `None` for any other message.
+    pub fn chat_session(&self) -> Option<&str> {
+        match self {
+            LocalMsg::ChatSnapshot { session_id, .. }
+            | LocalMsg::ChatAppend { session_id, .. }
+            | LocalMsg::ChatUpdate { session_id, .. } => Some(session_id),
+            _ => None,
+        }
+    }
+
     /// True for the session events the daemon fans out with a `seq`.
     pub fn is_queued_event(&self) -> bool {
         matches!(
@@ -464,6 +564,36 @@ mod tests {
             serde_json::to_string(&s).unwrap(),
             r#"{"type":"screen","session_id":"s","cols":2,"rows":1,"cursor":{"row":0,"col":0,"visible":true},"alt_screen":true,"lines":[[{"t":"hi","b":true}]]}"#
         );
+    }
+
+    #[test]
+    fn chat_messages_serialise_flat() {
+        let m = ChatMessage {
+            id: 3,
+            body: ChatBody::Tool {
+                name: "Bash".into(),
+                args: "ls -la".into(),
+                status: ToolStatus::Done,
+                output: vec![],
+            },
+            trimmed: false,
+        };
+        assert_eq!(
+            serde_json::to_string(&m).unwrap(),
+            r#"{"id":3,"kind":"tool","name":"Bash","args":"ls -la","status":"done","output":[]}"#
+        );
+        let gap: ChatMessage = serde_json::from_str(r#"{"id":4,"kind":"gap","extra":1}"#).unwrap();
+        assert_eq!(gap.body, ChatBody::Gap);
+        let agent: ChatMessage =
+            serde_json::from_str(r#"{"id":5,"kind":"agent","text":"x","trimmed":true}"#).unwrap();
+        assert!(agent.trimmed);
+        assert_eq!(agent.text_len(), 1);
+        let upd = LocalMsg::ChatUpdate {
+            session_id: "s".into(),
+            message: agent,
+        };
+        assert_eq!(upd.chat_session(), Some("s"));
+        assert!(!upd.is_queued_event(), "chat is not queued or replayed");
     }
 
     #[test]

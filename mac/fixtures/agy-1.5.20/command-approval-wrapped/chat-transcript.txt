@@ -1,0 +1,8 @@
+=== #1 user
+Run `echo hello from the phone > hello.txt` in the terminal.
+
+=== #2 agent
+I'll run that command for you.
+
+=== #3 tool Bash(echo hello from the phone > hello.txt) waiting
+

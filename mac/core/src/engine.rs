@@ -14,6 +14,9 @@
 //!   `UNKNOWN_CARD_MS` produces a card of kind `unknown`, so the phone still
 //!   gets a "needs input" notification.
 //! - Screens go out at most every `SCREEN_INTERVAL_MS`, and only on change.
+//! - The chat view ([`ChatLog`]) reads the screen once output has been quiet
+//!   for `CHAT_SETTLE_MS`, and at least every `CHAT_INTERVAL_MS` while it
+//!   streams; its changes go out as `chat_append` and `chat_update`.
 //! - Phone input becomes a queue of PTY writes, paced so agy sees separate
 //!   key events.
 //! - Answers name their card (`card_id`) and are applied only while that
@@ -26,6 +29,7 @@
 use std::collections::VecDeque;
 
 use crate::card::ParsedCard;
+use crate::chat::ChatLog;
 use crate::classify::classify;
 use crate::emulator::Emulator;
 use crate::keys::{encode, encode_text};
@@ -35,6 +39,12 @@ pub const SETTLE_MS: u64 = 40;
 pub const STABLE_MS: u64 = 100;
 pub const MAX_CLASSIFY_MS: u64 = 300;
 pub const SCREEN_INTERVAL_MS: u64 = 125;
+/// Quiet time before the chat reads a settled frame.
+pub const CHAT_SETTLE_MS: u64 = 60;
+/// While agy streams, the chat reads the screen at least this often (and at
+/// most once per tick otherwise). Fast enough that rows scrolling through
+/// are seen before they leave the screen.
+pub const CHAT_INTERVAL_MS: u64 = 250;
 pub const UNKNOWN_CARD_MS: u64 = 800;
 pub const FINISH_FALLBACK_MS: u64 = 1500;
 pub const KEY_GAP_MS: u64 = 30;
@@ -122,6 +132,9 @@ pub struct Engine {
     last_write_at: u64,
     /// The card an answer was applied to, and when.
     answered: Option<(String, u64)>,
+    chat: ChatLog,
+    chat_dirty: bool,
+    last_chat_at: Option<u64>,
 }
 
 impl Engine {
@@ -149,6 +162,9 @@ impl Engine {
             actions_ready_at: 0,
             last_write_at: 0,
             answered: None,
+            chat: ChatLog::new(),
+            chat_dirty: false,
+            last_chat_at: None,
         }
     }
 
@@ -162,6 +178,17 @@ impl Engine {
 
     pub fn emulator(&self) -> &Emulator {
         &self.emu
+    }
+
+    /// The chat view built so far.
+    pub fn chat(&self) -> &ChatLog {
+        &self.chat
+    }
+
+    /// The whole chat as `chat_snapshot` messages, for a daemon that needs
+    /// it again (registration, reconnect).
+    pub fn chat_snapshot(&self) -> Vec<LocalMsg> {
+        self.chat.snapshot(&self.session_id)
     }
 
     pub fn on_output(&mut self, bytes: &[u8], now: u64) -> Vec<Out> {
@@ -185,6 +212,7 @@ impl Engine {
         }
         self.dirty = true;
         self.screen_dirty = true;
+        self.chat_dirty = true;
         self.last_output_at = now;
         out
     }
@@ -193,6 +221,7 @@ impl Engine {
         self.emu.resize(cols, rows);
         self.dirty = true;
         self.screen_dirty = true;
+        self.chat_dirty = true;
     }
 
     pub fn on_tick(&mut self, now: u64) -> Vec<Out> {
@@ -245,8 +274,28 @@ impl Engine {
                 out.push(Out::Msg(msg));
             }
         }
+        self.read_chat(now, &mut out);
         self.run_actions(now, &mut out);
         out
+    }
+
+    fn read_chat(&mut self, now: u64, out: &mut Vec<Out>) {
+        if !(self.chat_dirty || self.chat.wants_retry()) {
+            return;
+        }
+        let settled = now.saturating_sub(self.last_output_at) >= CHAT_SETTLE_MS;
+        let due = self
+            .last_chat_at
+            .is_none_or(|t| now.saturating_sub(t) >= CHAT_INTERVAL_MS);
+        if !(settled || due) {
+            return;
+        }
+        self.chat_dirty = false;
+        self.last_chat_at = Some(now);
+        let (cols, _) = self.emu.size();
+        for op in self.chat.observe(&self.emu.screen_lines(), cols, settled) {
+            out.push(Out::Msg(op.into_msg(&self.session_id)));
+        }
     }
 
     pub fn screen_msg(&self) -> LocalMsg {
@@ -648,10 +697,19 @@ mod tests {
         out
     }
 
+    /// The session events in `out`: screens and chat messages left out.
     fn kinds(out: &[Out]) -> Vec<String> {
         msgs(out)
             .iter()
-            .filter(|m| !matches!(m, LocalMsg::Screen { .. }))
+            .filter(|m| {
+                !matches!(
+                    m,
+                    LocalMsg::Screen { .. }
+                        | LocalMsg::ChatAppend { .. }
+                        | LocalMsg::ChatUpdate { .. }
+                        | LocalMsg::ChatSnapshot { .. }
+                )
+            })
             .map(|m| match m {
                 LocalMsg::State { state, .. } => format!(
                     "state:{}",
@@ -786,6 +844,61 @@ mod tests {
         // Redrawing the same content does not resend it.
         e.on_output(b"\x1b[H990", 2000);
         assert_eq!(count(e.on_tick(2000)), 0);
+    }
+
+    #[test]
+    fn the_chat_goes_out_as_changes_at_a_bounded_rate() {
+        let mut e = Engine::new("s", 40, 40, false);
+        let rule = "─".repeat(40);
+        let frame = |reply: &str| {
+            format!(
+                "\x1b[H\x1b[2J\x1b[1;1H\x1b[90m{}\x1b[0m\x1b[2;1H\x1b[1;34m> hi\x1b[0m\x1b[4;1H  {reply}\x1b[37;1H{rule}\x1b[38;1H>\x1b[39;1H{rule}\x1b[40;1H? for shortcuts",
+                "─".repeat(20)
+            )
+            .into_bytes()
+        };
+        let chat = |out: &[Out]| -> Vec<LocalMsg> {
+            msgs(out)
+                .into_iter()
+                .filter(|m| m.chat_session().is_some())
+                .cloned()
+                .collect()
+        };
+        let mut out = e.on_output(&frame("Hello"), 0);
+        out.extend(run(&mut e, 0, 200));
+        let c = chat(&out);
+        assert!(
+            matches!(&c[..], [LocalMsg::ChatAppend { session_id, messages }] if session_id == "s" && messages.len() == 2),
+            "{c:?}"
+        );
+        // The reply grows: the same message, updated.
+        let mut out = e.on_output(&frame("Hello there"), 300);
+        out.extend(run(&mut e, 300, 500));
+        let c = chat(&out);
+        assert!(
+            matches!(&c[..], [LocalMsg::ChatUpdate { message, .. }] if message.id == 2),
+            "{c:?}"
+        );
+        // While output streams (a frame every 10 ms for a second), the chat
+        // reads the screen at most every CHAT_INTERVAL_MS.
+        let mut out = Vec::new();
+        for t in (1000..2000).step_by(10) {
+            out.extend(e.on_output(&frame(&format!("Hello there {t}")), t));
+            out.extend(e.on_tick(t));
+        }
+        let n = chat(&out).len() as u64;
+        assert!(
+            (3..=1000 / CHAT_INTERVAL_MS + 1).contains(&n),
+            "{n} chat messages"
+        );
+        // The last frame is read once output settles.
+        let out = run(&mut e, 2000, 2200);
+        assert_eq!(chat(&out).len(), 1);
+        let snap = e.chat_snapshot();
+        assert!(matches!(
+            &snap[..],
+            [LocalMsg::ChatSnapshot { part: 0, more: false, messages, .. }] if messages.len() == 2
+        ));
     }
 
     #[test]

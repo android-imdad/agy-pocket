@@ -25,13 +25,13 @@ impl Classified {
     }
 }
 
-fn is_spinner(row: &str) -> bool {
+pub(crate) fn is_spinner(row: &str) -> bool {
     let mut it = row.chars();
     matches!(it.next(), Some(c) if ('\u{2801}'..='\u{28ff}').contains(&c)) && it.next() == Some(' ')
 }
 
 /// The input box: `(top rule, bottom rule)`.
-fn input_box(rows: &[String], cols: usize) -> Option<(usize, usize)> {
+pub(crate) fn input_box(rows: &[String], cols: usize) -> Option<(usize, usize)> {
     let full = cols.saturating_sub(1).max(20);
     for top in (0..rows.len().saturating_sub(2)).rev() {
         if !is_rule(&rows[top], full) {

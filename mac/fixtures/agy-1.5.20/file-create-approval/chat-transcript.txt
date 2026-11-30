@@ -1,0 +1,32 @@
+=== #1 user
+Run `echo hello` in the terminal.
+
+=== #2 tool Bash(echo hello) done
+
+=== #3 agent
+Ran `echo hello`:
+
+```
+hello
+```
+
+=== #4 user
+Run `echo hello` in the terminal again.
+
+=== #5 tool Bash(echo hello) done
+
+=== #6 agent
+Ran `echo hello`:
+
+```
+hello
+```
+
+=== #7 user
+Create hello.txt containing hi
+
+=== #8 tool Create(/private/tmp/claude-501/-Users-user1-Docume...000000/scratchpad/agy-fixtures-ws/hello.txt) done
+
+=== #9 agent
+Created hello.txt containing `hi`.
+

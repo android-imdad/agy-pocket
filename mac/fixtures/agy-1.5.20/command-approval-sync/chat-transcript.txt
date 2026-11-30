@@ -1,0 +1,15 @@
+=== #1 user
+Delete hello.txt
+
+=== #2 tool Bash(ls -la) done
+
+=== #3 tool Bash(rm hello.txt) done
+
+=== #4 agent
+Deleted hello.txt.
+
+=== #5 user
+Run `echo bye` in the terminal.
+
+=== #6 tool Bash(echo bye) waiting
+

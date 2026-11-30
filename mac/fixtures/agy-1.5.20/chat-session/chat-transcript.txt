@@ -1,0 +1,128 @@
+=== #1 user
+In 3 short paragraphs, explain what a pseudo-terminal is. Put the key terms in bold, add a bulleted list of three common uses, and end with a 3-line fenced shell code block. Do not use any tools.
+
+=== #2 agent
+A **pseudo-terminal** (**PTY**) is a virtual device pair provided by the **operating system kernel** that emulates a traditional hardware terminal (**TTY**). It lets one program act as a keyboard and screen while another program—such as a **shell** or text editor—runs believing it is connected to a physical terminal.
+
+Every PTY has two linked endpoints: a **master** side and a **slave** side. The controlling application sends input to and reads output from the master side, while the child process attaches to the slave side through the kernel's **line discipline**, which manages character echoing, line editing, and control signals like `SIGINT` (`Ctrl+C`).
+
+Unlike ordinary **pipes**, a PTY passes `isatty()` checks and tracks window dimensions via `SIGWINCH`, enabling interactive features such as **job control**, colored output, cursor movement, and hidden password prompts. Common uses include:
+
+- **Terminal emulators** (such as iTerm2, GNOME Terminal, and Alacritty), which connect a graphical window to the master side and a local **shell** to the slave side.
+- **Remote login services** like **SSH**, which allocate a PTY on the remote machine so network sessions behave like local interactive terminals.
+- **Terminal multiplexers and automation tools** such as **tmux**, **screen**, and **Expect**, which detach, reattach, or script interactive command-line programs.
+
+```
+tty
+ls -l "$(tty)"
+stty size
+```
+
+=== #3 user
+Run `ls -la` in the terminal and tell me how many entries it lists.
+
+=== #4 tool Bash(ls -la) done
+
+=== #5 agent
+`ls -la` lists **4 entries**:
+
+- `.` (current directory)
+- `..` (parent directory)
+- notes.txt
+- src
+
+=== #6 user
+Reply in plain text with the numbers 1 to 90, one number per line, and nothing else. Do not use any tools.
+
+=== #7 agent
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+37
+38
+39
+40
+41
+42
+43
+44
+45
+46
+47
+48
+49
+50
+51
+52
+53
+54
+55
+56
+57
+58
+59
+60
+61
+62
+63
+64
+65
+66
+67
+68
+69
+70
+71
+72
+73
+74
+75
+76
+77
+78
+79
+80
+81
+82
+83
+84
+85
+86
+87
+88
+89
+90
+
