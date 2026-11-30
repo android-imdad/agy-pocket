@@ -78,10 +78,14 @@ On the Mac, once the app is in Applications:
 
 ```sh
 spctl -a -vv /Applications/agy-pocket.app
+codesign -dv --verbose=2 /Applications/agy-pocket.app
 ```
 
-It should say `accepted` and `source=Notarized Developer ID`. The checks for
-the disk image itself are in
+`spctl` should say `accepted`, `source=Notarized Developer ID` and
+`origin=Developer ID Application: Imdad Ismail (F5T725V9YP)`. `codesign`
+should list `Authority=Developer ID Application: Imdad Ismail (F5T725V9YP)`
+and `TeamIdentifier=F5T725V9YP`. If the team ID is different, the app is not
+a build from this project. The checks for the disk image itself are in
 [docs/release.md](docs/release.md#verifying-the-artifacts).
 
 ## First run

@@ -61,8 +61,9 @@ Developer ID certificate.
    From a Certificate Authority), then download it and open it so it lands
    in your login keychain.
 2. In Keychain Access, under login > My Certificates, find
-   "Developer ID Application: <your name> (<team ID>)". Expand it to check
-   the private key is under it.
+   "Developer ID Application: Imdad Ismail (F5T725V9YP)", the identity this
+   project signs with (team ID `F5T725V9YP`). Expand it to check the private
+   key is under it.
 3. Select the certificate (not only the key), File > Export Items, format
    Personal Information Exchange (`.p12`), and give it a strong password. That
    password is `MACOS_CERT_PASSWORD`.
@@ -184,15 +185,21 @@ hdiutil attach -nobrowse -readonly agy-pocket-X.Y.Z.dmg
 spctl -a -vv /Volumes/agy-pocket/agy-pocket.app
 xcrun stapler validate /Volumes/agy-pocket/agy-pocket.app
 codesign --verify --deep --strict --verbose=2 /Volumes/agy-pocket/agy-pocket.app
+codesign -dv --verbose=2 /Volumes/agy-pocket/agy-pocket.app
 hdiutil detach /Volumes/agy-pocket
 
 # The APK (apksigner is in the Android SDK's build-tools).
 apksigner verify --verbose --print-certs agy-pocket-X.Y.Z.apk
 ```
 
-`spctl` should say `accepted` and `source=Notarized Developer ID`. In every release,
-the APK's "certificate SHA-256 digest" must equal the fingerprint in the
-README, which writes it in upper case with colons.
+For the disk image and the app, `spctl` should say `accepted`,
+`source=Notarized Developer ID` and
+`origin=Developer ID Application: Imdad Ismail (F5T725V9YP)`. `codesign -dv`
+should list `Authority=Developer ID Application: Imdad Ismail (F5T725V9YP)`
+and `TeamIdentifier=F5T725V9YP`; a different team ID means the app is not
+this project's build. In every release, the APK's "certificate SHA-256 digest"
+must equal the fingerprint in the README, which writes it in upper case with
+colons.
 
 ## Building a release locally
 
