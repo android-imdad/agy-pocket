@@ -7,19 +7,19 @@ import io.github.androidimdad.agypocket.protocol.Card
  * unit tests.
  *
  * The card gets priority over the terminal mirror: it may take up to [CARD_SHARE] of the
- * area the two share, and the mirror takes the rest. Budget for the target (a 360x640 dp
- * phone with a 3-button bar, the wrapped command card from the fixtures): the card and
- * mirror share 448 dp once the text row is hidden, so the card may use 313 dp; it needs
- * about 300 dp (8 outer + 16 inner padding, a 48 dp header with the details toggle, a
- * 16 dp one-line summary, four 48 dp options and five 4 dp gaps), so all four options show
- * without scrolling.
+ * area the two share, and the mirror takes the rest. On a 360x640 dp phone with a 3-button
+ * bar the card and mirror share 448 dp once the text row is hidden, so the card may use
+ * 313 dp. The wrapped command card from the fixtures needs about 400 dp at 360 dp wide
+ * (12 dp outer and 14 dp inner margins, a 48 dp header with the details toggle, the
+ * question, a two-line monospace summary, four options of 48 to 68 dp, 8 dp apart), so on
+ * that phone it scrolls inside to show its last options; on a 360x800 dp phone it about
+ * fits. In the chat view the card may take 85% of the list's height.
  *
- * Options 2 and 3 stay at two lines because only their quoted command shortens
- * ([OptionLabel]). Option labels get 288 dp of width there (360 less 8 + 12 + 16 dp of
- * padding on each side). Estimated with Roboto Medium at 14 sp and font scale 1, option 2
- * keeps about 13 characters of the command and option 3 about 7; with the command cut to
- * `'…'` the two labels are about 487 and 519 dp long, against 576 dp in two lines. With a
- * larger font scale, a label whose text outside the quotes needs three lines takes 68 dp,
+ * Options 2 and 3 keep the text around their quoted command because only the command
+ * shortens ([OptionLabel]). Option labels get 278 dp of width in the terminal view at
+ * 360 dp (360 less 12 + 1 + 14 + 14 dp on each side) and 262 dp in the chat view, whose
+ * gutter is 20 dp. There option 2 needs three lines even with the command cut to `'…'`,
+ * and option 3 two; a label whose text outside the quotes needs three lines takes 68 dp,
  * and the card scrolls rather than hide that text.
  */
 object PromptLayout {

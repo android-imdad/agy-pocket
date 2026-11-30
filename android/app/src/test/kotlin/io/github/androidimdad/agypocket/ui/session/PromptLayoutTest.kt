@@ -28,7 +28,8 @@ class PromptLayoutTest {
     @Test
     fun theCardMayTakeMostOfTheSharedHeight() {
         assertEquals(313.6f, PromptLayout.cardMaxHeight(448f), 0.01f)
-        // On a 360x640 dp phone the wrapped command card needs about 300 dp (see PromptLayout).
+        // On a 360x640 dp phone the card may use 313 dp of the 448 dp it shares with the
+        // mirror; the wrapped command card needs more and scrolls (see PromptLayout).
         assertTrue(PromptLayout.cardMaxHeight(448f) >= 300f)
     }
 
