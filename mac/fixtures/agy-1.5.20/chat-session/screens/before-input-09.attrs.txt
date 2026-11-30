@@ -1,0 +1,15 @@
+r33 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r34 c000-000 fg=BrightBlue bg=- Flags(0x0) |>|
+r34 c002-006 fg=BrightBlue bg=- Flags(0x0) |/exit|
+r35 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r36 c000-006 fg=BrightBlue bg=- Flags(0x0) |> /exit|
+r36 c009-020 fg=- bg=- Flags(DIM) |Exit the CLI|
+r38 c002-004 fg=BrightBlue bg=- Flags(BOLD) |↑/↓|
+r38 c005-016 fg=BrightBlack bg=- Flags(0x0) | Navigate · |
+r38 c017-021 fg=BrightBlue bg=- Flags(BOLD) |enter|
+r38 c022-031 fg=BrightBlack bg=- Flags(0x0) | Select · |
+r38 c032-034 fg=BrightBlue bg=- Flags(BOLD) |tab|
+r38 c035-043 fg=BrightBlack bg=- Flags(0x0) | Complete|
+r39 c000-012 fg=BrightBlack bg=- Flags(0x0) |esc to cancel|
+r39 c092-095 fg=Yellow bg=- Flags(0x0) |auto|
+r39 c096-119 fg=- bg=- Flags(DIM) | · Gemini 4 Neon · xhigh|

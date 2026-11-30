@@ -1,7 +1,8 @@
 # agy 1.5.20 PTY fixtures
 
-Recorded in Phase 0 with `mac/tools/capture` (`agy-capture`) from real agy
-1.5.20 sessions at 120x40. The findings are in
+Recorded with `mac/tools/capture` (`agy-capture`) from real agy 1.5.20
+sessions at 120x40: s1 to s4 in Phase 0, s5 (`chat-session`) for the chat
+view in M4. The findings are in
 [`docs/spike-agy-prompts.md`](../../../docs/spike-agy-prompts.md).
 
 ## States
@@ -19,6 +20,7 @@ Recorded in Phase 0 with `mac/tools/capture` (`agy-capture`) from real agy
 | `plan-review/` | s2 | `--mode plan`: command card, plan artifact + bell, `/artifact` panel, `n` (reject), reply, bell |
 | `idle-finished-appleterm/` | s4 | one turn with `TERM_PROGRAM=Apple_Terminal`, bell + OSC 9 still present |
 | `session-exit/` | s1 | the whole s1 session through Ctrl+C twice and the resume hint |
+| `chat-session/` | s5 | three turns for the chat view (a formatted reply, a tool row with its output collapsed, 1 to 90 streamed past the top of the screen), then `/exit` |
 
 Fixtures from the same session are prefixes of one byte stream, so
 `question/output.bin` starts with the same bytes as `command-approval/output.bin`.
@@ -86,6 +88,11 @@ where it does not move anything on screen.
   agy wrapped the path mid-id. It is a random id, not personal data;
 - in `plan-review`, agy streamed a home path in pieces (`///Users/<na` +
   `me/.`), so two fragment-specific maps were added.
+- in `chat-session` (s5), the account e-mail became a placeholder of the
+  same length. agy also streamed two file links in pieces that split the user
+  name across frames; those fragments were replaced with `user1` by hand,
+  keeping the length, and every frame was rendered again to check that no
+  part of the name is left.
 
 agy conversation and artifact ids (`agy --conversation=...`, `brain/<id>/`)
 are left as printed. They are random ids, and nothing in those folders was read.

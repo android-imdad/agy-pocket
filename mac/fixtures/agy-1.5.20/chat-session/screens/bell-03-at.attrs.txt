@@ -1,0 +1,9 @@
+r35 c003-007 fg=BrightBlack bg=- Flags(0x0) |Gener|
+r35 c008-012 fg=BrightBlue bg=- Flags(0x0) |ating|
+r35 c013-015 fg=BrightBlack bg=- Flags(0x0) |...|
+r36 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r37 c000-000 fg=BrightBlue bg=- Flags(0x0) |>|
+r38 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r39 c000-012 fg=BrightBlack bg=- Flags(0x0) |esc to cancel|
+r39 c092-095 fg=Yellow bg=- Flags(0x0) |auto|
+r39 c096-119 fg=- bg=- Flags(DIM) | · Gemini 4 Neon · xhigh|

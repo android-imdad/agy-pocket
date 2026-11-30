@@ -380,6 +380,16 @@ fn session_exit() {
 }
 
 #[test]
+fn chat_session() {
+    let (msgs, e) = replay("chat-session");
+    // Trust dialog, then three turns that each end with "ready for input".
+    assert_eq!(cards(&msgs).len(), 1);
+    assert_eq!(cards(&msgs)[0].kind, CardKind::Trust);
+    assert_eq!(count(&msgs, "finished"), 3);
+    assert_eq!(e.state(), SessionState::Unknown, "agy exited with /exit");
+}
+
+#[test]
 fn final_screens_classify_as_expected() {
     for (name, want) in [
         ("trust-prompt", SessionState::Idle),
@@ -393,6 +403,7 @@ fn final_screens_classify_as_expected() {
         ("plan-review", SessionState::Idle),
         ("idle-finished-appleterm", SessionState::Idle),
         ("session-exit", SessionState::Unknown),
+        ("chat-session", SessionState::Unknown),
     ] {
         assert_eq!(final_classification(name).state, want, "{name}");
     }
@@ -411,6 +422,7 @@ fn every_fixture_has_a_test() {
     assert_eq!(
         names,
         [
+            "chat-session",
             "command-approval",
             "command-approval-sync",
             "command-approval-wrapped",

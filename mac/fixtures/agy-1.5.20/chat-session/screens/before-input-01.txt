@@ -1,0 +1,41 @@
+# before-input-01 off=1800 t_ms=2366 alt=true cursor=(13, 99) show_cursor=false kitty=5 sync_pending=0
+00|Accessing workspace:
+01|
+02|/private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-
+03|7943c0d4f745/scratchpad/chat-demo
+04|
+05|Do you trust the contents of this project?
+06|
+07|Antigravity CLI requires permission to read, edit, and execute files here.
+08|
+09|> Yes, I trust this folder
+10|  No, exit
+11|
+12|  ↑/↓ Navigate · enter Confirm
+13|                                                                                            auto · Gemini 4 Neon · xhigh
+14|
+15|
+16|
+17|
+18|
+19|
+20|
+21|
+22|
+23|
+24|
+25|
+26|
+27|
+28|
+29|
+30|
+31|
+32|
+33|
+34|
+35|
+36|
+37|
+38|
+39|

@@ -1,0 +1,14 @@
+{
+  "argv": [
+    "agy"
+  ],
+  "colorterm": "truecolor",
+  "cols": 120,
+  "cwd": "/private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-7943c0d4f745/scratchpad/chat-demo",
+  "interactive": false,
+  "queries_answered_by": "alacritty_terminal emulator (kitty_keyboard on)",
+  "rows": 40,
+  "start_epoch_ms": 1796022032202,
+  "term": "xterm-ghostty",
+  "term_program": "ghostty"
+}

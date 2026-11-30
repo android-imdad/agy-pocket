@@ -1,0 +1,41 @@
+# bell-01-at off=32179 t_ms=30773 alt=true cursor=(37, 2) show_cursor=true kitty=5 sync_pending=0
+00|     ▀▀▀▀▀▀
+01|    ▀▀▀▀▀▀▀▀
+02|   ▄▀▀    ▀▀▄
+03|  ▄▀▀      ▀▀▄
+04|
+05|  Antigravity CLI 1.5.20
+06|  obody@example.comnob (Google AI Pro)
+07|  Gemini 4 Neon (XHigh)
+08|  /private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-7943c0d4f745/scratchpa
+09|
+10|────────────────────────────────────────────────────────────
+11|> In 3 short paragraphs, explain what a pseudo-terminal is. Put the key terms in bold, add a bulleted list of three
+12|  common uses, and end with a 3-line fenced shell code block. Do not use any tools.
+13|
+14|  A pseudo-terminal (PTY) is a virtual device pair provided by the operating system kernel that emulates a
+15|  traditional hardware terminal (TTY). It lets one program act as a keyboard and screen while another program—such as
+16|  a shell or text editor—runs believing it is connected to a physical terminal.
+17|
+18|  Every PTY has two linked endpoints: a master side and a slave side. The controlling application sends input to and
+19|  reads output from the master side, while the child process attaches to the slave side through the kernel's line
+20|  discipline, which manages character echoing, line editing, and control signals like SIGINT (Ctrl+C).
+21|
+22|  Unlike ordinary pipes, a PTY passes isatty() checks and tracks window dimensions via SIGWINCH, enabling interactive
+23|  features such as job control, colored output, cursor movement, and hidden password prompts. Common uses include:
+24|
+25|  • Terminal emulators (such as iTerm2, GNOME Terminal, and Alacritty), which connect a graphical window to the
+26|  master side and a local shell to the slave side.
+27|  • Remote login services like SSH, which allocate a PTY on the remote machine so network sessions behave like local
+28|  interactive terminals.
+29|  • Terminal multiplexers and automation tools such as tmux, screen, and Expect, which detach, reattach, or script
+30|  interactive command-line programs.
+31|
+32|    tty
+33|    ls -l "$(tty)"
+34|    stty size
+35|⣻  Loading...
+36|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+37|>
+38|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+39|esc to cancel                                                                               auto · Gemini 4 Neon · xhigh

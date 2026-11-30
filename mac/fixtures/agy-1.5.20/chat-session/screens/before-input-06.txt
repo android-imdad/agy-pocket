@@ -1,0 +1,41 @@
+# before-input-06 off=44849 t_ms=53007 alt=true cursor=(37, 2) show_cursor=true kitty=5 sync_pending=0
+00|  common uses, and end with a 3-line fenced shell code block. Do not use any tools.
+01|
+02|  A pseudo-terminal (PTY) is a virtual device pair provided by the operating system kernel that emulates a
+03|  traditional hardware terminal (TTY). It lets one program act as a keyboard and screen while another program—such as
+04|  a shell or text editor—runs believing it is connected to a physical terminal.
+05|
+06|  Every PTY has two linked endpoints: a master side and a slave side. The controlling application sends input to and
+07|  reads output from the master side, while the child process attaches to the slave side through the kernel's line
+08|  discipline, which manages character echoing, line editing, and control signals like SIGINT (Ctrl+C).
+09|
+10|  Unlike ordinary pipes, a PTY passes isatty() checks and tracks window dimensions via SIGWINCH, enabling interactive
+11|  features such as job control, colored output, cursor movement, and hidden password prompts. Common uses include:
+12|
+13|  • Terminal emulators (such as iTerm2, GNOME Terminal, and Alacritty), which connect a graphical window to the
+14|  master side and a local shell to the slave side.
+15|  • Remote login services like SSH, which allocate a PTY on the remote machine so network sessions behave like local
+16|  interactive terminals.
+17|  • Terminal multiplexers and automation tools such as tmux, screen, and Expect, which detach, reattach, or script
+18|  interactive command-line programs.
+19|
+20|    tty
+21|    ls -l "$(tty)"
+22|    stty size
+23|
+24|────────────────────────────────────────────────────────────
+25|> Run `ls -la` in the terminal and tell me how many entries it lists.
+26|
+27|● Bash(ls -la) (ctrl+o to expand)
+28|
+29|  ls -la lists 4 entries:
+30|
+31|  • . (current directory)
+32|  • .. (parent directory)
+33|  • notes.txt
+34|  • src
+35|
+36|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+37|>
+38|────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+39|? for shortcuts                                                                             auto · Gemini 4 Neon · xhigh

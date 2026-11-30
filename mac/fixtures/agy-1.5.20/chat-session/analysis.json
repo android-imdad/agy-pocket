@@ -1,0 +1,834 @@
+{
+  "bell_events": [
+    {
+      "ev": "bell",
+      "off": 32179,
+      "t_ms": 30773
+    },
+    {
+      "ev": "bell",
+      "off": 44752,
+      "t_ms": 53006
+    },
+    {
+      "ev": "bell",
+      "off": 62094,
+      "t_ms": 95619
+    }
+  ],
+  "bytes": 64194,
+  "dec_private_modes_raw": {
+    "?1002l": 1,
+    "?1003h": 1,
+    "?1003l": 1,
+    "?1004h": 1,
+    "?1004l": 1,
+    "?1006h": 1,
+    "?1006l": 1,
+    "?1049h": 1,
+    "?1049l": 1,
+    "?2004h": 1,
+    "?2004l": 1,
+    "?2026h": 836,
+    "?2026l": 836,
+    "?25h": 1,
+    "?25l": 1,
+    "?7h": 2,
+    "?7l": 2
+  },
+  "inputs": [
+    {
+      "bytes": "\\r",
+      "kind": "in",
+      "off": 1801,
+      "src": "fifo",
+      "t_ms": 5511
+    },
+    {
+      "bytes": "In 3 short paragraphs, explain what a pseudo-terminal is. Put the key terms in bold, add a bulleted list of three common uses, and end with a 3-line fenced shell code block. Do not use any tools.",
+      "kind": "in",
+      "off": 4092,
+      "src": "fifo",
+      "t_ms": 8153
+    },
+    {
+      "bytes": "\\r",
+      "kind": "in",
+      "off": 4924,
+      "src": "fifo",
+      "t_ms": 8592
+    },
+    {
+      "bytes": "Run `ls -la` in the terminal and tell me how many entries it lists.",
+      "kind": "in",
+      "off": 32277,
+      "src": "fifo",
+      "t_ms": 39021
+    },
+    {
+      "bytes": "\\r",
+      "kind": "in",
+      "off": 32422,
+      "src": "fifo",
+      "t_ms": 39459
+    },
+    {
+      "bytes": "Reply in plain text with the numbers 1 to 90, one number per line, and nothing else. Do not use any tools.",
+      "kind": "in",
+      "off": 44850,
+      "src": "fifo",
+      "t_ms": 64800
+    },
+    {
+      "bytes": "\\r",
+      "kind": "in",
+      "off": 45050,
+      "src": "fifo",
+      "t_ms": 65235
+    },
+    {
+      "bytes": "/exit",
+      "kind": "in",
+      "off": 62192,
+      "src": "fifo",
+      "t_ms": 97194
+    },
+    {
+      "bytes": "\\r",
+      "kind": "in",
+      "off": 62866,
+      "src": "fifo",
+      "t_ms": 97627
+    }
+  ],
+  "mode_changes": [
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": false,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": true
+      },
+      "off": 0,
+      "t_ms": 101
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": true
+      },
+      "off": 46,
+      "t_ms": 102
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": false
+      },
+      "off": 52,
+      "t_ms": 102
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": false
+      },
+      "off": 65,
+      "t_ms": 102
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": false,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": false
+      },
+      "off": 77,
+      "t_ms": 102
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 5,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 4091,
+      "t_ms": 5533
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": true,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 64042,
+      "t_ms": 97634
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": false,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": true,
+        "focus_in_out": true,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 64053,
+      "t_ms": 97634
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": false,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": true,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 64061,
+      "t_ms": 97634
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": false,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": true,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 64069,
+      "t_ms": 97634
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": false,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": true,
+        "show_cursor": true
+      },
+      "off": 64085,
+      "t_ms": 97634
+    },
+    {
+      "ev": "modes",
+      "modes": {
+        "alt_screen": false,
+        "alternate_scroll": true,
+        "app_cursor": false,
+        "app_keypad": false,
+        "bracketed_paste": false,
+        "focus_in_out": false,
+        "kitty_flags": 0,
+        "mouse_click": false,
+        "mouse_drag": false,
+        "mouse_motion": false,
+        "sgr_mouse": false,
+        "show_cursor": true
+      },
+      "off": 64093,
+      "t_ms": 97634
+    }
+  ],
+  "osc_and_titles": [
+    {
+      "ev": "osc",
+      "off": 24,
+      "params": [
+        "11",
+        "?"
+      ],
+      "response": "",
+      "t_ms": 101
+    },
+    {
+      "ev": "osc",
+      "off": 33,
+      "params": [
+        "7501",
+        "?"
+      ],
+      "response": "",
+      "t_ms": 101
+    },
+    {
+      "ev": "osc",
+      "off": 32218,
+      "params": [
+        "9",
+        "Antigravity CLI is ready for input"
+      ],
+      "response": "",
+      "t_ms": 30773
+    },
+    {
+      "ev": "osc",
+      "off": 40642,
+      "params": [
+        "8",
+        "id=jkc39f275ec8af15bc",
+        "file:///private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-7943c0d4f745/scratchpad/chat-demo/notes.txt"
+      ],
+      "response": "",
+      "t_ms": 52273
+    },
+    {
+      "ev": "osc",
+      "off": 40660,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 52273
+    },
+    {
+      "ev": "osc",
+      "off": 40910,
+      "params": [
+        "8",
+        "id=jkec42de294c57eb02",
+        "file:///private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-7943c0d4f745/scratchpad/chat-demo/notes.txt"
+      ],
+      "response": "",
+      "t_ms": 52290
+    },
+    {
+      "ev": "osc",
+      "off": 40928,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 52290
+    },
+    {
+      "ev": "osc",
+      "off": 41236,
+      "params": [
+        "8",
+        "id=jk7b897a1d3e8f0a82",
+        "file:///private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-7943c0d4f745/scratchpad/chat-demo/notes.txt"
+      ],
+      "response": "",
+      "t_ms": 52307
+    },
+    {
+      "ev": "osc",
+      "off": 41254,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 52307
+    },
+    {
+      "ev": "osc",
+      "off": 41484,
+      "params": [
+        "8",
+        "id=jk98b35f51a960498e",
+        "file:///private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-7943c0d4f745/scratchpad/chat-demo/notes.txt"
+      ],
+      "response": "",
+      "t_ms": 52324
+    },
+    {
+      "ev": "osc",
+      "off": 41502,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 52324
+    },
+    {
+      "ev": "osc",
+      "off": 41849,
+      "params": [
+        "8",
+        "id=jka718b74c7f1b5a1f",
+        "file:///private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-7943c0d4f745/scratchpad/chat-demo/notes.txt"
+      ],
+      "response": "",
+      "t_ms": 52490
+    },
+    {
+      "ev": "osc",
+      "off": 41867,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 52490
+    },
+    {
+      "ev": "osc",
+      "off": 42172,
+      "params": [
+        "8",
+        "id=jkb538fa8fa604cd61",
+        "file:///private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-7943c0d4f745/scratchpad/chat-demo/notes.txt"
+      ],
+      "response": "",
+      "t_ms": 52507
+    },
+    {
+      "ev": "osc",
+      "off": 42190,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 52507
+    },
+    {
+      "ev": "osc",
+      "off": 42420,
+      "params": [
+        "8",
+        "id=jkb6b5baf06f83bb94",
+        "file:///private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-7943c0d4f745/scratchpad/chat-demo/notes.txt"
+      ],
+      "response": "",
+      "t_ms": 52524
+    },
+    {
+      "ev": "osc",
+      "off": 42438,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 52524
+    },
+    {
+      "ev": "osc",
+      "off": 42666,
+      "params": [
+        "8",
+        "id=jk8b650d64ea3cd0",
+        "file:///private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-7943c0d4f745/scratchpad/chat-demo/notes.txt"
+      ],
+      "response": "",
+      "t_ms": 52540
+    },
+    {
+      "ev": "osc",
+      "off": 42684,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 52540
+    },
+    {
+      "ev": "osc",
+      "off": 42940,
+      "params": [
+        "8",
+        "id=jk7a42fc9e322c261a",
+        "file:///private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-7943c0d4f745/scratchpad/chat-demo/notes.txt"
+      ],
+      "response": "",
+      "t_ms": 52557
+    },
+    {
+      "ev": "osc",
+      "off": 42958,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 52557
+    },
+    {
+      "ev": "osc",
+      "off": 43181,
+      "params": [
+        "8",
+        "id=jk8b1ff0126f45854c",
+        "file:///private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-7943c0d4f745/scratchpad/chat-demo/notes.txt"
+      ],
+      "response": "",
+      "t_ms": 52573
+    },
+    {
+      "ev": "osc",
+      "off": 43199,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 52573
+    },
+    {
+      "ev": "osc",
+      "off": 43475,
+      "params": [
+        "8",
+        "id=jk82b039f6f2149d07",
+        "file:///private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-7943c0d4f745/scratchpad/chat-demo/notes.txt"
+      ],
+      "response": "",
+      "t_ms": 52590
+    },
+    {
+      "ev": "osc",
+      "off": 43493,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 52590
+    },
+    {
+      "ev": "osc",
+      "off": 43734,
+      "params": [
+        "8",
+        "id=jkfae9524a321f4590",
+        "file:///private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-7943c0d4f745/scratchpad/chat-demo/notes.txt"
+      ],
+      "response": "",
+      "t_ms": 52606
+    },
+    {
+      "ev": "osc",
+      "off": 43752,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 52606
+    },
+    {
+      "ev": "osc",
+      "off": 44189,
+      "params": [
+        "8",
+        "id=jk8e3b355ce9a30bc9",
+        "file:///private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-7943c0d4f745/scratchpad/chat-demo/notes.txt"
+      ],
+      "response": "",
+      "t_ms": 52707
+    },
+    {
+      "ev": "osc",
+      "off": 44207,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 52707
+    },
+    {
+      "ev": "osc",
+      "off": 44389,
+      "params": [
+        "8",
+        "id=jk94b089c80f363b1d",
+        "file:///private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-7943c0d4f745/scratchpad/chat-demo/src"
+      ],
+      "response": "",
+      "t_ms": 52707
+    },
+    {
+      "ev": "osc",
+      "off": 44401,
+      "params": [
+        "8",
+        "",
+        ""
+      ],
+      "response": "",
+      "t_ms": 52707
+    },
+    {
+      "ev": "osc",
+      "off": 44791,
+      "params": [
+        "9",
+        "Antigravity CLI is ready for input"
+      ],
+      "response": "",
+      "t_ms": 53006
+    },
+    {
+      "ev": "osc",
+      "off": 62133,
+      "params": [
+        "9",
+        "Antigravity CLI is ready for input"
+      ],
+      "response": "",
+      "t_ms": 95619
+    }
+  ],
+  "osc_terminator_or_other_0x07": 33,
+  "queries": [
+    {
+      "ev": "query",
+      "off": 8,
+      "response": "",
+      "sig": "CSI ?2026$p",
+      "t_ms": 101
+    },
+    {
+      "ev": "query",
+      "off": 17,
+      "response": "",
+      "sig": "CSI ?2027$p",
+      "t_ms": 101
+    },
+    {
+      "ev": "query",
+      "off": 81,
+      "response": "",
+      "sig": "CSI ?0u",
+      "t_ms": 102
+    },
+    {
+      "ev": "query",
+      "off": 2932,
+      "response": "",
+      "sig": "CSI 0n",
+      "t_ms": 5532
+    }
+  ],
+  "screens": [
+    {
+      "name": "before-input-01",
+      "off": 1800,
+      "t_ms": 2366
+    },
+    {
+      "name": "before-input-02",
+      "off": 4091,
+      "t_ms": 5533
+    },
+    {
+      "name": "before-input-03",
+      "off": 4923,
+      "t_ms": 8256
+    },
+    {
+      "name": "bell-01-at",
+      "off": 32179,
+      "t_ms": 30773
+    },
+    {
+      "name": "before-input-04",
+      "off": 32276,
+      "t_ms": 30775
+    },
+    {
+      "name": "bell-01-settled",
+      "off": 32276,
+      "t_ms": 30775
+    },
+    {
+      "name": "before-input-05",
+      "off": 32421,
+      "t_ms": 39056
+    },
+    {
+      "name": "bell-02-at",
+      "off": 44752,
+      "t_ms": 53006
+    },
+    {
+      "name": "before-input-06",
+      "off": 44849,
+      "t_ms": 53007
+    },
+    {
+      "name": "bell-02-settled",
+      "off": 44849,
+      "t_ms": 53007
+    },
+    {
+      "name": "before-input-07",
+      "off": 45049,
+      "t_ms": 64852
+    },
+    {
+      "name": "bell-03-at",
+      "off": 62094,
+      "t_ms": 95619
+    },
+    {
+      "name": "before-input-08",
+      "off": 62191,
+      "t_ms": 95620
+    },
+    {
+      "name": "bell-03-settled",
+      "off": 62191,
+      "t_ms": 95620
+    },
+    {
+      "name": "before-input-09",
+      "off": 62865,
+      "t_ms": 97215
+    },
+    {
+      "name": "final",
+      "off": 64193,
+      "t_ms": 97634
+    }
+  ],
+  "standalone_bells": [
+    32179,
+    44752,
+    62094
+  ],
+  "total_0x07_bytes": 36,
+  "unhandled_seqs_first_seen": [
+    "CSI >4m",
+    "CSI ?5W",
+    "CSI >4;2m",
+    "CSI >5u",
+    "CSI 6`",
+    "CSI 5`",
+    "CSI 4`",
+    "CSI 5b",
+    "CSI ?2026h",
+    "CSI ?2026l",
+    "CSI ?1004h",
+    "CSI  0q",
+    "CSI 7`",
+    "CSI ?7l",
+    "CSI ?7h",
+    "CSI 3`",
+    "CSI 114`",
+    "CSI <1u",
+    "CSI ?1004l"
+  ]
+}

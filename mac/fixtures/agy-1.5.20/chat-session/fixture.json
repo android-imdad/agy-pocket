@@ -1,0 +1,127 @@
+{
+  "state": "chat-session",
+  "agy_version": "1.5.20",
+  "source_session": "s5",
+  "terminal_profile": "ghostty-like",
+  "terminal_profile_note": "TERM=xterm-ghostty TERM_PROGRAM=ghostty; alacritty_terminal answered agy's startup queries, and agy wrapped every frame in CSI ?2026h ... CSI ?2026l.",
+  "agent_mode": "auto",
+  "size": {
+    "cols": 120,
+    "rows": 40
+  },
+  "summary": "A three-turn conversation for the chat view. Trust dialog, Enter. Turn 1: three paragraphs with bold terms, three bullets (wrapped rows continue at column 2) and a code block drawn indented 4 without fences. Turn 2: auto mode ran `ls -la` with its output collapsed, then a reply with four bullets. Turn 3: the numbers 1 to 90 streamed a few rows per frame; every number was drawn at some point, but only 56..90 are on the last screen. Then /exit. Each turn ends with BEL + OSC 9 \"ready for input\".",
+  "files": {
+    "output": "output.bin",
+    "timeline": "timeline.jsonl",
+    "analysis": "analysis.json"
+  },
+  "bells": [
+    {
+      "n": 1,
+      "off": 32179,
+      "t_ms": 30773,
+      "osc9": "Antigravity CLI is ready for input"
+    },
+    {
+      "n": 2,
+      "off": 44752,
+      "t_ms": 53006,
+      "osc9": "Antigravity CLI is ready for input"
+    },
+    {
+      "n": 3,
+      "off": 62094,
+      "t_ms": 95619,
+      "osc9": "Antigravity CLI is ready for input"
+    }
+  ],
+  "state_bell": 3,
+  "screens": {
+    "trust_dialog": "screens/before-input-01.txt",
+    "turn1_reply": "screens/bell-01-settled.txt",
+    "turn2_streaming": "screens/bell-02-at.txt",
+    "turn2_reply": "screens/bell-02-settled.txt",
+    "turn3_streaming": "screens/bell-03-at.txt",
+    "turn3_reply": "screens/bell-03-settled.txt",
+    "slash_exit": "screens/before-input-09.txt",
+    "after_exit": "screens/final.txt"
+  },
+  "inputs": [
+    {
+      "n": 1,
+      "off": 1801,
+      "t_ms": 5511,
+      "bytes": "\\r"
+    },
+    {
+      "n": 2,
+      "off": 4092,
+      "t_ms": 8153,
+      "bytes": "In 3 short paragraphs, explain what a pseudo-terminal is. Put the key terms in bold, add a bulleted list of three common uses, and end with a 3-line fenced shell code block. Do not use any tools."
+    },
+    {
+      "n": 3,
+      "off": 4924,
+      "t_ms": 8592,
+      "bytes": "\\r"
+    },
+    {
+      "n": 4,
+      "off": 32277,
+      "t_ms": 39021,
+      "bytes": "Run `ls -la` in the terminal and tell me how many entries it lists."
+    },
+    {
+      "n": 5,
+      "off": 32422,
+      "t_ms": 39459,
+      "bytes": "\\r"
+    },
+    {
+      "n": 6,
+      "off": 44850,
+      "t_ms": 64800,
+      "bytes": "Reply in plain text with the numbers 1 to 90, one number per line, and nothing else. Do not use any tools."
+    },
+    {
+      "n": 7,
+      "off": 45050,
+      "t_ms": 65235,
+      "bytes": "\\r"
+    },
+    {
+      "n": 8,
+      "off": 62192,
+      "t_ms": 97194,
+      "bytes": "/exit"
+    },
+    {
+      "n": 9,
+      "off": 62866,
+      "t_ms": 97627,
+      "bytes": "\\r"
+    }
+  ],
+  "expected": {
+    "kind": "chat",
+    "transcript": "chat-transcript.txt",
+    "anchors": [
+      "user turn: 60-column '─' rule (BrightBlack), then '> <prompt>' (Blue bold); wrapped rows continue at column 2 in the same colour",
+      "agent text indented 2, wrapped at cols - 3 (117); bold spans SGR 1 on the default colour; inline code BrightBlue",
+      "bullets '  • <item>', wrapped rows continue at column 2 (not under the item text)",
+      "code block rows indented 4, syntax colours (indexed 252, 214, 70), no ``` fences on screen",
+      "tool row '● Bash(ls -la) (ctrl+o to expand)': '●' Green, name Yellow bold, args White; output collapsed, not on screen",
+      "while streaming: '<braille>  Generating...' (or a thinking summary) on the row above the input box",
+      "header: logo, 'Antigravity CLI 1.5.20' (BrightBlue bold), account row, model, folder (BrightBlack, cut at the right edge); scrolls off with the transcript"
+    ],
+    "chat": [
+      "user: the turn 1 prompt",
+      "agent: 3 paragraphs with bold key terms, 3 bullets, a 3-line code block (tty, ls -l \"$(tty)\", stty size)",
+      "user: the turn 2 prompt",
+      "tool: Bash(ls -la), done, no output",
+      "agent: a line and 4 bullets",
+      "user: the turn 3 prompt",
+      "agent: 1..90, one per line, each once"
+    ]
+  }
+}

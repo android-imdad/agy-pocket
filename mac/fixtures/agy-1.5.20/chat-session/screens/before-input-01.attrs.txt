@@ -1,0 +1,12 @@
+r00 c000-019 fg=Yellow bg=- Flags(BOLD) |Accessing workspace:|
+r02 c000-095 fg=- bg=- Flags(BOLD) |/private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-|
+r03 c000-032 fg=- bg=- Flags(BOLD) |7943c0d4f745/scratchpad/chat-demo|
+r07 c000-014 fg=#4285f4 bg=- Flags(0x0) |Antigravity CLI|
+r09 c000-025 fg=BrightBlue bg=- Flags(0x0) |> Yes, I trust this folder|
+r10 c002-009 fg=BrightBlack bg=- Flags(0x0) |No, exit|
+r12 c002-004 fg=BrightBlue bg=- Flags(BOLD) |↑/↓|
+r12 c005-016 fg=BrightBlack bg=- Flags(0x0) | Navigate · |
+r12 c017-021 fg=BrightBlue bg=- Flags(BOLD) |enter|
+r12 c022-029 fg=BrightBlack bg=- Flags(0x0) | Confirm|
+r13 c092-095 fg=Yellow bg=- Flags(0x0) |auto|
+r13 c096-119 fg=- bg=- Flags(DIM) | · Gemini 4 Neon · xhigh|

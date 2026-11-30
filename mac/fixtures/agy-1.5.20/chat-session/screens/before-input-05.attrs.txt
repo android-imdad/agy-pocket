@@ -1,0 +1,68 @@
+r00 c005-005 fg=#9ec345 bg=#86c64e Flags(0x0) |▀|
+r00 c006-006 fg=#b5b43e bg=#75b45e Flags(0x0) |▀|
+r00 c007-007 fg=#e2993d bg=#cc954d Flags(0x0) |▀|
+r00 c008-008 fg=#f67a34 bg=#ef7947 Flags(0x0) |▀|
+r00 c009-009 fg=#f86a35 bg=#e16652 Flags(0x0) |▀|
+r00 c010-010 fg=#ef5442 bg=#e14f59 Flags(0x0) |▀|
+r01 c004-004 fg=#7cc251 bg=#80c654 Flags(0x0) |▀|
+r01 c005-005 fg=#71c25c bg=#54b881 Flags(0x0) |▀|
+r01 c006-006 fg=#5ca98f bg=#4097de Flags(0x0) |▀|
+r01 c007-007 fg=#5c91b3 bg=- Flags(0x0) |▀|
+r01 c008-008 fg=#8373b0 bg=- Flags(0x0) |▀|
+r01 c009-009 fg=#746fc3 bg=#4a7ee4 Flags(0x0) |▀|
+r01 c010-010 fg=#995da8 bg=#706ece Flags(0x0) |▀|
+r01 c011-011 fg=#9c5b97 bg=#8f64b4 Flags(0x0) |▀|
+r02 c003-003 fg=#6dc694 bg=- Flags(0x0) |▄|
+r02 c004-004 fg=#61c37d bg=#62bad5 Flags(0x0) |▀|
+r02 c005-005 fg=#43aeab bg=#47a8dc Flags(0x0) |▀|
+r02 c010-010 fg=#4a80ea bg=#3d89fb Flags(0x0) |▀|
+r02 c011-011 fg=#6c73d8 bg=#4a81f0 Flags(0x0) |▀|
+r02 c012-012 fg=#6579e1 bg=- Flags(0x0) |▄|
+r03 c002-002 fg=#67b9f4 bg=- Flags(0x0) |▄|
+r03 c003-003 fg=#6bc7a3 bg=#64b6f6 Flags(0x0) |▀|
+r03 c004-004 fg=#64b6f6 bg=- Flags(0x0) |▀|
+r03 c011-011 fg=#3886fb bg=- Flags(0x0) |▀|
+r03 c012-012 fg=#4881f4 bg=#3883f9 Flags(0x0) |▀|
+r03 c013-013 fg=#3d85fc bg=- Flags(0x0) |▄|
+r05 c002-023 fg=BrightBlue bg=- Flags(BOLD) |Antigravity CLI 1.5.20|
+r07 c002-022 fg=BrightBlack bg=- Flags(0x0) |Gemini 4 Neon (XHigh)|
+r08 c002-119 fg=BrightBlack bg=- Flags(0x0) |/private/tmp/claude-501/-Users-user1-Documents-projects-antigravity-rem/25412ee8-ba35-4801-b754-7943c0d4f745/scratchpa|
+r10 c000-059 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────|
+r11 c000-114 fg=Blue bg=- Flags(BOLD) |> In 3 short paragraphs, explain what a pseudo-terminal is. Put the key terms in bold, add a bulleted list of three|
+r12 c000-082 fg=Blue bg=- Flags(BOLD) |  common uses, and end with a 3-line fenced shell code block. Do not use any tools.|
+r14 c004-018 fg=- bg=- Flags(BOLD) |pseudo-terminal|
+r14 c021-023 fg=- bg=- Flags(BOLD) |PTY|
+r14 c067-089 fg=- bg=- Flags(BOLD) |operating system kernel|
+r15 c033-035 fg=- bg=- Flags(BOLD) |TTY|
+r16 c004-008 fg=- bg=- Flags(BOLD) |shell|
+r18 c040-045 fg=- bg=- Flags(BOLD) |master|
+r18 c058-062 fg=- bg=- Flags(BOLD) |slave|
+r19 c109-112 fg=- bg=- Flags(BOLD) |line|
+r20 c002-011 fg=- bg=- Flags(BOLD) |discipline|
+r20 c086-091 fg=BrightBlue bg=- Flags(0x0) |SIGINT|
+r20 c094-099 fg=BrightBlue bg=- Flags(0x0) |Ctrl+C|
+r22 c018-022 fg=- bg=- Flags(BOLD) |pipes|
+r22 c038-045 fg=BrightBlue bg=- Flags(0x0) |isatty()|
+r22 c087-094 fg=BrightBlue bg=- Flags(0x0) |SIGWINCH|
+r23 c019-029 fg=- bg=- Flags(BOLD) |job control|
+r25 c004-021 fg=- bg=- Flags(BOLD) |Terminal emulators|
+r26 c026-030 fg=- bg=- Flags(BOLD) |shell|
+r27 c004-024 fg=- bg=- Flags(BOLD) |Remote login services|
+r27 c031-033 fg=- bg=- Flags(BOLD) |SSH|
+r29 c004-045 fg=- bg=- Flags(BOLD) |Terminal multiplexers and automation tools|
+r29 c055-058 fg=- bg=- Flags(BOLD) |tmux|
+r29 c061-066 fg=- bg=- Flags(BOLD) |screen|
+r29 c073-078 fg=- bg=- Flags(BOLD) |Expect|
+r32 c004-006 fg=i252 bg=- Flags(0x0) |tty|
+r33 c004-009 fg=i252 bg=- Flags(0x0) |ls -l |
+r33 c010-010 fg=i214 bg=- Flags(0x0) |"|
+r33 c011-012 fg=i70 bg=- Flags(BOLD) |$(|
+r33 c013-015 fg=i252 bg=- Flags(0x0) |tty|
+r33 c016-016 fg=i70 bg=- Flags(BOLD) |)|
+r33 c017-017 fg=i214 bg=- Flags(0x0) |"|
+r34 c004-012 fg=i252 bg=- Flags(0x0) |stty size|
+r36 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r37 c000-000 fg=BrightBlue bg=- Flags(0x0) |>|
+r38 c000-119 fg=BrightBlack bg=- Flags(0x0) |────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────|
+r39 c092-095 fg=Yellow bg=- Flags(0x0) |auto|
+r39 c096-119 fg=- bg=- Flags(DIM) | · Gemini 4 Neon · xhigh|
