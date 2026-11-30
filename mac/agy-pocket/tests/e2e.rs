@@ -659,7 +659,15 @@ async fn terminal_size_resize_and_restore() {
     assert_eq!(status.code(), Some(0));
     assert_eq!(std::fs::read_to_string(&log).unwrap(), "100x30\n90x25\n");
     let after = termios(&slave);
-    assert_eq!(after.c_lflag, before.c_lflag, "terminal restored on exit");
+    // PENDIN and FLUSHO are state the kernel keeps, not modes. macOS sets PENDIN
+    // when canonical mode comes back and clears it on the next read; whether the
+    // wrapper's stdin thread reads again before the process exits is timing.
+    let state = libc::PENDIN | libc::FLUSHO;
+    assert_eq!(
+        after.c_lflag & !state,
+        before.c_lflag & !state,
+        "terminal restored on exit"
+    );
     assert_eq!(after.c_iflag, before.c_iflag);
     assert_eq!(after.c_oflag, before.c_oflag);
 }
