@@ -1,5 +1,8 @@
 package io.github.androidimdad.agypocket.hub
 
+import io.github.androidimdad.agypocket.chat.Chat
+import io.github.androidimdad.agypocket.chat.ChatState
+import io.github.androidimdad.agypocket.chat.ChatSupport
 import io.github.androidimdad.agypocket.data.KeystoreSecretBox
 import io.github.androidimdad.agypocket.data.MacRecord
 import io.github.androidimdad.agypocket.data.MacStore
@@ -12,6 +15,7 @@ import io.github.androidimdad.agypocket.net.MacConnection
 import io.github.androidimdad.agypocket.net.PairingClient
 import io.github.androidimdad.agypocket.protocol.CardOpened
 import io.github.androidimdad.agypocket.protocol.CardResolved
+import io.github.androidimdad.agypocket.protocol.ChatEvent
 import io.github.androidimdad.agypocket.protocol.ErrorCodes
 import io.github.androidimdad.agypocket.protocol.ErrorMessage
 import io.github.androidimdad.agypocket.protocol.Event
@@ -32,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,8 +88,13 @@ enum class ForgetResult {
 
 /**
  * Owns one [MacConnection] per paired Mac while the connection service runs, and the
- * live state built from `welcome` and events: sessions per Mac, screen mirrors, and the
- * bookkeeping for notifications.
+ * live state built from `welcome` and events: sessions per Mac, screen mirrors, chat views,
+ * and the bookkeeping for notifications.
+ *
+ * A session's chat lives in memory only: it is never stored, logged or put in a
+ * notification. It goes once the session no longer runs on the Mac (it ended, or the
+ * Mac's session list lacks it), unless a session screen holds it ([holdChat]); then it
+ * stays, read-only, until the screen lets go.
  *
  * All mutable state is confined to a single-threaded dispatcher; public methods hop onto
  * it. Notifications for replayed events (queued while the phone was away) are held until
@@ -101,6 +111,11 @@ class MacHub(
     private val dialer: Dialer = Dialer.DEFAULT,
     /** Connection timings; tests shorten them. */
     private val timing: MacConnection.Timing = MacConnection.Timing(),
+    /**
+     * How long an ended session's chat outlives the last screen that held it, so a screen
+     * that is only being recreated (rotation) finds it again.
+     */
+    private val chatReleaseGraceMillis: Long = 5_000,
 ) : MacConnection.Host {
 
     private val dispatcher = Dispatchers.Default.limitedParallelism(1)
@@ -133,6 +148,15 @@ class MacHub(
     private val sessionsByMac = MutableStateFlow<Map<String, Map<String, Session>>>(emptyMap())
     private val endedSessions = MutableStateFlow<Map<SessionKey, Int?>>(emptyMap())
     private val screens = ConcurrentHashMap<SessionKey, MutableStateFlow<Screen?>>()
+
+    // The chat view. The flows are read from the UI; the rest is confined to [dispatcher].
+    private val chats = ConcurrentHashMap<SessionKey, MutableStateFlow<Chat>>()
+    private val chatStates = HashMap<SessionKey, ChatState>()
+    private val chatHolders = HashMap<SessionKey, Int>()
+    private val chatDrops = HashMap<SessionKey, Job>()
+
+    /** Each Mac's `features` from its last `welcome` in this process; absent before the first. */
+    private val features = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
     private val noticeFlow = MutableSharedFlow<HubNotice>(extraBufferCapacity = 32)
 
     val macs: Flow<List<MacView>> = combine(store.records, statuses, sessionsByMac) { records, status, sessions ->
@@ -177,6 +201,48 @@ class MacHub(
 
     fun screen(macId: String, sessionId: String): StateFlow<Screen?> =
         screens.getOrPut(SessionKey(macId, sessionId)) { MutableStateFlow(null) }
+
+    /** The session's chat view, kept up to date while the session is subscribed. */
+    fun chat(macId: String, sessionId: String): StateFlow<Chat> = chatFlow(SessionKey(macId, sessionId))
+
+    /** Whether [macId] sends the chat view; [ChatSupport.UNKNOWN] until its first `welcome`. */
+    fun chatSupport(macId: String): Flow<ChatSupport> =
+        features.map { ChatSupport.of(it[macId]) }.distinctUntilChanged()
+
+    /** [chatSupport] as it is now, for a screen's first frame. */
+    fun chatSupportNow(macId: String): ChatSupport = ChatSupport.of(features.value[macId])
+
+    /**
+     * A session screen shows this chat: keep it after the session ends, until [releaseChat].
+     * Calls nest.
+     */
+    fun holdChat(macId: String, sessionId: String) {
+        scope.launch {
+            val key = SessionKey(macId, sessionId)
+            chatHolders[key] = (chatHolders[key] ?: 0) + 1
+            chatDrops.remove(key)?.cancel()
+        }
+    }
+
+    /** Undoes one [holdChat]. An ended session's chat goes [chatReleaseGraceMillis] later. */
+    fun releaseChat(macId: String, sessionId: String) {
+        scope.launch {
+            val key = SessionKey(macId, sessionId)
+            val count = (chatHolders[key] ?: 0) - 1
+            if (count > 0) {
+                chatHolders[key] = count
+                return@launch
+            }
+            chatHolders.remove(key)
+            if (isRunning(key)) return@launch
+            chatDrops.remove(key)?.cancel()
+            chatDrops[key] = scope.launch {
+                delay(chatReleaseGraceMillis)
+                chatDrops.remove(key)
+                if (key !in chatHolders && !isRunning(key)) dropChat(key)
+            }
+        }
+    }
 
     /** Starts connecting to every paired Mac. Called by the connection service. */
     fun start() {
@@ -313,6 +379,11 @@ class MacHub(
         sessionsByMac.update { it - macId }
         endedSessions.update { all -> all.filterKeys { it.macId != macId } }
         screens.keys.removeAll { it.macId == macId }
+        chats.keys.filter { it.macId == macId }.forEach { chats.remove(it)?.value = Chat() }
+        chatStates.keys.removeAll { it.macId == macId }
+        chatHolders.keys.removeAll { it.macId == macId }
+        chatDrops.keys.filter { it.macId == macId }.forEach { chatDrops.remove(it)?.cancel() }
+        features.update { it - macId }
         notifiedCards.keys.removeAll { it.macId == macId }
         subscriptionCounts.keys.removeAll { it.macId == macId }
         pendingAlerts.remove(macId)
@@ -363,6 +434,7 @@ class MacHub(
             // Removed by the Mac (or unusable): its sessions and alerts go before the status
             // says so, so nothing that sees "removed" still finds them.
             sessionsByMac.update { it - macId }
+            chatStates.keys.filter { it.macId == macId }.forEach { chatSessionGone(it) }
             notifiedCards.keys.removeAll { it.macId == macId }
             pendingAlerts.remove(macId)
             notifier.cancelAll(macId)
@@ -374,6 +446,9 @@ class MacHub(
         val sessions = LinkedHashMap<String, Session>()
         welcome.sessions.forEach { sessions[it.id] = it }
         sessionsByMac.update { it + (macId to sessions) }
+        features.update { it + (macId to welcome.features.toSet()) }
+        // Sessions that ended while this phone was away.
+        chatStates.keys.filter { it.macId == macId && it.sessionId !in sessions }.forEach { chatSessionGone(it) }
         if (epochChanged) {
             // Card ids restart with the daemon, so an old id must not suppress a new alert.
             notifiedCards.keys.removeAll { it.macId == macId }
@@ -423,6 +498,7 @@ class MacHub(
                 endedSessions.update { it + (key to event.exitCode) }
                 pendingAlerts[macId]?.keys?.removeAll { it.first == event.sessionId }
                 notifiedCards.remove(key)
+                chatSessionGone(key)
                 // Any alert of an ended session is stale, "finished" included.
                 notifier.sessionEnded(macId, event.sessionId)
             }
@@ -437,6 +513,12 @@ class MacHub(
         screens.getOrPut(SessionKey(macId, screen.sessionId)) { MutableStateFlow(null) }.value = screen
     }
 
+    override fun onChat(macId: String, event: ChatEvent) {
+        val key = SessionKey(macId, event.sessionId)
+        val state = chatStates.getOrPut(key) { ChatState() }
+        if (state.apply(event)) chatFlow(key).value = state.chat
+    }
+
     override fun onServerError(macId: String, error: ErrorMessage) {
         val sessionId = error.sessionId
         if (error.code == ErrorCodes.CARD_STALE && sessionId != null) {
@@ -448,6 +530,28 @@ class MacHub(
             return
         }
         noticeFlow.tryEmit(HubNotice.ServerError(macId, error.code, error.message))
+    }
+
+    // -----------------------------------------------------------------------
+    // Chat view
+    // -----------------------------------------------------------------------
+
+    private fun chatFlow(key: SessionKey): MutableStateFlow<Chat> = chats.getOrPut(key) { MutableStateFlow(Chat()) }
+
+    private fun isRunning(key: SessionKey): Boolean = sessionsByMac.value[key.macId]?.containsKey(key.sessionId) == true
+
+    /** The session no longer runs on the Mac: its chat goes, unless a screen holds it. */
+    private fun chatSessionGone(key: SessionKey) {
+        if (key !in chatHolders) dropChat(key)
+    }
+
+    /**
+     * Forgets the session's chat. The flow stays, empty, so a screen that already has it
+     * still gets the chat if the session comes back (registered again after a restart).
+     */
+    private fun dropChat(key: SessionKey) {
+        chatStates.remove(key)
+        chats[key]?.value = Chat()
     }
 
     // -----------------------------------------------------------------------

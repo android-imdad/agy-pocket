@@ -1,5 +1,6 @@
 package io.github.androidimdad.agypocket.net
 
+import io.github.androidimdad.agypocket.protocol.ChatEvent
 import io.github.androidimdad.agypocket.protocol.ErrorMessage
 import io.github.androidimdad.agypocket.protocol.Event
 import io.github.androidimdad.agypocket.protocol.HostPort
@@ -62,6 +63,7 @@ class RealDaemonInteropTest {
         override fun onEvent(macId: String, event: Event, replayed: Boolean) = Unit
         override fun onCaughtUp(macId: String) = Unit
         override fun onScreen(macId: String, screen: Screen) = Unit
+        override fun onChat(macId: String, event: ChatEvent) = Unit
         override fun onServerError(macId: String, error: ErrorMessage) = Unit
     }
 

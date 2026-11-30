@@ -1,5 +1,9 @@
 package io.github.androidimdad.agypocket.net
 
+import io.github.androidimdad.agypocket.protocol.ChatAppend
+import io.github.androidimdad.agypocket.protocol.ChatEvent
+import io.github.androidimdad.agypocket.protocol.ChatMessage
+import io.github.androidimdad.agypocket.protocol.ChatSnapshot
 import io.github.androidimdad.agypocket.protocol.ErrorMessage
 import io.github.androidimdad.agypocket.protocol.Event
 import io.github.androidimdad.agypocket.protocol.HostPort
@@ -107,6 +111,12 @@ class MacConnectionTest {
             screens += screen
         }
 
+        val chats = CopyOnWriteArrayList<ChatEvent>()
+
+        override fun onChat(macId: String, event: ChatEvent) {
+            chats += event
+        }
+
         override fun onServerError(macId: String, error: ErrorMessage) {
             errors += error
         }
@@ -171,6 +181,8 @@ class MacConnectionTest {
                 socket.send(welcome("e_1", 4))
                 listOf(2L, 3L, 3L, 4L).forEach { socket.send(finished(it)) } // 2 was already handled
                 socket.send("""{"type":"screen","session_id":"$sessionId","cols":2,"rows":1,"lines":[[{"t":"hi"}]]}""")
+                socket.send("""{"type":"chat_snapshot","session_id":"$sessionId","part":0,"more":false,"trimmed":false,"messages":[{"id":1,"kind":"user","text":"hi"}]}""")
+                socket.send("""{"type":"chat_append","session_id":"$sessionId","messages":[{"id":2,"kind":"gap"}]}""")
                 socket.send("""{"type":"mystery","seq":99}""")
             }
         }
@@ -184,7 +196,8 @@ class MacConnectionTest {
         assertEquals("e_1", hello["epoch"]!!.jsonPrimitive.content)
         assertEquals(2L, hello["ack"]!!.jsonPrimitive.long)
 
-        assertEquals(json("""{"type":"subscribe","session_id":"$sessionId"}"""), json(mac.nextReceived()))
+        // Resubscribed after the welcome, with the chat view (a daemon before M4 ignores `chat`).
+        assertEquals(json("""{"type":"subscribe","session_id":"$sessionId","chat":true}"""), json(mac.nextReceived()))
         eventually { host.statuses.lastOrNull() as? LinkStatus.Connected }
         eventually { host.events.takeIf { it.size >= 2 } }
         assertEquals(listOf(3L, 4L), host.events.map { it.first.seq })
@@ -199,7 +212,23 @@ class MacConnectionTest {
         assertEquals(4L, acks["seq"]!!.jsonPrimitive.long)
         assertEquals("e_1" to 4L, eventually { host.cursors.lastOrNull()?.takeIf { it.second == 4L } })
         assertEquals("hi", eventually { host.screens.firstOrNull() }.lines[0][0].t)
+        // Chat messages go to the host as they come; they carry no seq and are not acked.
+        assertEquals(
+            listOf(
+                ChatSnapshot(sessionId, messages = listOf(ChatMessage.User(1, "hi"))),
+                ChatAppend(sessionId, listOf(ChatMessage.Gap(2))),
+            ),
+            eventually { host.chats.takeIf { it.size >= 2 } }.toList(),
+        )
+        assertEquals(listOf(3L, 4L), host.events.map { it.first.seq })
         assertEquals(listOf(mac.addr), host.lastGood)
+
+        // A subscribe from the UI asks for the chat view too.
+        assertTrue(connection.subscribe("other"))
+        val subscribe = generateSequence { mac.received.poll(2, TimeUnit.SECONDS) }
+            .map { json(it) }
+            .first { it["type"]!!.jsonPrimitive.content == "subscribe" }
+        assertEquals(json("""{"type":"subscribe","session_id":"other","chat":true}"""), subscribe)
 
         assertTrue(connection.send(InputMessage(sessionId, Input.Option(4, cardId = "c3"))))
         val input = generateSequence { mac.received.poll(2, TimeUnit.SECONDS) }

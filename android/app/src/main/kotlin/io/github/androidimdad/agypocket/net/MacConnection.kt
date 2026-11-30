@@ -1,6 +1,7 @@
 package io.github.androidimdad.agypocket.net
 
 import io.github.androidimdad.agypocket.protocol.Ack
+import io.github.androidimdad.agypocket.protocol.ChatEvent
 import io.github.androidimdad.agypocket.protocol.ClientMessage
 import io.github.androidimdad.agypocket.protocol.ErrorCodes
 import io.github.androidimdad.agypocket.protocol.ErrorMessage
@@ -120,7 +121,7 @@ class MacConnection(
 
         suspend fun saveBlocked(macId: String, code: String)
 
-        /** Sessions the UI is showing; re-subscribed after every `welcome`. */
+        /** Sessions the UI is showing; re-subscribed (with the chat view) after every `welcome`. */
         fun subscriptions(macId: String): Collection<String>
 
         fun onStatus(macId: String, status: LinkStatus)
@@ -134,6 +135,9 @@ class MacConnection(
         fun onCaughtUp(macId: String)
 
         fun onScreen(macId: String, screen: Screen)
+
+        /** A chat-view message (`chat_snapshot`, `chat_append`, `chat_update`). Not queued, no `seq`. */
+        fun onChat(macId: String, event: ChatEvent)
 
         fun onServerError(macId: String, error: ErrorMessage)
     }
@@ -215,7 +219,8 @@ class MacConnection(
         return link.send(text)
     }
 
-    fun subscribe(sessionId: String): Boolean = send(Subscribe(sessionId))
+    /** Subscribes to the session's screen and chat view; a daemon from before M4 sends screens only. */
+    fun subscribe(sessionId: String): Boolean = send(Subscribe(sessionId, chat = true))
 
     fun unsubscribe(sessionId: String): Boolean = send(Unsubscribe(sessionId))
 
@@ -416,7 +421,7 @@ class MacConnection(
             host.onStatus(macId, LinkStatus.Connected(won.addr, won.via))
             host.saveLastGoodAddr(macId, won.addr)
             if (welcome.addrs.isNotEmpty()) host.saveAdvertisedAddrs(macId, welcome.addrs)
-            host.subscriptions(macId).forEach { link.send(ProtocolJson.encode(Subscribe(it))) }
+            host.subscriptions(macId).forEach { link.send(ProtocolJson.encode(Subscribe(it, chat = true))) }
             var caughtUp = cursor.ack >= lastSeq
             if (caughtUp) host.onCaughtUp(macId)
 
@@ -451,6 +456,7 @@ class MacConnection(
                                 else -> host.onServerError(macId, message)
                             }
                             is Screen -> host.onScreen(macId, message)
+                            is ChatEvent -> host.onChat(macId, message)
                             else -> if (message is Event) {
                                 if (cursor.accept(message.seq)) {
                                     host.onEvent(macId, message, replayed = !caughtUp)
