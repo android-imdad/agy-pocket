@@ -33,4 +33,50 @@ object SessionView {
 
     /** Whether the chat's reply bar offers Stop, which sends Esc (agy's interrupt). */
     fun showsStop(state: SessionState?): Boolean = state == SessionState.WORKING
+
+    /** What the composer's one trailing button does. */
+    enum class ComposerAction {
+        /** Send the typed text (a filled Send). */
+        SEND,
+
+        /** Stop agy: sends Esc, agy's interrupt (a filled Stop). */
+        STOP,
+
+        /** Nothing to send and nothing to stop: a disabled Send. */
+        SEND_DISABLED,
+    }
+
+    /**
+     * The composer's trailing button. Send while there is text to send ([hasText]) and the
+     * field takes it ([fieldOpen]: no card with options is open); otherwise Stop while agy
+     * works, so an empty field never hides the way to interrupt agy; otherwise a disabled Send.
+     */
+    fun composerAction(hasText: Boolean, fieldOpen: Boolean, state: SessionState?): ComposerAction = when {
+        fieldOpen && hasText -> ComposerAction.SEND
+        state == SessionState.WORKING -> ComposerAction.STOP
+        else -> ComposerAction.SEND_DISABLED
+    }
+
+    /** The colour of the status dot under the session's name in the top bar. */
+    enum class Tone {
+        /** agy is starting or working: primary, pulsing. */
+        WORKING,
+
+        /** A card waits for an answer: amber. */
+        NEEDS_INPUT,
+
+        /** The turn ended and agy waits for the next prompt: green. */
+        READY,
+
+        /** Exiting, unknown, ended or not running: grey. */
+        QUIET,
+    }
+
+    /** The status dot's [Tone] for a session in [state]; null when it ended or is not running. */
+    fun tone(state: SessionState?): Tone = when (state) {
+        SessionState.STARTING, SessionState.WORKING -> Tone.WORKING
+        SessionState.CARD -> Tone.NEEDS_INPUT
+        SessionState.IDLE, SessionState.INTERRUPTED -> Tone.READY
+        SessionState.EXIT_PENDING, SessionState.UNKNOWN, null -> Tone.QUIET
+    }
 }
