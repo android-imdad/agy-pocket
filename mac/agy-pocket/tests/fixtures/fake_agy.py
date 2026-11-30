@@ -11,6 +11,11 @@ With "--winch LOG", it logs its PTY size, waits for SIGWINCH and logs it again.
 With "--linger LOG", it behaves as the default but, after the first input,
 keeps reading for 1.5 s and logs everything that arrived, so a test can check
 that a second answer typed nothing.
+With "--chat LOG", it plays a short conversation for the chat view: agy's
+header, a prompt, a reply that streams in, a tool row and a second reply line.
+Then it waits for a prompt typed into it (up to Enter), draws that as a
+second turn with a reply, logs the prompt, and exits with status 3 at the
+next key.
 """
 import json
 import os
@@ -41,6 +46,65 @@ if sys.argv[1] == "--winch":
     with open(sys.argv[2], "a") as f:
         f.write(size() + "\n")
     sys.exit(0)
+
+if sys.argv[1] == "--chat":
+    fd = sys.stdin.fileno()
+    tty.setraw(fd)
+
+    def out(s):
+        os.write(1, s.encode("utf-8"))
+
+    def show(*parts):
+        rows = {}
+        for p in parts:
+            rows.update(p)
+        out("\x1b[H\x1b[2J" + "".join(f"\x1b[{r + 1};1H{t}\x1b[0m" for r, t in sorted(rows.items())))
+
+    G, U, B, N = "\x1b[90m", "\x1b[1;34m", "\x1b[1m", "\x1b[0m"
+    rule = G + "─" * 120 + N
+    sep = G + "─" * 60 + N
+    header = {
+        1: "      ▄▀▀▄",
+        2: "  ▄▀▀      ▀▀▄",
+        4: "  \x1b[1;94mAntigravity CLI 9.9.9",
+        5: "  someone@example.com (Google AI Pro)",
+        6: G + "  Model (High)",
+        7: G + "  /tmp/project",
+    }
+
+    def box(footer):
+        return {36: rule, 37: "\x1b[94m>", 38: rule, 39: G + footer}
+
+    working = {34: "⣻  Working..."}
+    turn1 = {9: sep, 10: U + "> Say hi"}
+    out("\x1b[?1049h")
+    show(header, box("? for shortcuts"))
+    time.sleep(0.4)
+    show(header, turn1, working, box("esc to cancel"))
+    time.sleep(0.3)
+    show(header, turn1, {12: "  Hi! I am"}, working, box("esc to cancel"))
+    time.sleep(0.3)
+    reply = {
+        12: f"  Hi! I am {B}fake{N}.",
+        14: "\x1b[32m●\x1b[0m \x1b[1;33mBash\x1b[0m(echo hi) (ctrl+o to expand)",
+        16: "  Done.",
+    }
+    out("\x07\x1b]9;Antigravity CLI is ready for input\x07")
+    show(header, turn1, reply, box("? for shortcuts"))
+    typed = b""
+    while not typed.endswith(b"\r"):
+        typed += os.read(fd, 64)
+    prompt = typed[:-1].decode("utf-8")
+    turn2 = {18: sep, 19: U + "> " + prompt, 21: "  Second reply."}
+    show(header, turn1, reply, turn2, working, box("esc to cancel"))
+    time.sleep(0.3)
+    out("\x07\x1b]9;Antigravity CLI is ready for input\x07")
+    show(header, turn1, reply, turn2, box("? for shortcuts"))
+    with open(sys.argv[2], "w") as f:
+        f.write(prompt)
+    os.read(fd, 64)
+    out("\x1b[?1049l")
+    sys.exit(3)
 
 linger = sys.argv[1] == "--linger"
 log = sys.argv[2] if linger else sys.argv[1]

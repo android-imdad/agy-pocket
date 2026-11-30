@@ -690,6 +690,151 @@ fn answer(sid: &str, index: u32, card_id: &str) -> Value {
     json!({"type":"input","session_id":sid,"input":{"kind":"option","index":index,"card_id":card_id}})
 }
 
+/// Apply a `chat_*` message to a phone's copy of the chat, the way the app
+/// does, checking that ids are not appended twice and updates name a
+/// message the phone has.
+fn apply_chat(chat: &mut Vec<Value>, m: &Value) {
+    match m["type"].as_str() {
+        Some("chat_snapshot") => {
+            if m["part"] == 0 {
+                chat.clear();
+            }
+            chat.extend(m["messages"].as_array().unwrap().iter().cloned());
+        }
+        Some("chat_append") => {
+            for x in m["messages"].as_array().unwrap() {
+                assert!(
+                    chat.iter().all(|c| c["id"] != x["id"]),
+                    "appended twice: {x}"
+                );
+                chat.push(x.clone());
+            }
+        }
+        Some("chat_update") => {
+            let id = &m["message"]["id"];
+            let at = chat
+                .iter()
+                .position(|c| &c["id"] == id)
+                .unwrap_or_else(|| panic!("update of a message the phone lacks: {m}"));
+            chat[at] = m["message"].clone();
+        }
+        _ => {}
+    }
+}
+
+/// Read messages into `chat` until it is `want`.
+async fn chat_until(phone: &mut Phone, chat: &mut Vec<Value>, want: &Value) {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
+    while json!(chat) != *want {
+        let left = deadline.saturating_duration_since(tokio::time::Instant::now());
+        let Some(m) = phone.recv(left).await else {
+            panic!("the chat never became {want}; it is {}", json!(chat));
+        };
+        apply_chat(chat, &m);
+    }
+}
+
+fn subscribe_chat(sid: &str) -> Value {
+    json!({"type":"subscribe","session_id":sid,"chat":true})
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_chat_view_reaches_the_phones_that_ask_for_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = start(tmp.path(), 600_000).await;
+    let (mut chatty, ..) = pair(&h).await;
+    let (mut plain, ..) = pair(&h).await;
+    let welcome = chatty.seen.iter().find(|m| m["type"] == "welcome").unwrap();
+    assert_eq!(welcome["features"], json!(["chat"]));
+    let log = tmp.path().join("prompt");
+    let agy = fake_agy(tmp.path());
+    let mut child = wrapper(
+        h.socket_path(),
+        &agy,
+        tmp.path(),
+        &["--chat".as_ref(), log.as_os_str()],
+    );
+    let sid = chatty.recv_type("session_started").await["session"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    plain.recv_type("session_started").await;
+    chatty.send(subscribe_chat(&sid)).await;
+    plain
+        .send(json!({"type":"subscribe","session_id":sid}))
+        .await;
+
+    // The first turn: the snapshot on subscribe, then changes as it streams.
+    let mut chat = Vec::new();
+    let turn1 = json!([
+        {"id":1,"kind":"user","text":"Say hi"},
+        {"id":2,"kind":"agent","text":"Hi! I am **fake**."},
+        {"id":3,"kind":"tool","name":"Bash","args":"echo hi","status":"done","output":[]},
+        {"id":4,"kind":"agent","text":"Done."},
+    ]);
+    chat_until(&mut chatty, &mut chat, &turn1).await;
+    let first = chatty
+        .seen
+        .iter()
+        .find(|m| m["type"].as_str().is_some_and(|t| t.starts_with("chat_")))
+        .unwrap();
+    assert_eq!(first["type"], "chat_snapshot", "a snapshot comes first");
+    assert_eq!(first["part"], 0);
+
+    // The phone's prompt starts a second turn, which arrives as changes.
+    chatty
+        .send(json!({"type":"input","session_id":sid,"input":{"kind":"text","text":"next","submit":true}}))
+        .await;
+    let mut turn2 = turn1.as_array().unwrap().clone();
+    turn2.push(json!({"id":5,"kind":"user","text":"next"}));
+    turn2.push(json!({"id":6,"kind":"agent","text":"Second reply."}));
+    let turn2 = json!(turn2);
+    let before = chatty.seen.len();
+    chat_until(&mut chatty, &mut chat, &turn2).await;
+    let types: Vec<&str> = chatty.seen[before..]
+        .iter()
+        .filter_map(|m| m["type"].as_str())
+        .filter(|t| t.starts_with("chat_"))
+        .collect();
+    assert!(types.contains(&"chat_append"), "{types:?}");
+    assert!(!types.contains(&"chat_snapshot"), "{types:?}");
+
+    // Subscribing again sends the whole chat again.
+    chatty.send(subscribe_chat(&sid)).await;
+    let snap = chatty.recv_type("chat_snapshot").await;
+    assert_eq!(snap["session_id"], sid.as_str());
+    assert_eq!(
+        (&snap["part"], &snap["more"], &snap["trimmed"]),
+        (&json!(0), &json!(false), &json!(false))
+    );
+    assert_eq!(snap["messages"], turn2);
+    assert!(
+        !snap.to_string().contains("example.com"),
+        "no header in the chat"
+    );
+
+    chatty
+        .send(json!({"type":"input","session_id":sid,"input":{"kind":"key","key":"enter"}}))
+        .await;
+    chatty.recv_type("session_ended").await;
+    assert_eq!(child.wait().await.unwrap().code(), Some(3));
+    assert_eq!(std::fs::read_to_string(&log).unwrap(), "next");
+
+    // The phone that did not ask got screens, and no chat.
+    plain.recv_type("session_ended").await;
+    assert!(plain.seen.iter().any(|m| m["type"] == "screen"));
+    let chatter: Vec<&Value> = plain
+        .seen
+        .iter()
+        .filter(|m| m["type"].as_str().is_some_and(|t| t.starts_with("chat")))
+        .collect();
+    assert!(chatter.is_empty(), "{chatter:?}");
+
+    // The chat went with the session.
+    chatty.send(subscribe_chat(&sid)).await;
+    assert_eq!(chatty.recv_type("error").await["code"], "unknown_session");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn two_phones_answer_one_card_and_only_the_first_counts() {
     let tmp = tempfile::tempdir().unwrap();
@@ -883,6 +1028,11 @@ async fn a_session_survives_a_daemon_restart() {
     let started_at = started["session"]["started_at"].clone();
     let card = phone.recv_type("card").await;
     let cid = card["card"]["id"].as_str().unwrap().to_string();
+    // The chat: the tool row above the card.
+    let tool =
+        json!([{"id":1,"kind":"tool","name":"Bash","args":"echo hi","status":"done","output":[]}]);
+    phone.send(subscribe_chat(&sid)).await;
+    chat_until(&mut phone, &mut Vec::new(), &tool).await;
 
     // The menu-bar app goes away; agy keeps running in the wrapper.
     first.child.kill().await.unwrap();
@@ -911,6 +1061,9 @@ async fn a_session_survives_a_daemon_restart() {
     assert_eq!(session["state"], "card");
     assert_eq!(session["card"]["id"], cid.as_str(), "the open card");
     assert_eq!(session["card"]["question"], "Run this command?");
+    // The wrapper kept the chat and gave it to the new daemon.
+    phone.send(subscribe_chat(&sid)).await;
+    chat_until(&mut phone, &mut Vec::new(), &tool).await;
 
     // The answer still reaches agy.
     phone.send(answer(&sid, 2, &cid)).await;

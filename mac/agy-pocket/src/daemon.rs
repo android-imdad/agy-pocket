@@ -1,7 +1,7 @@
 //! The daemon: a Unix socket for wrappers and the CLI, and a TLS 1.3
 //! WebSocket server for paired phones. It makes no outbound connections.
 
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fs;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use agy_pocket_core::addrs::{self, IfaceAddr};
+use agy_pocket_core::chat::ChatMirror;
 use agy_pocket_core::ids;
 use agy_pocket_core::pairing::{Device, DeviceStore, PairingTokens, TOKEN_TTL_MS};
 use agy_pocket_core::protocol::{
@@ -37,6 +38,8 @@ pub const AUTH_TIMEOUT: Duration = Duration::from_secs(10);
 pub const MAX_MESSAGE: usize = 1 << 20;
 /// Inputs waiting for the wrapper's `input_result`; older ones are dropped.
 pub const PENDING_INPUT_LIMIT: usize = 256;
+/// Optional protocol parts this daemon speaks, listed in `welcome`.
+pub const FEATURES: &[&str] = &["chat"];
 
 pub fn now_ms() -> u64 {
     SystemTime::now()
@@ -77,12 +80,16 @@ enum WsOut {
 struct Conn {
     device_id: String,
     tx: mpsc::UnboundedSender<WsOut>,
-    subs: HashSet<String>,
+    /// Subscribed sessions, and whether the subscription wants the chat.
+    subs: HashMap<String, bool>,
 }
 
 struct Session {
     info: SessionInfo,
     screen: Option<String>,
+    /// The chat as the wrapper last sent it, in memory only, for the
+    /// snapshot a phone gets when it subscribes. Gone with the session.
+    chat: ChatMirror,
     input: mpsc::UnboundedSender<String>,
     /// The wrapper connection that registered it. A wrapper that reconnects
     /// registers the same id again from a new connection.
@@ -177,6 +184,7 @@ impl Hub {
             epoch: self.epoch.clone(),
             last_seq: self.seq,
             sessions: self.sessions.values().map(|s| s.info.clone()).collect(),
+            features: FEATURES.iter().map(|f| f.to_string()).collect(),
         })
         .expect("serialises")
     }
@@ -206,7 +214,7 @@ impl Hub {
             Conn {
                 device_id: device_id.to_string(),
                 tx,
-                subs: HashSet::new(),
+                subs: HashMap::new(),
             },
         );
         self.changed();
@@ -243,6 +251,7 @@ impl Hub {
             Session {
                 info: info.clone(),
                 screen: None,
+                chat: ChatMirror::default(),
                 input,
                 local,
             },
@@ -301,20 +310,47 @@ impl Hub {
         let Some(s) = self.sessions.get_mut(sid) else {
             return;
         };
-        for c in self.conns.values().filter(|c| c.subs.contains(sid)) {
+        for c in self.conns.values().filter(|c| c.subs.contains_key(sid)) {
             let _ = c.tx.send(WsOut::Text(json.clone()));
         }
         s.screen = Some(json);
     }
 
-    fn subscribe(&mut self, conn_id: u64, sid: &str) -> bool {
+    /// A chat message from the wrapper (`chat_snapshot`, `chat_append`,
+    /// `chat_update`): keep it, and pass it on to the phones that asked for
+    /// this session's chat.
+    fn chat(&mut self, sid: &str, msg: &LocalMsg) {
+        let Some(s) = self.sessions.get_mut(sid) else {
+            return;
+        };
+        let Some(changed) = s.chat.apply(msg) else {
+            return;
+        };
+        let json = serde_json::to_string(&changed).expect("serialises");
+        for c in self
+            .conns
+            .values()
+            .filter(|c| c.subs.get(sid) == Some(&true))
+        {
+            let _ = c.tx.send(WsOut::Text(json.clone()));
+        }
+    }
+
+    /// Subscribe a connection to a session's screen, and with `chat` to its
+    /// chat: the latest screen and the whole chat go out at once.
+    fn subscribe(&mut self, conn_id: u64, sid: &str, chat: bool) -> bool {
         let Some(s) = self.sessions.get(sid) else {
             return false;
         };
         let screen = s.screen.clone();
+        let snapshot = chat.then(|| s.chat.snapshot(sid));
         if let Some(c) = self.conns.get_mut(&conn_id) {
-            c.subs.insert(sid.to_string());
+            c.subs.insert(sid.to_string(), chat);
             if let Some(json) = screen {
+                let _ = c.tx.send(WsOut::Text(json));
+            }
+            for part in snapshot.into_iter().flatten() {
+                let json = serde_json::to_string(&part).expect("serialises");
                 let _ = c.tx.send(WsOut::Text(json));
             }
         }
@@ -676,8 +712,8 @@ impl Handle {
         let mut hub = self.hub();
         match serde_json::from_str::<PhoneMsg>(text) {
             Ok(PhoneMsg::Ack { seq }) => hub.ack(device_id, seq),
-            Ok(PhoneMsg::Subscribe { session_id }) => {
-                if !hub.subscribe(conn_id, &session_id) {
+            Ok(PhoneMsg::Subscribe { session_id, chat }) => {
+                if !hub.subscribe(conn_id, &session_id, chat) {
                     let _ = tx.send(WsOut::Text(error_json(
                         "unknown_session",
                         "no such session",
@@ -876,6 +912,7 @@ async fn serve_local(stream: UnixStream, h: Handle) {
                     Ok(LocalMsg::Screen { session_id, .. }) if session_id == sid => {
                         h.hub().screen(&sid, line)
                     }
+                    Ok(m) if m.chat_session() == Some(sid.as_str()) => h.hub().chat(&sid, &m),
                     Ok(m @ LocalMsg::SessionEnded { .. }) => {
                         h.hub().apply(&sid, m);
                         ended = true;

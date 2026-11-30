@@ -3,6 +3,7 @@
 //! ```sh
 //! cargo run --example phone_sim -- pair 'agypocket://pair?...' creds.json
 //! cargo run --example phone_sim -- listen creds.json commands.fifo > events.jsonl
+//! cargo run --example phone_sim -- listen creds.json commands.fifo --chat > events.jsonl
 //! ```
 //!
 //! `listen` prints every message as one JSON line (screens are shortened to
@@ -13,6 +14,14 @@
 //!   `card_id`.
 //! - `text WORDS...`: free text for agy's input box, without a card id.
 //! - `key NAME`, `subscribe`, `ack`.
+//! - `chat`: subscribe with the chat view (`"chat": true`).
+//! - `transcript`: print the chat of the session as the sim has rebuilt it
+//!   from `chat_snapshot`, `chat_append` and `chat_update`: readable on
+//!   stderr, and as `{"transcript": ...}` on stdout.
+//!
+//! With `--chat`, the sim subscribes with the chat view to each session it
+//! acts on as soon as it learns of it, and prints the transcript when the
+//! session ends.
 //!
 //! Commands act on the most recently started session: the newest one in the
 //! `welcome`, or the last `session_started`. The sim remembers the id of the
@@ -26,6 +35,8 @@ mod common;
 
 use std::time::Duration;
 
+use agy_pocket_core::chat::transcript;
+use agy_pocket_core::protocol::ChatMessage;
 use agy_pocket_core::uri::PairUri;
 use common::Phone;
 use serde_json::{json, Value};
@@ -52,6 +63,47 @@ fn short(v: &Value) -> Value {
         })
         .unwrap_or_default();
     json!({"type": "screen", "session_id": v["session_id"], "rows": rows})
+}
+
+/// Apply a `chat_*` message to the sim's copy of that session's chat.
+fn apply_chat(chats: &mut std::collections::HashMap<String, Vec<Value>>, v: &Value) {
+    let Some(sid) = v["session_id"].as_str() else {
+        return;
+    };
+    let chat = chats.entry(sid.to_string()).or_default();
+    match v["type"].as_str() {
+        Some("chat_snapshot") => {
+            if v["part"] == 0 {
+                chat.clear();
+            }
+            chat.extend(v["messages"].as_array().into_iter().flatten().cloned());
+        }
+        Some("chat_append") => chat.extend(v["messages"].as_array().into_iter().flatten().cloned()),
+        Some("chat_update") => {
+            if let Some(m) = chat.iter_mut().find(|m| m["id"] == v["message"]["id"]) {
+                *m = v["message"].clone();
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The readable transcript of a chat.
+fn readable(chat: &[Value]) -> String {
+    let msgs: Vec<ChatMessage> = chat
+        .iter()
+        .filter_map(|m| serde_json::from_value(m.clone()).ok())
+        .collect();
+    transcript(&msgs)
+}
+
+fn print_transcript(sid: &str, chat: &[Value]) {
+    let text = readable(chat);
+    eprintln!("--- chat of {sid}\n{text}---");
+    println!(
+        "{}",
+        json!({"t": agy_pocket::daemon::now_ms(), "session_id": sid, "transcript": text})
+    );
 }
 
 #[tokio::main]
@@ -90,6 +142,8 @@ async fn main() {
             .await
             .expect("connect");
             phone.send(json!({"type":"hello","v":1,"device_id":creds["device_id"],"secret":creds["secret"]})).await;
+            let want_chat = args.iter().skip(3).any(|a| a == "--chat");
+            let mut chats: std::collections::HashMap<String, Vec<Value>> = Default::default();
             let fifo = args[2].clone();
             let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();
             tokio::spawn(async move {
@@ -116,6 +170,7 @@ async fn main() {
                             std::process::exit(0);
                         };
                         let id = |v: &Value| v.as_str().map(String::from);
+                        let before = session.clone();
                         match v["type"].as_str() {
                             Some("welcome") => {
                                 let newest = v["sessions"]
@@ -133,7 +188,18 @@ async fn main() {
                             Some("card") if v["session_id"].as_str() == session.as_deref() => {
                                 card = id(&v["card"]["id"]);
                             }
+                            Some("session_ended") if want_chat => {
+                                if let Some(sid) = v["session_id"].as_str() {
+                                    print_transcript(sid, chats.get(sid).map(Vec::as_slice).unwrap_or(&[]));
+                                }
+                            }
                             _ => {}
+                        }
+                        apply_chat(&mut chats, &v);
+                        if want_chat && session != before && v["type"] != "session_ended" {
+                            if let Some(sid) = &session {
+                                phone.send(json!({"type":"subscribe","session_id":sid,"chat":true})).await;
+                            }
                         }
                         if let Some(s) = v["seq"].as_u64() {
                             last_seq = s;
@@ -155,7 +221,12 @@ async fn main() {
                             "text" => json!({"type":"input","session_id":sid,"input":{"kind":"text","text":rest,"submit":true}}),
                             "key" => json!({"type":"input","session_id":sid,"input":{"kind":"key","key":rest.trim()}}),
                             "subscribe" => json!({"type":"subscribe","session_id":sid}),
+                            "chat" => json!({"type":"subscribe","session_id":sid,"chat":true}),
                             "ack" => json!({"type":"ack","seq":last_seq}),
+                            "transcript" => {
+                                print_transcript(&sid, chats.get(&sid).map(Vec::as_slice).unwrap_or(&[]));
+                                continue;
+                            }
                             _ => continue,
                         };
                         println!("{}", json!({"t": agy_pocket::daemon::now_ms(), "sent": msg}));
@@ -164,6 +235,6 @@ async fn main() {
                 }
             }
         }
-        _ => eprintln!("usage: phone_sim pair URI CREDS | listen CREDS FIFO"),
+        _ => eprintln!("usage: phone_sim pair URI CREDS | listen CREDS FIFO [--chat]"),
     }
 }

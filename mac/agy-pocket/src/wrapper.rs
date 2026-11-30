@@ -8,7 +8,11 @@
 //! If the daemon goes away later (the menu-bar app quit or restarted), agy
 //! keeps running and the wrapper reconnects with backoff, without giving up.
 //! On reconnect it registers the same session id again with its start time,
-//! current state, card and screen.
+//! current state, card, screen and chat.
+//!
+//! The chat view is built here, from the screen (see `agy_pocket_core::chat`),
+//! and kept in memory for the life of the session. It is sent whole after
+//! every registration, then as changes.
 
 use std::ffi::{OsStr, OsString};
 use std::fs::File;
@@ -255,7 +259,7 @@ impl DaemonLink {
         Ok(())
     }
 
-    fn report(&mut self, msg: LocalMsg) {
+    fn report(&mut self, msg: LocalMsg, engine: &Engine) {
         if self.registered {
             self.send(&msg);
             return;
@@ -276,7 +280,12 @@ impl DaemonLink {
                     self.send(&m);
                 }
                 self.send(&msg);
+                for m in engine.chat_snapshot() {
+                    self.send(&m);
+                }
             }
+            // The snapshot after the hello carries the chat.
+            m if m.chat_session().is_some() => {}
             LocalMsg::Screen { .. } => {
                 self.held.retain(|m| !matches!(m, LocalMsg::Screen { .. }));
                 self.held.push(msg);
@@ -342,6 +351,9 @@ impl DaemonLink {
             let hello = self.hello(Some(engine));
             self.send(&hello);
             self.send(&engine.screen_msg());
+            for m in engine.chat_snapshot() {
+                self.send(&m);
+            }
         } else {
             self.retry_at = Some(Instant::now() + self.retry.next_delay());
         }
@@ -561,19 +573,22 @@ fn run_wrapped(
     let mut exit_code: Option<i32> = None;
     let mut output_closed = false;
     let mut exit_deadline: Option<Instant> = None;
-    let handle_out = |outs: Vec<Out>, link: &mut DaemonLink| {
+    let handle_out = |outs: Vec<Out>, link: &mut DaemonLink, engine: &Engine| {
         for o in outs {
             match o {
                 Out::Pty(bytes) => {
                     let _ = writer.lock().expect("pty writer").write_all(&bytes);
                 }
-                Out::Msg(m) => link.report(m),
+                Out::Msg(m) => link.report(m, engine),
             }
         }
     };
     loop {
         match rx.recv_timeout(Duration::from_millis(10)) {
-            Ok(Ev::Output(bytes)) => handle_out(engine.on_output(&bytes, now()), &mut link),
+            Ok(Ev::Output(bytes)) => {
+                let outs = engine.on_output(&bytes, now());
+                handle_out(outs, &mut link, &engine)
+            }
             Ok(Ev::OutputClosed) => output_closed = true,
             Ok(Ev::Input {
                 input,
@@ -582,7 +597,7 @@ fn run_wrapped(
             }) => {
                 let error = match engine.on_input(input, now()) {
                     Ok(outs) => {
-                        handle_out(outs, &mut link);
+                        handle_out(outs, &mut link, &engine);
                         None
                     }
                     Err(rejected) => Some(rejected.code().to_string()),
@@ -610,17 +625,22 @@ fn run_wrapped(
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => break,
         }
-        handle_out(engine.on_tick(now()), &mut link);
+        let outs = engine.on_tick(now());
+        handle_out(outs, &mut link, &engine);
         link.tick(&engine);
         if let Some(code) = exit_code {
             // Drain agy's last output before reporting the end.
             if output_closed || exit_deadline.is_some_and(|d| Instant::now() >= d) {
                 let t = now() + 1000;
-                handle_out(engine.on_tick(t), &mut link);
-                link.report(LocalMsg::SessionEnded {
-                    session_id: sid.clone(),
-                    exit_code: Some(code),
-                });
+                let outs = engine.on_tick(t);
+                handle_out(outs, &mut link, &engine);
+                link.report(
+                    LocalMsg::SessionEnded {
+                        session_id: sid.clone(),
+                        exit_code: Some(code),
+                    },
+                    &engine,
+                );
                 break;
             }
         }

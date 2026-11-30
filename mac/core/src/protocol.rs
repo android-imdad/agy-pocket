@@ -374,6 +374,10 @@ pub enum PhoneMsg {
     },
     Subscribe {
         session_id: String,
+        /// Also send the chat view (`chat_snapshot`, then `chat_append` and
+        /// `chat_update`). Daemons before M4 ignore it.
+        #[serde(default, skip_serializing_if = "is_false")]
+        chat: bool,
     },
     Unsubscribe {
         session_id: String,
@@ -408,6 +412,10 @@ pub enum ServerMsg {
         epoch: String,
         last_seq: u64,
         sessions: Vec<SessionInfo>,
+        /// Optional parts of the protocol this daemon speaks (`chat`).
+        /// Daemons before M4 leave it out.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        features: Vec<String>,
     },
     /// Reply to `unpair`; the daemon closes the connection after it.
     Unpaired,
@@ -594,6 +602,24 @@ mod tests {
         };
         assert_eq!(upd.chat_session(), Some("s"));
         assert!(!upd.is_queued_event(), "chat is not queued or replayed");
+        // The opt-in, and a subscribe from before it.
+        let sub: PhoneMsg =
+            serde_json::from_str(r#"{"type":"subscribe","session_id":"s","chat":true}"#).unwrap();
+        assert_eq!(
+            sub,
+            PhoneMsg::Subscribe {
+                session_id: "s".into(),
+                chat: true
+            }
+        );
+        assert_eq!(
+            serde_json::to_string(&PhoneMsg::Subscribe {
+                session_id: "s".into(),
+                chat: false
+            })
+            .unwrap(),
+            r#"{"type":"subscribe","session_id":"s"}"#
+        );
     }
 
     #[test]
