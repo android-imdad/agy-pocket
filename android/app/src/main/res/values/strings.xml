@@ -155,6 +155,35 @@
     <string name="card_write_in_label">Your answer</string>
     <string name="card_write_in_send">Send answer</string>
 
+    <!-- Chat view -->
+    <string name="view_terminal">Terminal</string>
+    <string name="view_terminal_description">Show the terminal mirror</string>
+    <string name="view_chat">Chat</string>
+    <string name="view_chat_description">Show the chat</string>
+    <string name="chat_update_mac">Update agy-pocket on this Mac to see sessions as a chat.</string>
+    <string name="chat_waiting">Waiting for the chat…</string>
+    <string name="chat_empty">No messages yet</string>
+    <string name="chat_history_trimmed">Earlier messages are no longer kept on the Mac</string>
+    <string name="chat_message_trimmed_description">The start of this message is no longer kept</string>
+    <string name="chat_gap">Some lines weren\'t shown on screen</string>
+    <string name="chat_cleared">Conversation cleared</string>
+    <string name="chat_jump_latest">Jump to latest</string>
+    <string name="chat_reply_hint">Reply to agy</string>
+    <string name="chat_keys_show">Show keys</string>
+    <string name="chat_keys_hide">Hide keys</string>
+    <string name="chat_stop_description">Stop agy (sends Esc)</string>
+    <string name="tool_no_output">The output stayed collapsed on the Mac</string>
+    <string name="tool_description">%1$s, %2$s, %3$s</string>
+    <string name="tool_expanded">Expanded</string>
+    <string name="tool_collapsed">Collapsed</string>
+    <string name="tool_show_output">Show output</string>
+    <string name="tool_hide_output">Hide output</string>
+    <string name="tool_status_running">Running</string>
+    <string name="tool_status_waiting">Waiting for your answer</string>
+    <string name="tool_status_done">Done</string>
+    <string name="tool_status_cancelled">Cancelled</string>
+    <string name="tool_status_failed">Failed</string>
+
     <!-- Keys bar -->
     <string name="key_enter">Enter</string>
     <string name="key_enter_description">Press Enter</string>
