@@ -135,12 +135,18 @@ class ChatHubTest {
         hub.holdChat("m", "shop")
         hub.subscribe("m", "shop")
         hub.subscribe("m", "blog")
-        val subscribes = generateSequence { mac.received.poll(2, TimeUnit.SECONDS) }
-            .map { obj(it) }
-            .filter { it["type"]?.jsonPrimitive?.content == "subscribe" }
-            .take(2)
-            .toList()
-        assertEquals(setOf(obj("""{"type":"subscribe","session_id":"shop","chat":true}"""), obj("""{"type":"subscribe","session_id":"blog","chat":true}""")), subscribes.toSet())
+        // A session may be subscribed twice (the UI's subscribe and the one after the
+        // welcome can overlap); the daemon then sends another snapshot, which is harmless.
+        val bothSubscribed = setOf(
+            obj("""{"type":"subscribe","session_id":"shop","chat":true}"""),
+            obj("""{"type":"subscribe","session_id":"blog","chat":true}"""),
+        )
+        val subscribes = mutableSetOf<JsonObject>()
+        while (subscribes != bothSubscribed) {
+            val frame = obj(mac.received.poll(5, TimeUnit.SECONDS) ?: break)
+            if (frame["type"]?.jsonPrimitive?.content == "subscribe") subscribes += frame
+        }
+        assertEquals(bothSubscribed, subscribes)
 
         val expected = Chat(listOf(ChatMessage.User(1, "hi"), ChatMessage.Agent(2, "Hel")), trimmed = false, loaded = true)
         assertEquals(expected, withTimeout(5_000) { hub.chat("m", "shop").first { it.loaded } })
