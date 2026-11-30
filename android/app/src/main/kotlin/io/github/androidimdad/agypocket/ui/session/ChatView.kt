@@ -40,12 +40,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -110,6 +110,14 @@ fun ChatList(
     val replies = remember(styles) { ParseCache { text -> render(Markdown.parse(text), styles) } }
     LaunchedEffect(chat.messages, replies) { replies.retain(chat.messages.mapTo(HashSet()) { it.id }) }
 
+    // Which tool rows are open, by message id. Kept here rather than in each item: a lazy
+    // list saves the state of on-screen items only, so a row scrolled off would close on
+    // rotation.
+    val expandedTools = rememberSaveable(saver = ExpandedToolsSaver) { mutableStateOf(emptySet<Long>()) }
+    val toggleTool: (Long) -> Unit = { id ->
+        expandedTools.value = if (id in expandedTools.value) expandedTools.value - id else expandedTools.value + id
+    }
+
     val itemCount = (if (chat.trimmed) 1 else 0) + chat.messages.size + (if (card != null) 1 else 0)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (itemCount - 1).coerceAtLeast(0))
     val follow = rememberSaveable { mutableStateOf(true) }
@@ -149,7 +157,7 @@ fun ChatList(
                     item(key = "history-trimmed", contentType = "banner") { HistoryTrimmed() }
                 }
                 items(chat.messages, key = { it.id }, contentType = { it::class }) { message ->
-                    MessageItem(message, replies)
+                    MessageItem(message, replies, expanded = message.id in expandedTools.value, onToggleTool = toggleTool)
                 }
                 if (card != null) {
                     item(key = "card", contentType = "card") { cardContent(card, Modifier.heightIn(max = cardMax)) }
@@ -181,6 +189,12 @@ fun ChatList(
         }
     }
 }
+
+/** Saves the open tool rows' ids as a LongArray, which a Bundle holds. */
+private val ExpandedToolsSaver = Saver<MutableState<Set<Long>>, LongArray>(
+    save = { it.value.toLongArray() },
+    restore = { mutableStateOf(it.toSet()) },
+)
 
 private fun LazyListState.geometry(): ChatScroll.Geometry {
     val info = layoutInfo
@@ -252,7 +266,12 @@ private fun MdText.annotated(styles: ChatStyles): AnnotatedString {
 }
 
 @Composable
-private fun MessageItem(message: ChatMessage, replies: ParseCache<List<ReplyBlock>>) {
+private fun MessageItem(
+    message: ChatMessage,
+    replies: ParseCache<List<ReplyBlock>>,
+    expanded: Boolean,
+    onToggleTool: (Long) -> Unit,
+) {
     Column(
         Modifier.fillMaxWidth(),
         horizontalAlignment = if (message is ChatMessage.User) Alignment.End else Alignment.Start,
@@ -261,7 +280,7 @@ private fun MessageItem(message: ChatMessage, replies: ParseCache<List<ReplyBloc
         when (message) {
             is ChatMessage.User -> UserBubble(message.text)
             is ChatMessage.Agent -> AgentReply(replies.get(message.id, message.text))
-            is ChatMessage.Tool -> ToolRow(message)
+            is ChatMessage.Tool -> ToolRow(message, expanded, onToggle = { onToggleTool(message.id) })
             is ChatMessage.Notice -> NoticeLine(message.text)
             is ChatMessage.Gap -> MutedLine(stringResource(R.string.chat_gap))
             is ChatMessage.Divider -> ClearedDivider()
@@ -386,10 +405,7 @@ private fun StatusDot(status: ToolStatus) {
  * A tap shows the output agy drew under it, or says there is none to show.
  */
 @Composable
-private fun ToolRow(tool: ChatMessage.Tool) {
-    // Saved per list item, and the list keys items by message id; the id as an input also
-    // resets the state should this composable ever show another tool.
-    var expanded by rememberSaveable(tool.id) { mutableStateOf(false) }
+private fun ToolRow(tool: ChatMessage.Tool, expanded: Boolean, onToggle: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val description = stringResource(R.string.tool_description, tool.name, tool.args, stringResource(toolStatusText(tool.status)))
     val state = stringResource(if (expanded) R.string.tool_expanded else R.string.tool_collapsed)
@@ -399,13 +415,13 @@ private fun ToolRow(tool: ChatMessage.Tool) {
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(8.dp))
-                .clickable(onClickLabel = action, role = Role.Button) { expanded = !expanded }
+                .clickable(onClickLabel = action, role = Role.Button, onClick = onToggle)
                 .clearAndSetSemantics {
                     contentDescription = description
                     stateDescription = state
                     role = Role.Button
                     onClick(label = action) {
-                        expanded = !expanded
+                        onToggle()
                         true
                     }
                 }
