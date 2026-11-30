@@ -6,6 +6,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,9 +41,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import io.github.androidimdad.agypocket.R
 import io.github.androidimdad.agypocket.protocol.Card
@@ -56,8 +63,10 @@ private val OptionShape = RoundedCornerShape(16.dp)
  * one.
  *
  * It is compact so every option of a long command card fits on a small phone: option
- * labels are clamped to [PromptLayout.OPTION_MAX_LINES] lines with an ellipsis, and the
- * full text shows with "Show details" (all options) or a long press (that option).
+ * labels are clamped to [PromptLayout.OPTION_MAX_LINES] lines with an ellipsis, except that
+ * a label with a quoted part (agy quotes the command in its "always allow" options)
+ * shortens only that part ([OptionLabel]), and the full text shows with "Show details" (all
+ * options) or a long press (that option).
  */
 @Composable
 fun PromptCard(
@@ -170,8 +179,11 @@ fun PromptCard(
 
 /**
  * One option: filled when agy highlights it, outlined otherwise. At least 48 dp tall (the
- * touch target), label clamped to two lines unless [expanded]. A long press shows the full
- * label.
+ * touch target), label clamped to two lines unless [expanded]. A label with a quoted
+ * segment is not clamped: its quote shortens to the longest form whose label fits in two
+ * lines at the button's width, measured with the label's own style ([OptionLabel.fit]), so
+ * the text around the quote always shows. TalkBack reads the full label. A long press shows
+ * the full label.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -212,14 +224,31 @@ private fun OptionButton(
                 onClick = onClick,
             ),
     ) {
-        Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 4.dp), contentAlignment = Alignment.CenterStart) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = PromptLayout.optionMaxLines(expanded),
-                overflow = TextOverflow.Ellipsis,
-                onTextLayout = { if (!expanded) onClamped(it.hasVisualOverflow) },
-            )
+        BoxWithConstraints(Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 4.dp), contentAlignment = Alignment.CenterStart) {
+            val style = MaterialTheme.typography.labelLarge
+            val measurer = rememberTextMeasurer()
+            val width = constraints.maxWidth
+            // Null without a quoted segment: that label is clamped with an end ellipsis.
+            val fitted = remember(label, style, width, measurer) {
+                OptionLabel.fit(label) { candidate ->
+                    measurer.measure(candidate, style, constraints = Constraints(maxWidth = width)).lineCount <=
+                        PromptLayout.OPTION_MAX_LINES
+                }
+            }
+            val shown = if (expanded || fitted == null) label else fitted.text
+            // A shortened quote counts as clamped, so the details toggle shows the full label.
+            if (!expanded && fitted != null) SideEffect { onClamped(fitted.shortened) }
+            // TalkBack reads the full label: the shortened text below is cleared from the
+            // semantics and the label set in its place, merged into the button like the text.
+            Box(if (shown == label) Modifier else Modifier.clearAndSetSemantics { text = AnnotatedString(label) }) {
+                Text(
+                    shown,
+                    style = style,
+                    maxLines = PromptLayout.optionMaxLines(expanded, quoted = fitted != null),
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { if (!expanded && fitted == null) onClamped(it.hasVisualOverflow) },
+                )
+            }
         }
     }
 }

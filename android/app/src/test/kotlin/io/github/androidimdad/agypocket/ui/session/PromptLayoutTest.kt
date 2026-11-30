@@ -28,14 +28,22 @@ class PromptLayoutTest {
     @Test
     fun theCardMayTakeMostOfTheSharedHeight() {
         assertEquals(313.6f, PromptLayout.cardMaxHeight(448f), 0.01f)
-        // On a 360x640 dp phone the wrapped command card needs about 296 dp (see PromptLayout).
-        assertTrue(PromptLayout.cardMaxHeight(448f) >= 296f)
+        // On a 360x640 dp phone the wrapped command card needs about 300 dp (see PromptLayout).
+        assertTrue(PromptLayout.cardMaxHeight(448f) >= 300f)
     }
 
     @Test
     fun optionsAreClampedToTwoLinesUntilExpanded() {
         assertEquals(2, PromptLayout.optionMaxLines(expanded = false))
         assertEquals(Int.MAX_VALUE, PromptLayout.optionMaxLines(expanded = true))
+    }
+
+    @Test
+    fun aLabelWithAQuoteIsNotClamped() {
+        // Its quote is shortened to fit instead (OptionLabel), and the rest is never cut off.
+        assertEquals(Int.MAX_VALUE, PromptLayout.optionMaxLines(expanded = false, quoted = true))
+        assertEquals(Int.MAX_VALUE, PromptLayout.optionMaxLines(expanded = true, quoted = true))
+        assertEquals(2, PromptLayout.optionMaxLines(expanded = false, quoted = false))
     }
 
     @Test

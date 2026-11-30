@@ -10,15 +10,26 @@ import io.github.androidimdad.agypocket.protocol.Card
  * area the two share, and the mirror takes the rest. Budget for the target (a 360x640 dp
  * phone with a 3-button bar, the wrapped command card from the fixtures): the card and
  * mirror share 448 dp once the text row is hidden, so the card may use 313 dp; it needs
- * about 296 dp (8 outer + 16 inner padding, a 48 dp header with the details toggle, a
- * one-line summary, four 48 dp options and 4 dp gaps), so all four options show without
- * scrolling.
+ * about 300 dp (8 outer + 16 inner padding, a 48 dp header with the details toggle, a
+ * 16 dp one-line summary, four 48 dp options and five 4 dp gaps), so all four options show
+ * without scrolling.
+ *
+ * Options 2 and 3 stay at two lines because only their quoted command shortens
+ * ([OptionLabel]). Option labels get 288 dp of width there (360 less 8 + 12 + 16 dp of
+ * padding on each side). Estimated with Roboto Medium at 14 sp and font scale 1, option 2
+ * keeps about 13 characters of the command and option 3 about 7; with the command cut to
+ * `'…'` the two labels are about 487 and 519 dp long, against 576 dp in two lines. With a
+ * larger font scale, a label whose text outside the quotes needs three lines takes 68 dp,
+ * and the card scrolls rather than hide that text.
  */
 object PromptLayout {
     /** Share of the card-and-mirror area the open card may take. */
     const val CARD_SHARE = 0.7f
 
-    /** Option labels are clamped to this many lines until expanded. */
+    /**
+     * Option labels are clamped to this many lines until expanded. A label with a quoted
+     * segment shortens that segment to fit instead ([OptionLabel]).
+     */
     const val OPTION_MAX_LINES = 2
 
     /** The summary is clamped to this many lines until the details are shown. */
@@ -44,8 +55,14 @@ object PromptLayout {
     fun showsInputControls(sessionRunning: Boolean, ended: Boolean, connected: Boolean): Boolean =
         sessionRunning || (!ended && !connected)
 
-    /** Max lines for an option label: clamped unless the details are shown or it was long-pressed. */
-    fun optionMaxLines(expanded: Boolean): Int = if (expanded) Int.MAX_VALUE else OPTION_MAX_LINES
+    /**
+     * Max lines for an option label: clamped unless the details are shown or it was
+     * long-pressed. Never for a label with a quoted segment: [OptionLabel.fit] already
+     * shortened the quote to fit, and when the text outside the quotes needs more lines it
+     * gets them instead of being cut off.
+     */
+    fun optionMaxLines(expanded: Boolean, quoted: Boolean = false): Int =
+        if (expanded || quoted) Int.MAX_VALUE else OPTION_MAX_LINES
 
     /** Whether the details toggle shows: there are detail rows, or some text was clamped. */
     fun showsDetailsToggle(card: Card, anythingClamped: Boolean): Boolean = card.detail.isNotEmpty() || anythingClamped

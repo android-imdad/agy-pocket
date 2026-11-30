@@ -46,6 +46,8 @@ the prompts of the `agy` CLI (Google Antigravity) from your phone.
   lock screen) and Finished.
 - The session screen shows the prompt card with a button per option, a
   write-in field, a live mirror of the terminal, a keys bar and a text box.
+- Prompt buttons shorten the quoted command instead of cutting off the end of
+  a label, so "(Persist to settings.json)" always shows.
 - It reaches a Mac on the local network or over Tailscale, tries all known
   addresses at once, and follows network changes.
 - Forget a Mac on the phone, and the Mac removes the phone too when it can be
