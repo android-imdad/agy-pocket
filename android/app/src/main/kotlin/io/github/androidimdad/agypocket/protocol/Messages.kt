@@ -150,9 +150,16 @@ data class Hello(
 @SerialName("ack")
 data class Ack(val seq: Long) : ClientMessage
 
+/**
+ * Asks for the session's screen mirror, and with [chat] for its chat view too. A daemon
+ * from before M4 ignores [chat] and sends screens only.
+ */
 @Serializable
 @SerialName("subscribe")
-data class Subscribe(@SerialName("session_id") val sessionId: String) : ClientMessage
+data class Subscribe(
+    @SerialName("session_id") val sessionId: String,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val chat: Boolean = false,
+) : ClientMessage
 
 @Serializable
 @SerialName("unsubscribe")
@@ -252,7 +259,12 @@ data class Welcome(
     val epoch: String,
     @SerialName("last_seq") val lastSeq: Long = 0,
     val sessions: List<Session> = emptyList(),
+    /** Optional parts of the protocol the daemon speaks ([FEATURE_CHAT]); empty from a daemon before M4. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val features: List<String> = emptyList(),
 ) : ServerMessage
+
+/** The `features` entry of a daemon that sends the chat view. */
+const val FEATURE_CHAT: String = "chat"
 
 /** Reply to [Unpair]: the Mac forgot this phone and closes the connection. */
 @Serializable

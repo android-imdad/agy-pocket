@@ -3,6 +3,11 @@ package io.github.androidimdad.agypocket
 import io.github.androidimdad.agypocket.data.MacRecord
 import io.github.androidimdad.agypocket.data.SealedSecret
 import io.github.androidimdad.agypocket.data.StoredState
+import io.github.androidimdad.agypocket.protocol.ChatAppend
+import io.github.androidimdad.agypocket.protocol.ChatMessage
+import io.github.androidimdad.agypocket.protocol.ChatMessageSerializer
+import io.github.androidimdad.agypocket.protocol.ChatSnapshot
+import io.github.androidimdad.agypocket.protocol.ChatUpdate
 import io.github.androidimdad.agypocket.protocol.ProtocolJson
 import io.github.androidimdad.agypocket.ui.MacsRoute
 import io.github.androidimdad.agypocket.ui.PairRoute
@@ -28,7 +33,8 @@ import kotlin.reflect.typeOf
  * on the JVM against the result. It exercises the app's kotlinx.serialization paths:
  *
  * - every phone-link example in protocol/PROTOCOL.md (argument 1, section 1), decoded and
- *   re-encoded, with every message type the app knows seen at least once;
+ *   re-encoded, with every message type the app knows seen at least once, and every chat
+ *   message kind (including the bare "More message shapes") decoded into its own type;
  * - the stored Macs and the update settings, round-tripped;
  * - the GitHub release reply;
  * - the navigation routes' serializers, found by reflection the way Navigation's
@@ -67,13 +73,31 @@ object R8SerializationProbe {
             }
             .toList()
         val seen = mutableSetOf<String>()
+        val chatKinds = mutableSetOf<String>()
         for (text in examples) {
             val obj = runCatching { Json.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: continue
-            val type = (obj["type"] as? JsonPrimitive)?.content ?: continue
+            val type = (obj["type"] as? JsonPrimitive)?.content
+            if (type == null) {
+                // The chat view's "More message shapes": bare messages, no `type`.
+                if ("kind" in obj) {
+                    val message = ProtocolJson.json.decodeFromString(ChatMessageSerializer, text)
+                    chatKinds += chatKind(message)
+                    val again = ProtocolJson.json.encodeToString(ChatMessageSerializer, message)
+                    check(ProtocolJson.json.decodeFromString(ChatMessageSerializer, again) == message) { "round trip $text" }
+                }
+                continue
+            }
             when (type) {
                 in ProtocolJson.serverTypes -> {
                     val message = checkNotNull(ProtocolJson.decodeServer(text)) { "decode $type" }
                     check(ProtocolJson.decodeServer(ProtocolJson.encodeServer(message)) == message) { "round trip $type" }
+                    val chat = when (message) {
+                        is ChatSnapshot -> message.messages
+                        is ChatAppend -> message.messages
+                        is ChatUpdate -> listOf(message.message)
+                        else -> emptyList()
+                    }
+                    chat.forEach { chatKinds += chatKind(it) }
                     seen += type
                 }
                 in CLIENT_TYPES -> {
@@ -85,6 +109,19 @@ object R8SerializationProbe {
         }
         val missing = (ProtocolJson.serverTypes + CLIENT_TYPES) - seen
         check(missing.isEmpty()) { "PROTOCOL.md examples never exercised: $missing" }
+        // Every chat message in the examples decodes into its own type, none as Unknown.
+        val missingKinds = setOf("user", "agent", "tool", "notice", "gap", "divider") - chatKinds
+        check(missingKinds.isEmpty() && "unknown" !in chatKinds) { "PROTOCOL.md chat kinds: $chatKinds, missing $missingKinds" }
+    }
+
+    private fun chatKind(message: ChatMessage): String = when (message) {
+        is ChatMessage.User -> "user"
+        is ChatMessage.Agent -> "agent"
+        is ChatMessage.Tool -> "tool"
+        is ChatMessage.Notice -> "notice"
+        is ChatMessage.Gap -> "gap"
+        is ChatMessage.Divider -> "divider"
+        is ChatMessage.Unknown -> "unknown"
     }
 
     private fun storedState() {

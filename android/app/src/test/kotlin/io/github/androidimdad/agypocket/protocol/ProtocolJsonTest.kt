@@ -78,6 +78,12 @@ class ProtocolJsonTest {
     }
 
     @Test
+    fun subscribeWithTheChatView() {
+        val id = "4f1c2b9a7e6d5c4b3a291807f6e5d4c3"
+        assertClientRoundTrip("""{"type":"subscribe","session_id":"$id","chat":true}""", Subscribe(id, chat = true))
+    }
+
+    @Test
     fun inputOfEveryKind() {
         val id = "4f1c2b9a7e6d5c4b3a291807f6e5d4c3"
         assertClientRoundTrip(
@@ -145,6 +151,7 @@ class ProtocolJsonTest {
               "addrs": ["192.168.1.20:47347", "100.101.102.103:47347"],
               "epoch": "e_Lw0q8Rk2",
               "last_seq": 57,
+              "features": ["chat"],
               "sessions": [
                 {
                   "id": "4f1c2b9a7e6d5c4b3a291807f6e5d4c3",
@@ -166,6 +173,7 @@ class ProtocolJsonTest {
         assertEquals(listOf("192.168.1.20:47347", "100.101.102.103:47347"), message.addrs)
         assertEquals("e_Lw0q8Rk2", message.epoch)
         assertEquals(57L, message.lastSeq)
+        assertEquals(listOf(FEATURE_CHAT), message.features)
         val session = message.sessions.single()
         assertEquals("shop", session.project)
         assertEquals(1795955930322L, session.startedAt)
@@ -204,6 +212,15 @@ class ProtocolJsonTest {
     fun welcomeFromAnM1DaemonHasNoAddresses() {
         val message = decodeAs<Welcome>("""{"type":"welcome","v":1,"mac_id":"m","mac_name":"n","epoch":"e","last_seq":0,"sessions":[]}""")
         assertEquals(emptyList<String>(), message.addrs)
+        // Nor features: a daemon from before M4 has no chat view.
+        assertEquals(emptyList<String>(), message.features)
+    }
+
+    @Test
+    fun welcomeFeaturesKeepNamesThisAppDoesNotKnow() {
+        val message = decodeAs<Welcome>("""{"type":"welcome","v":1,"mac_id":"m","mac_name":"n","epoch":"e","last_seq":0,"sessions":[],"features":["hologram","chat"]}""")
+        assertEquals(listOf("hologram", FEATURE_CHAT), message.features)
+        assertEquals(emptyList<String>(), decodeAs<Welcome>("""{"type":"welcome","mac_id":"m","mac_name":"n","epoch":"e","features":[]}""").features)
     }
 
     @Test
@@ -354,6 +371,153 @@ class ProtocolJsonTest {
         val message = decodeAs<Screen>(doc)
         assertEquals(ScreenRun("x", bg = "#000000", d = true, i = true, u = true, inv = true), message.lines[0][0])
         assertServerRoundTrip(doc, message)
+    }
+
+    // --- Chat view ------------------------------------------------------------
+
+    @Test
+    fun chatSnapshot() {
+        val doc = """
+            {
+              "type": "chat_snapshot", "session_id": "4f1c2b9a7e6d5c4b3a291807f6e5d4c3",
+              "part": 0, "more": false, "trimmed": false,
+              "messages": [
+                {"id": 1, "kind": "user", "text": "Run `ls -la` in the terminal and tell me how many entries it lists."},
+                {"id": 2, "kind": "tool", "name": "Bash", "args": "ls -la", "status": "done", "output": []},
+                {"id": 3, "kind": "agent", "text": "`ls -la` lists **4 entries**:\n\n- `.` (current directory)\n- `..` (parent directory)\n- notes.txt\n- src"}
+              ]
+            }
+        """.trimIndent()
+        val message = decodeAs<ChatSnapshot>(doc)
+        assertEquals("4f1c2b9a7e6d5c4b3a291807f6e5d4c3", message.sessionId)
+        assertEquals(0, message.part)
+        assertFalse(message.more)
+        assertFalse(message.trimmed)
+        assertEquals(
+            listOf(
+                ChatMessage.User(1, "Run `ls -la` in the terminal and tell me how many entries it lists."),
+                ChatMessage.Tool(2, "Bash", "ls -la", ToolStatus.DONE, emptyList()),
+                ChatMessage.Agent(3, "`ls -la` lists **4 entries**:\n\n- `.` (current directory)\n- `..` (parent directory)\n- notes.txt\n- src"),
+            ),
+            message.messages,
+        )
+        assertServerRoundTrip(doc, message)
+    }
+
+    @Test
+    fun chatAppend() {
+        val doc = """{"type":"chat_append","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","messages":[{"id":4,"kind":"user","text":"Thanks, now delete notes.txt"},{"id":5,"kind":"tool","name":"Bash","args":"rm notes.txt","status":"waiting","output":[]}]}"""
+        val message = decodeAs<ChatAppend>(doc)
+        assertEquals(
+            listOf(ChatMessage.User(4, "Thanks, now delete notes.txt"), ChatMessage.Tool(5, "Bash", "rm notes.txt", ToolStatus.WAITING)),
+            message.messages,
+        )
+        assertServerRoundTrip(doc, message)
+    }
+
+    @Test
+    fun chatUpdate() {
+        val doc = """{"type":"chat_update","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","message":{"id":5,"kind":"tool","name":"Bash","args":"rm notes.txt","status":"done","output":[]}}"""
+        val message = decodeAs<ChatUpdate>(doc)
+        assertEquals(ChatMessage.Tool(5, "Bash", "rm notes.txt", ToolStatus.DONE), message.message)
+        assertServerRoundTrip(doc, message)
+    }
+
+    private fun chatOf(vararg messages: String): List<ChatMessage> =
+        decodeAs<ChatAppend>("""{"type":"chat_append","session_id":"s","messages":[${messages.joinToString(",")}]}""").messages
+
+    @Test
+    fun moreMessageShapesFromTheSpec() {
+        val doc = listOf(
+            """{"id":6,"kind":"notice","text":"Interrupted · What should Antigravity CLI do instead?"}""",
+            """{"id":7,"kind":"gap"}""",
+            """{"id":8,"kind":"divider"}""",
+            """{"id":9,"kind":"agent","text":"…the end of a very long reply","trimmed":true}""",
+        )
+        assertEquals(
+            listOf(
+                ChatMessage.Notice(6, "Interrupted · What should Antigravity CLI do instead?"),
+                ChatMessage.Gap(7),
+                ChatMessage.Divider(8),
+                ChatMessage.Agent(9, "…the end of a very long reply", trimmed = true),
+            ),
+            chatOf(*doc.toTypedArray()),
+        )
+        // Each shape encodes back to what the Mac wrote: `trimmed` only when true.
+        val frame = """{"type":"chat_append","session_id":"s","messages":[${doc.joinToString(",")}]}"""
+        assertServerRoundTrip(frame, decodeAs<ChatAppend>(frame))
+    }
+
+    @Test
+    fun everyToolStatusDecodesAndAnUnknownOneReadsAsDone() {
+        val names = mapOf(
+            "running" to ToolStatus.RUNNING,
+            "waiting" to ToolStatus.WAITING,
+            "done" to ToolStatus.DONE,
+            "cancelled" to ToolStatus.CANCELLED,
+            "failed" to ToolStatus.FAILED,
+            "exploded" to ToolStatus.DONE,
+        )
+        names.forEach { (name, status) ->
+            val tool = chatOf("""{"id":1,"kind":"tool","name":"Bash","args":"x","status":"$name","output":["a"]}""").single()
+            assertEquals(name, ChatMessage.Tool(1, "Bash", "x", status, listOf("a")), tool)
+        }
+    }
+
+    @Test
+    fun anUnknownKindDecodesAsUnknownAndTheRestOfTheFrameStill() {
+        val messages = chatOf(
+            """{"id":1,"kind":"user","text":"hi"}""",
+            """{"id":2,"kind":"hologram","text":"x","sparkle":true}""",
+            """{"id":3,"text":"no kind at all"}""",
+            """{"id":4,"kind":"gap"}""",
+        )
+        assertEquals(
+            listOf(ChatMessage.User(1, "hi"), ChatMessage.Unknown(2, "hologram"), ChatMessage.Unknown(3, ""), ChatMessage.Gap(4)),
+            messages,
+        )
+        val update = decodeAs<ChatUpdate>("""{"type":"chat_update","session_id":"s","message":{"id":2,"kind":"hologram"}}""")
+        assertEquals(ChatMessage.Unknown(2, "hologram"), update.message)
+    }
+
+    @Test
+    fun missingOptionalChatFieldsTakeTheirDefaults() {
+        assertEquals(
+            listOf(
+                ChatMessage.User(1, ""),
+                ChatMessage.Agent(2, ""),
+                ChatMessage.Tool(3, "", "", ToolStatus.DONE, emptyList()),
+                ChatMessage.Notice(4, ""),
+                ChatMessage.Tool(5, "Read", "", ToolStatus.RUNNING, emptyList()),
+            ),
+            chatOf(
+                """{"id":1,"kind":"user"}""",
+                """{"id":2,"kind":"agent"}""",
+                """{"id":3,"kind":"tool"}""",
+                """{"id":4,"kind":"notice","text":null}""",
+                """{"id":5,"kind":"tool","name":"Read","status":"running","output":null}""",
+            ),
+        )
+        assertEquals(ChatSnapshot("s"), decodeAs<ChatSnapshot>("""{"type":"chat_snapshot","session_id":"s"}"""))
+        assertEquals(ChatAppend("s"), decodeAs<ChatAppend>("""{"type":"chat_append","session_id":"s"}"""))
+        val unknownFields = decodeAs<ChatSnapshot>("""{"type":"chat_snapshot","session_id":"s","part":2,"more":true,"trimmed":true,"messages":[],"later":1}""")
+        assertEquals(ChatSnapshot("s", part = 2, more = true, trimmed = true), unknownFields)
+    }
+
+    @Test
+    fun chatMessagesWithoutAnIdOrUpdatesWithoutAMessageAreMalformed() {
+        listOf(
+            """{"type":"chat_append","session_id":"s","messages":[{"kind":"user","text":"no id"}]}""",
+            """{"type":"chat_update","session_id":"s"}""",
+            """{"type":"chat_snapshot","messages":[]}""",
+        ).forEach { frame ->
+            try {
+                ProtocolJson.decodeServer(frame)
+                fail("expected ProtocolException for $frame")
+            } catch (expected: ProtocolException) {
+                // expected
+            }
+        }
     }
 
     // --- Robustness ---------------------------------------------------------
