@@ -63,6 +63,8 @@
     <string name="state_interrupted">Interrupted</string>
     <string name="state_exit_pending">Exiting</string>
     <string name="state_unknown">Other</string>
+    <string name="state_ended">Ended</string>
+    <string name="state_not_running">Not running</string>
 
     <!-- Macs list -->
     <string name="macs_title">Macs</string>
@@ -163,12 +165,16 @@
     <string name="chat_update_mac">Update agy-pocket on this Mac to see sessions as a chat.</string>
     <string name="chat_waiting">Waiting for the chat…</string>
     <string name="chat_empty">No messages yet</string>
+    <string name="chat_empty_waiting">Waiting for agy</string>
+    <string name="chat_agy">agy</string>
+    <string name="chat_working">agy is working</string>
     <string name="chat_history_trimmed">Earlier messages are no longer kept on the Mac</string>
     <string name="chat_message_trimmed_description">The start of this message is no longer kept</string>
     <string name="chat_gap">Some lines weren\'t shown on screen</string>
     <string name="chat_cleared">Conversation cleared</string>
     <string name="chat_jump_latest">Jump to latest</string>
     <string name="chat_reply_hint">Reply to agy</string>
+    <string name="chat_reply_hint_card">Answer the prompt above</string>
     <string name="chat_keys_show">Show keys</string>
     <string name="chat_keys_hide">Hide keys</string>
     <string name="chat_stop_description">Stop agy (sends Esc)</string>
@@ -180,9 +186,14 @@
     <string name="tool_hide_output">Hide output</string>
     <string name="tool_status_running">Running</string>
     <string name="tool_status_waiting">Waiting for your answer</string>
+    <string name="tool_status_waiting_short">Waiting for you</string>
     <string name="tool_status_done">Done</string>
     <string name="tool_status_cancelled">Cancelled</string>
     <string name="tool_status_failed">Failed</string>
+    <string name="code_label">code</string>
+    <string name="code_output_label">output</string>
+    <string name="code_copy">Copy</string>
+    <string name="code_copied">Copied</string>
 
     <!-- Keys bar -->
     <string name="key_enter">Enter</string>

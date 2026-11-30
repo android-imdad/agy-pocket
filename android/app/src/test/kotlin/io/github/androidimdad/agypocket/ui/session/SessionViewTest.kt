@@ -37,13 +37,6 @@ class SessionViewTest {
     }
 
     @Test
-    fun stopShowsOnlyWhileAgyWorks() {
-        assertTrue(SessionView.showsStop(SessionState.WORKING))
-        SessionState.entries.filter { it != SessionState.WORKING }.forEach { assertFalse(it.name, SessionView.showsStop(it)) }
-        assertFalse(SessionView.showsStop(null))
-    }
-
-    @Test
     fun stopShowsOnlyWhileAgyWorksAndTheFieldIsEmpty() {
         assertEquals(ComposerAction.STOP, SessionView.composerAction(hasText = false, fieldOpen = true, state = SessionState.WORKING))
         SessionState.entries.filter { it != SessionState.WORKING }.forEach {

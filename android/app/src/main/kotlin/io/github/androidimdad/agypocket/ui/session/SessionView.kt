@@ -31,9 +31,6 @@ object SessionView {
         ChatSupport.YES, ChatSupport.UNKNOWN -> Layout(chosen, showsToggle = true, showsUpdateHint = false)
     }
 
-    /** Whether the chat's reply bar offers Stop, which sends Esc (agy's interrupt). */
-    fun showsStop(state: SessionState?): Boolean = state == SessionState.WORKING
-
     /** What the composer's one trailing button does. */
     enum class ComposerAction {
         /** Send the typed text (a filled Send). */

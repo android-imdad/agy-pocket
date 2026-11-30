@@ -1,7 +1,13 @@
 package io.github.androidimdad.agypocket.ui.session
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -9,36 +15,34 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -50,11 +54,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -66,9 +74,10 @@ import io.github.androidimdad.agypocket.net.LinkStatus
 import io.github.androidimdad.agypocket.protocol.Card
 import io.github.androidimdad.agypocket.protocol.ErrorCodes
 import io.github.androidimdad.agypocket.protocol.Input
-import io.github.androidimdad.agypocket.protocol.Key
+import io.github.androidimdad.agypocket.protocol.SessionState
 import io.github.androidimdad.agypocket.ui.linkStatusText
 import io.github.androidimdad.agypocket.ui.sessionStateText
+import io.github.androidimdad.agypocket.ui.theme.statusColors
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -140,18 +149,26 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
                 title = {
                     Column {
                         Text(
                             session?.project?.ifBlank { null } ?: session?.cwd ?: stringResource(R.string.session_title),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        session?.let {
-                            Text(sessionStateText(it.state), style = MaterialTheme.typography.bodySmall)
+                        val current = session
+                        val stateText = when {
+                            current != null -> sessionStateText(current.state)
+                            ended -> stringResource(R.string.state_ended)
+                            connected -> stringResource(R.string.state_not_running)
+                            else -> null
                         }
+                        if (stateText != null) StatusLine(SessionView.tone(current?.state), stateText)
                     }
                 },
                 navigationIcon = {
@@ -161,9 +178,10 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
                 },
                 actions = {
                     if (layout.showsToggle) {
-                        ViewToggle(layout.mode) { chosenView = it }
+                        ViewSwitch(layout.mode, Modifier.padding(end = 12.dp)) { chosenView = it }
                     }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -175,13 +193,16 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
                 .imePadding()
                 .fillMaxSize(),
         ) {
-            if (!connected) InfoBar(linkStatusText(status))
-            // Before the first welcome the session list is empty, so "not running" is only
-            // meaningful once connected (or once this session's session_ended arrived).
-            if (session == null && (ended || connected)) {
-                InfoBar(stringResource(if (ended) R.string.session_ended else R.string.session_not_running))
+            val banners = buildList {
+                if (!connected) add(linkStatusText(status))
+                // Before the first welcome the session list is empty, so "not running" is only
+                // meaningful once connected (or once this session's session_ended arrived).
+                if (session == null && (ended || connected)) {
+                    add(stringResource(if (ended) R.string.session_ended else R.string.session_not_running))
+                }
+                if (layout.showsUpdateHint) add(stringResource(R.string.chat_update_mac))
             }
-            if (layout.showsUpdateHint) InfoBar(stringResource(R.string.chat_update_mac))
+            if (banners.isNotEmpty()) InfoBanners(banners)
             val card = session?.card
             val inputControls = PromptLayout.showsInputControls(sessionRunning = session != null, ended = ended, connected = connected)
             when (layout.mode) {
@@ -192,15 +213,22 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
                         val cardMax = maxHeight * PromptLayout.CARD_SHARE
                         Column(Modifier.fillMaxSize()) {
                             if (card != null) {
-                                promptCard(card, Modifier.heightIn(max = cardMax).padding(horizontal = 8.dp, vertical = 4.dp))
+                                promptCard(
+                                    card,
+                                    Modifier
+                                        .heightIn(max = cardMax)
+                                        .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                                )
                             }
                             TerminalView(screen, Modifier.weight(1f).fillMaxWidth())
                         }
                     }
                     if (inputControls) {
-                        KeysBar(enabled = canType, onKey = { send(Input.KeyPress(it)) })
+                        KeyChips(enabled = canType, onKey = { send(Input.KeyPress(it)) }, modifier = Modifier.padding(top = 4.dp))
                         if (PromptLayout.showsTextRow(card)) {
-                            TextInputRow(enabled = canType, onSend = { send(Input.Text(it, submit = true)) })
+                            TerminalTextRow(enabled = canType, onSend = { send(Input.Text(it, submit = true)) })
+                        } else {
+                            Spacer(Modifier.height(8.dp))
                         }
                     }
                 }
@@ -208,16 +236,23 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
                     ChatList(
                         chat = chat,
                         card = card,
-                        placeholder = stringResource(if (chat.loaded || session == null) R.string.chat_empty else R.string.chat_waiting),
+                        working = session?.state == SessionState.WORKING,
+                        placeholder = stringResource(
+                            when {
+                                session == null -> R.string.chat_empty
+                                !chat.loaded -> R.string.chat_waiting
+                                else -> R.string.chat_empty_waiting
+                            },
+                        ),
                         placeholderDetail = session?.let { sessionStateText(it.state) },
                         cardContent = promptCard,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     )
                     if (inputControls) {
-                        ReplyBar(
+                        ChatComposer(
                             enabled = canType,
-                            showsField = PromptLayout.showsTextRow(card),
-                            showsStop = SessionView.showsStop(session?.state),
+                            fieldOpen = PromptLayout.showsTextRow(card),
+                            state = session?.state,
                             onSend = { send(Input.Text(it, submit = true)) },
                             onKey = { send(Input.KeyPress(it)) },
                         )
@@ -228,146 +263,114 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
     }
 }
 
-/** The top bar's switch between the chat and the terminal mirror. */
+/** The session's state under its name: a status dot and the state in words. */
 @Composable
-private fun ViewToggle(mode: SessionView.Mode, onPick: (SessionView.Mode) -> Unit) {
-    val toTerminal = mode == SessionView.Mode.CHAT
-    val description = stringResource(if (toTerminal) R.string.view_terminal_description else R.string.view_chat_description)
-    TextButton(
-        onClick = { onPick(if (toTerminal) SessionView.Mode.TERMINAL else SessionView.Mode.CHAT) },
-        modifier = Modifier.semantics { contentDescription = description },
-    ) {
-        Text(stringResource(if (toTerminal) R.string.view_terminal else R.string.view_chat))
+private fun StatusLine(tone: SessionView.Tone, text: String) {
+    val scheme = MaterialTheme.colorScheme
+    val color = when (tone) {
+        SessionView.Tone.WORKING -> scheme.primary
+        SessionView.Tone.NEEDS_INPUT -> statusColors().waiting
+        SessionView.Tone.READY -> statusColors().done
+        SessionView.Tone.QUIET -> scheme.outline
     }
-}
-
-@Composable
-private fun InfoBar(text: String) {
-    Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
-        Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-    }
-}
-
-private data class KeyButton(val key: Key, val label: Int, val description: Int)
-
-private val KeyButtons = listOf(
-    KeyButton(Key.ENTER, R.string.key_enter, R.string.key_enter_description),
-    KeyButton(Key.ESC, R.string.key_esc, R.string.key_esc_description),
-    KeyButton(Key.UP, R.string.key_up, R.string.key_up_description),
-    KeyButton(Key.DOWN, R.string.key_down, R.string.key_down_description),
-    KeyButton(Key.TAB, R.string.key_tab, R.string.key_tab_description),
-    KeyButton(Key.SHIFT_TAB, R.string.key_shift_tab, R.string.key_shift_tab_description),
-    KeyButton(Key.CTRL_C, R.string.key_ctrl_c, R.string.key_ctrl_c_description),
-)
-
-@Composable
-private fun KeysBar(enabled: Boolean, onKey: (Key) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        KeyButtons.forEach { button ->
-            val description = stringResource(button.description)
-            FilledTonalButton(
-                onClick = { onKey(button.key) },
-                enabled = enabled,
-                modifier = Modifier.semantics { contentDescription = description },
-            ) { Text(stringResource(button.label)) }
-        }
-    }
-}
-
-@Composable
-private fun TextInputRow(enabled: Boolean, onSend: (String) -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
-    val submit = {
-        if (text.isNotEmpty()) {
-            onSend(text)
-            text = ""
-        }
-    }
-    Row(
-        Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            placeholder = { Text(stringResource(R.string.session_input_hint)) },
-            enabled = enabled,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { submit() }),
-            modifier = Modifier.weight(1f),
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        StatusDot(color, pulsing = tone == SessionView.Tone.WORKING)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            color = scheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        IconButton(onClick = submit, enabled = enabled && text.isNotEmpty()) {
-            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.session_send))
-        }
     }
+}
+
+/** An 8 dp dot; while agy works it gently pulses, unless animations are off. */
+@Composable
+private fun StatusDot(color: Color, pulsing: Boolean) {
+    val alpha = if (pulsing && animationsEnabled()) {
+        rememberInfiniteTransition(label = "status").animateFloat(
+            initialValue = 1f,
+            targetValue = 0.35f,
+            animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "alpha",
+        )
+    } else {
+        null
+    }
+    Box(
+        Modifier
+            .size(8.dp)
+            .graphicsLayer { this.alpha = alpha?.value ?: 1f }
+            .background(color, CircleShape),
+    )
 }
 
 /**
- * The chat's reply box: a field that grows to about five lines, Send, and a button that
- * shows the keys bar above it. While agy works, Stop sends Esc. [showsField] follows
- * [PromptLayout.showsTextRow]: a card with options takes its answer on the card itself.
+ * The top bar's switch between the chat and the terminal mirror: a compact segmented
+ * control, 32 dp tall. The segments are plain selectable surfaces in Material's segmented
+ * row rather than SegmentedButtons, which keep 26 dp free for a check icon even when it is
+ * hidden; at 360 dp and a large font that squeezed the session's state to "Need…". Each
+ * segment keeps the old toggle's TalkBack name.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReplyBar(
-    enabled: Boolean,
-    showsField: Boolean,
-    showsStop: Boolean,
-    onSend: (String) -> Unit,
-    onKey: (Key) -> Unit,
-) {
-    var keysOpen by rememberSaveable { mutableStateOf(false) }
-    var text by rememberSaveable { mutableStateOf("") }
-    val submit = {
-        if (text.isNotBlank()) {
-            onSend(text)
-            text = ""
+private fun ViewSwitch(mode: SessionView.Mode, modifier: Modifier = Modifier, onPick: (SessionView.Mode) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val segments = listOf(
+        Triple(SessionView.Mode.CHAT, R.string.view_chat, R.string.view_chat_description),
+        Triple(SessionView.Mode.TERMINAL, R.string.view_terminal, R.string.view_terminal_description),
+    )
+    SingleChoiceSegmentedButtonRow(modifier.height(32.dp)) {
+        segments.forEachIndexed { index, (segment, label, description) ->
+            val selected = mode == segment
+            val text = stringResource(description)
+            Surface(
+                selected = selected,
+                onClick = { onPick(segment) },
+                shape = SegmentedButtonDefaults.itemShape(index, segments.size),
+                color = if (selected) scheme.surfaceContainerHighest else Color.Transparent,
+                contentColor = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
+                border = BorderStroke(1.dp, scheme.outlineVariant),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .semantics {
+                        role = Role.RadioButton
+                        contentDescription = text
+                    },
+            ) {
+                Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                    Text(stringResource(label), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                }
+            }
         }
     }
-    Column(Modifier.fillMaxWidth()) {
-        if (keysOpen) KeysBar(enabled = enabled, onKey = onKey)
-        Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            IconButton(onClick = { keysOpen = !keysOpen }) {
-                Icon(
-                    if (keysOpen) Icons.Filled.Close else Icons.Filled.Add,
-                    contentDescription = stringResource(if (keysOpen) R.string.chat_keys_hide else R.string.chat_keys_show),
-                )
-            }
-            if (showsField) {
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    placeholder = { Text(stringResource(R.string.chat_reply_hint)) },
-                    enabled = enabled,
-                    minLines = 1,
-                    maxLines = 5,
-                    shape = RoundedCornerShape(24.dp),
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-            if (showsStop) {
-                val description = stringResource(R.string.chat_stop_description)
-                FilledTonalIconButton(
-                    onClick = { onKey(Key.ESC) },
-                    enabled = enabled,
-                    modifier = Modifier.padding(start = 4.dp).semantics { contentDescription = description },
-                ) {
-                    // A stop square: material-icons-core has no stop icon.
-                    Box(Modifier.size(12.dp).background(LocalContentColor.current, RoundedCornerShape(2.dp)))
-                }
-            }
-            if (showsField) {
-                IconButton(onClick = submit, enabled = enabled && text.isNotBlank()) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.session_send))
-                }
+}
+
+/** Not connected, ended, or an old Mac: rounded banners inside the content, not full-bleed strips. */
+@Composable
+private fun InfoBanners(texts: List<String>) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        texts.forEach { text ->
+            Row(
+                Modifier
+                    .widthIn(max = ChatLayout.MAX_WIDTH_DP.dp)
+                    .fillMaxWidth()
+                    .background(scheme.secondaryContainer, RoundedCornerShape(12.dp))
+                    .semantics(mergeDescendants = true) {}
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Info, contentDescription = null, tint = scheme.onSecondaryContainer, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = scheme.onSecondaryContainer)
             }
         }
     }
