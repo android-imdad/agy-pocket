@@ -222,7 +222,11 @@ class MacConnection(
         return link.send(text)
     }
 
-    /** Subscribes to the session's screen and chat view; a daemon from before M4 sends screens only. */
+    /**
+     * Subscribes to the session's screen and chat view; a daemon from before M4 sends screens only.
+     * Called from [scope], it never overlaps the subscribe after `welcome`, so the daemon does
+     * not send the same snapshot twice.
+     */
     fun subscribe(sessionId: String): Boolean = send(Subscribe(sessionId, chat = true))
 
     fun unsubscribe(sessionId: String): Boolean = send(Unsubscribe(sessionId))
@@ -420,10 +424,8 @@ class MacConnection(
             host.saveCursor(macId, welcome.epoch, cursor.ack)
             host.onWelcome(macId, welcome, epochChanged)
             authenticatedLink = link
-            backoff.reset()
-            host.onStatus(macId, LinkStatus.Connected(won.addr, won.via))
-            host.saveLastGoodAddr(macId, won.addr)
-            if (welcome.addrs.isNotEmpty()) host.saveAdvertisedAddrs(macId, welcome.addrs)
+            // Subscribe again with nothing that suspends since the line above, so a [subscribe]
+            // from [scope] comes either before (not sent; listed here) or after: never both.
             // Only sessions the Mac runs: after a daemon restart a wrapper may register its
             // session a moment after this welcome, and a subscribe before that is refused
             // (unknown_session). The hub subscribes when its session_started arrives.
@@ -431,6 +433,10 @@ class MacConnection(
             host.subscriptions(macId).filter { it in running }.forEach {
                 link.send(ProtocolJson.encode(Subscribe(it, chat = true)))
             }
+            backoff.reset()
+            host.onStatus(macId, LinkStatus.Connected(won.addr, won.via))
+            host.saveLastGoodAddr(macId, won.addr)
+            if (welcome.addrs.isNotEmpty()) host.saveAdvertisedAddrs(macId, welcome.addrs)
             var caughtUp = cursor.ack >= lastSeq
             if (caughtUp) host.onCaughtUp(macId)
 

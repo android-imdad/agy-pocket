@@ -135,18 +135,17 @@ class ChatHubTest {
         hub.holdChat("m", "shop")
         hub.subscribe("m", "shop")
         hub.subscribe("m", "blog")
-        // A session may be subscribed twice (the UI's subscribe and the one after the
-        // welcome can overlap); the daemon then sends another snapshot, which is harmless.
-        val bothSubscribed = setOf(
-            obj("""{"type":"subscribe","session_id":"shop","chat":true}"""),
-            obj("""{"type":"subscribe","session_id":"blog","chat":true}"""),
+        // Each once: the fake daemon answers every subscribe with the same snapshot, so a
+        // second one arriving late would undo the updates below.
+        val subscribes = generateSequence { mac.received.poll(5, TimeUnit.SECONDS) }
+            .map { obj(it) }
+            .filter { it["type"]?.jsonPrimitive?.content == "subscribe" }
+            .take(2)
+            .toList()
+        assertEquals(
+            listOf("shop", "blog").map { obj("""{"type":"subscribe","session_id":"$it","chat":true}""") }.toSet(),
+            subscribes.toSet(),
         )
-        val subscribes = mutableSetOf<JsonObject>()
-        while (subscribes != bothSubscribed) {
-            val frame = obj(mac.received.poll(5, TimeUnit.SECONDS) ?: break)
-            if (frame["type"]?.jsonPrimitive?.content == "subscribe") subscribes += frame
-        }
-        assertEquals(bothSubscribed, subscribes)
 
         val expected = Chat(listOf(ChatMessage.User(1, "hi"), ChatMessage.Agent(2, "Hel")), trimmed = false, loaded = true)
         assertEquals(expected, withTimeout(5_000) { hub.chat("m", "shop").first { it.loaded } })
@@ -178,6 +177,9 @@ class ChatHubTest {
         // The screen goes for good: the chat goes after the grace period.
         hub.releaseChat("m", "shop")
         assertEquals(Chat(), withTimeout(5_000) { hub.chat("m", "shop").first { !it.loaded } })
+        // No session was subscribed a second time.
+        val later = mac.received.map { obj(it) }.filter { it["type"]?.jsonPrimitive?.content == "subscribe" }
+        assertEquals(emptyList<JsonObject>(), later)
         hub.stop()
     }
 

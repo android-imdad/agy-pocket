@@ -13,11 +13,14 @@ import io.github.androidimdad.agypocket.protocol.Screen
 import io.github.androidimdad.agypocket.protocol.Session
 import io.github.androidimdad.agypocket.protocol.SessionState
 import io.github.androidimdad.agypocket.protocol.Welcome
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -33,6 +36,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -59,6 +63,8 @@ class MacConnectionTest {
         private val addrs: List<HostPort>,
         private val pin: String,
         private val subscriptions: Set<String> = emptySet(),
+        /** When set, saving the address that won waits for it. */
+        private val savingLastGood: CompletableDeferred<Unit>? = null,
     ) : MacConnection.Host {
         val statuses = CopyOnWriteArrayList<LinkStatus>()
         val welcomes = CopyOnWriteArrayList<Pair<Welcome, Boolean>>()
@@ -81,6 +87,7 @@ class MacConnectionTest {
         }
 
         override suspend fun saveLastGoodAddr(macId: String, addr: HostPort) {
+            savingLastGood?.await()
             lastGood += addr
         }
 
@@ -276,6 +283,45 @@ class MacConnectionTest {
                 json("""{"type":"subscribe","session_id":"blog","chat":true}"""),
             ),
             sent.filter { it["type"]!!.jsonPrimitive.content == "subscribe" },
+        )
+        connection.stop()
+    }
+
+    @Test
+    fun aSubscribeWhileTheWelcomeIsHandledIsSentOnce() {
+        val mac = server()
+        mac.enqueueWebSocket { socket, text ->
+            if (json(text)["type"]?.jsonPrimitive?.content == "hello") {
+                socket.send(welcome("e_1", 0, sessions = listOf("shop")))
+            }
+        }
+        val subscriptions = CopyOnWriteArraySet<String>()
+        val saving = CompletableDeferred<Unit>()
+        val host = FakeHost(listOf(mac.addr), mac.pin, subscriptions = subscriptions, savingLastGood = saving)
+        val connection = connection(host, epoch = null, ack = 0)
+        connection.start()
+        eventually { host.statuses.lastOrNull() as? LinkStatus.Connected }
+
+        // As the hub does, on the connection's thread: the UI subscribes while the
+        // connection still saves the address that won.
+        val sent = runBlocking {
+            scope.async {
+                subscriptions += "shop"
+                connection.subscribe("shop")
+            }.await()
+        }
+        assertTrue(sent)
+        saving.complete(Unit)
+        eventually { host.lastGood.takeIf { it.isNotEmpty() } }
+        // The UI leaves. Frames arrive in order, so a second subscribe would come before this.
+        assertTrue(runBlocking { scope.async { connection.unsubscribe("shop") }.await() })
+
+        val frames = generateSequence { json(mac.nextReceived()) }
+            .takeWhile { it["type"]!!.jsonPrimitive.content != "unsubscribe" }
+            .toList()
+        assertEquals(
+            listOf(json("""{"type":"subscribe","session_id":"shop","chat":true}""")),
+            frames.filter { it["type"]!!.jsonPrimitive.content == "subscribe" },
         )
         connection.stop()
     }
