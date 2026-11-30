@@ -5,9 +5,10 @@ Answer your Mac's `agy` sessions from your Android phone.
 `agy` is the command-line agent of Google Antigravity. When it stops to ask
 something ("Run this command?", a question with options, "Trust this
 folder?"), agy-pocket puts the question on your phone as a notification. Tap
-an answer and it reaches agy as if you had typed it. The phone also shows a
-live copy of the terminal, with a keys bar and a text box for sending agy
-its next prompt.
+an answer and it reaches agy as if you had typed it. The phone shows the
+session as a chat: your prompts, agy's replies and its tool calls, with a box
+for sending agy its next prompt. A live copy of the terminal, with a keys
+bar, is one tap away.
 
 ## How it works
 
@@ -24,8 +25,9 @@ its next prompt.
                     | TLS 1.3 WebSocket, pinned certificate,
                     | local network or Tailscale
 +-- Android phone ---------------------+
-| agy-pocket: notifications, prompt    |
-| cards, terminal mirror, keys bar     |
+| agy-pocket: notifications, the       |
+| session as a chat with prompt cards, |
+| terminal mirror one tap away         |
 +--------------------------------------+
 ```
 
@@ -33,8 +35,10 @@ A shell function sends every `agy` you type through `agy-pocket run`. That
 starts the real agy in a pseudo-terminal and copies everything to your
 terminal byte for byte, so agy looks and behaves as usual. The wrapper reads
 agy's screen to spot prompt cards and the end of each turn, and reports them
-to the menu-bar app. The app sends them to your paired phones over a TLS
-WebSocket and types the phone's answers back into agy.
+to the menu-bar app. From the same screen it rebuilds the conversation that
+the phone shows as a chat ([docs/chat.md](docs/chat.md)). The app sends all
+this to your paired phones over a TLS WebSocket and types the phone's answers
+back into agy.
 
 ## Install
 
@@ -127,6 +131,9 @@ Some phones stop background apps aggressively. If prompts arrive late, see
   the latest release. GitHub sees your IP address, as with any web request.
   The only data agy-pocket adds is its version, in the `User-Agent` header.
   Turn it off with `Check for updates automatically` in the menu.
+- A session's terminal screen and its chat go only to paired phones, while
+  they have that session open. The chat stays in memory on the Mac and on the
+  phone, and is never written to disk.
 - The phone talks to your Macs, and to `api.github.com` for its own update
   check, which works the same way: GitHub sees the phone's IP address, and
   the only data agy-pocket adds is its version in the `User-Agent`. Turn it
@@ -148,6 +155,10 @@ its page.
   seen during development, such as file edits, MCP tools and multi-question
   forms. An unrecognised prompt still raises "Needs input" with the bottom of
   the screen, and you can answer it with the keys bar.
+- The chat is rebuilt from what agy draws on screen. Tool output that agy
+  keeps collapsed, as it does by default, isn't in it. Headings, tables and
+  links, which the chat doesn't format, show as agy drew them.
+  [docs/chat.md](docs/chat.md) has the details.
 - An `agy` started while the menu-bar app was not running stays unconnected
   until you start it again.
 - The phone must reach the Mac directly: the same network, or Tailscale.
@@ -182,7 +193,7 @@ actions (`pair`, `status`, `revoke`, `install-shell`). Tests:
 
 | Path | Contents |
 | --- | --- |
-| `mac/core/` | the library: terminal emulator glue, screen classifier, card parser, session engine, key encoder, protocol types, pairing, update-check logic |
+| `mac/core/` | the library: terminal emulator glue, screen classifier, card parser, chat view, session engine, key encoder, protocol types, pairing, update-check logic |
 | `mac/agy-pocket/` | the `agy-pocket` binary: wrapper, daemon, menu-bar app |
 | `mac/packaging/` | the app bundle, icon, signing, DMG and notarization scripts |
 | `android/` | the Kotlin and Jetpack Compose app |

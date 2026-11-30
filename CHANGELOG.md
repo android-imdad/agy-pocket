@@ -4,6 +4,64 @@ Notable changes to agy-pocket, newest first. Versions follow
 [Semantic Versioning](https://semver.org/). The notes of each GitHub release
 are the section with its version.
 
+## 0.2.0
+
+The phone shows an agy session as a chat, with the terminal mirror one tap
+away.
+
+### Mac
+
+- The wrapper rebuilds agy's conversation from the screen it already
+  mirrors: your prompts, agy's replies with their bold text, inline code,
+  lists and code blocks, the tool calls and how they ended, and short
+  notices. It reads nothing else, neither agy's files nor its logs.
+  [docs/chat.md](https://github.com/android-imdad/agy-pocket/blob/v0.2.0/docs/chat.md)
+  explains how, and where it falls short.
+- The chat stays in memory, in the wrapper and the menu-bar app, while the
+  session runs. It is never written to disk and goes when the session ends.
+  A session keeps at most 5000 messages and 2 MiB of text; the oldest go
+  first.
+- The daemon lists `chat` in the `features` of its `welcome`. A phone asks
+  for a session's chat with `"chat": true` on `subscribe`, and then gets
+  `chat_snapshot`, `chat_append` and `chat_update` messages
+  ([PROTOCOL.md](https://github.com/android-imdad/agy-pocket/blob/v0.2.0/protocol/PROTOCOL.md#chat-view-mac-to-phone-not-queued)).
+  A phone that doesn't ask gets screens only, as before.
+- The question tool's row is `waiting` while its card is open and `done`
+  once the card is gone, so the phone shows the right dot.
+- The tests check every frame of the agy recordings they replay, as well as
+  the raw bytes, for user names and e-mail addresses.
+
+### Android
+
+- The session screen opens on a chat. Your prompts sit on the right, and
+  agy's replies show as formatted text you can select and copy. Tool calls
+  are compact rows with a coloured dot; tap one to see its output. agy's
+  open prompt card is the newest message, with its buttons and write-in
+  field.
+- While you're at the bottom, the chat follows new messages and replies as
+  they stream in. Scroll up and it stays put, with a "Jump to latest"
+  button.
+- The reply box grows to about five lines. The + button opens the keys bar,
+  and Stop sends Esc while agy works.
+- Terminal in the top bar switches to the terminal mirror, laid out as in
+  0.1.0.
+- The chat holds the session's whole history, as far as the Mac keeps it.
+  On the phone it stays in memory too: it is never stored, logged or put in
+  a notification, and it goes when the session ends. A session screen that
+  is still open keeps showing it until you leave.
+- When the menu-bar app on the Mac restarts, an open session picks up again
+  once its wrapper reconnects, without an "unknown session" error.
+
+### Compatibility
+
+- A 0.1.0 phone keeps working with a 0.2.0 Mac and shows the terminal mirror
+  as before.
+- A 0.2.0 phone keeps working with a 0.1.0 Mac. It shows the terminal
+  mirror, without the switch, and a line suggesting you update agy-pocket on
+  that Mac.
+- The protocol is still version 1. The chat messages are additions that a
+  phone asks for.
+
 ## 0.1.0
 
 The first release: a Mac menu-bar app and an Android app that let you answer
