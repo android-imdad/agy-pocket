@@ -2,7 +2,7 @@
 //! its message, and serialise back to the same JSON (field names and enum
 //! spellings match the spec).
 
-use agy_pocket_core::protocol::{LocalMsg, PhoneMsg, ServerMsg};
+use agy_pocket_core::protocol::{ChatMessage, LocalMsg, PhoneMsg, ServerMsg};
 use serde_json::Value;
 
 fn examples() -> Vec<Value> {
@@ -60,7 +60,32 @@ fn every_example_matches_the_rust_types() {
     let examples = examples();
     assert!(examples.len() >= 20, "found {} examples", examples.len());
     let mut types = std::collections::BTreeSet::new();
+    let mut kinds = std::collections::BTreeSet::new();
     for ex in examples {
+        if ex.get("type").is_none() {
+            // A chat message on its own.
+            let back = serde_json::to_value(
+                serde_json::from_value::<ChatMessage>(ex.clone())
+                    .unwrap_or_else(|e| panic!("chat message {ex}: {e}")),
+            )
+            .unwrap();
+            assert!(
+                same(&back, &ex),
+                "chat message does not round-trip:\n doc:  {ex}\n rust: {back}"
+            );
+            kinds.insert(ex["kind"].as_str().unwrap().to_string());
+            continue;
+        }
+        if ex["type"].as_str().is_some_and(|t| t.starts_with("chat_")) {
+            for m in ex["messages"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .chain(ex.get("message"))
+            {
+                kinds.insert(m["kind"].as_str().unwrap().to_string());
+            }
+        }
         let ty = ex["type"].as_str().unwrap().to_string();
         types.insert(ty.clone());
         let mut body = ex.clone();
@@ -118,7 +143,37 @@ fn every_example_matches_the_rust_types() {
         "unpair",
         "unpaired",
         "input_result",
+        "chat_snapshot",
+        "chat_append",
+        "chat_update",
     ] {
         assert!(types.contains(ty), "PROTOCOL.md has no example for {ty}");
     }
+    for kind in ["user", "agent", "tool", "notice", "gap", "divider"] {
+        assert!(
+            kinds.contains(kind),
+            "PROTOCOL.md has no chat message of kind {kind}"
+        );
+    }
+}
+
+/// The subscribe and welcome examples show the chat opt-in and feature.
+#[test]
+fn the_chat_view_is_documented_where_phones_look() {
+    let examples = examples();
+    assert!(examples
+        .iter()
+        .any(|e| e["type"] == "subscribe" && e["chat"] == true));
+    assert!(examples
+        .iter()
+        .any(|e| e["type"] == "welcome" && e["features"] == serde_json::json!(["chat"])));
+    // A plain subscribe still parses, without the chat.
+    let m: PhoneMsg = serde_json::from_str(r#"{"type":"subscribe","session_id":"s"}"#).unwrap();
+    assert_eq!(
+        m,
+        PhoneMsg::Subscribe {
+            session_id: "s".into(),
+            chat: false
+        }
+    );
 }

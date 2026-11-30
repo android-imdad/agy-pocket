@@ -154,6 +154,7 @@ loop) and offers to pair again. `version` stops reconnecting too.
   "addrs": ["192.168.1.20:47347", "100.101.102.103:47347"],
   "epoch": "e_Lw0q8Rk2",
   "last_seq": 57,
+  "features": ["chat"],
   "sessions": [
     {
       "id": "4f1c2b9a7e6d5c4b3a291807f6e5d4c3",
@@ -177,7 +178,9 @@ resets its `ack` to 0 and discards its cached session list. `last_seq` is the
 newest `seq` the daemon has assigned. `sessions` holds only sessions that are
 still running, each with its current `state` and open `card` (or `null`).
 `addrs` is the daemon's current address list ([Addresses](#addresses)); a
-daemon from before M2 leaves it out.
+daemon from before M2 leaves it out. `features` lists the optional parts of
+the protocol the daemon speaks: `chat` for the [chat view](#chat-view-mac-to-phone-not-queued).
+A daemon from before M4 leaves it out.
 
 ### Events (Mac to phone, queued)
 
@@ -302,8 +305,11 @@ The phone subscribes to the sessions it is showing:
 
 ```json
 {"type":"subscribe","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3"}
+{"type":"subscribe","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","chat":true}
 {"type":"unsubscribe","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3"}
 ```
+
+`"chat": true` also asks for the [chat view](#chat-view-mac-to-phone-not-queued).
 
 On `subscribe` the daemon sends the latest `screen` at once, then a new one
 whenever the screen changes, at most 8 per second per session. Screens have no
@@ -333,6 +339,125 @@ characters appear once, and each takes two columns. Run fields:
 | `t` | text |
 | `fg`, `bg` | `#rrggbb`. Omitted means the terminal default foreground or background |
 | `b`, `d`, `i`, `u`, `inv` | bold, dim, italic, underline, inverse. Omitted means false |
+
+### Chat view (Mac to phone, not queued)
+
+The Mac also keeps each session's conversation as a list of messages for a
+chat view: the user's prompts, agy's replies, tool rows and short notices.
+It rebuilds them from the screen it already mirrors and reads nothing else
+([docs/chat.md](../docs/chat.md) explains how, and where it falls short).
+The chat is kept in memory while the session runs and is dropped when the
+session ends.
+
+A phone asks for it per session, with `"chat": true` on `subscribe` (see
+[Screen mirror](#screen-mirror-mac-to-phone-not-queued)). A daemon that has
+the chat view lists `chat` in `features` in its `welcome`. A daemon from
+before M4 ignores the field and sends screens only, so the phone keeps its
+screen mirror. A `subscribe` without `chat` gets no chat messages.
+
+On a `subscribe` with `chat`, the daemon sends the latest `screen`, then the
+whole chat as `chat_snapshot`, then each change as `chat_append` or
+`chat_update`. Like screens, chat messages have no `seq` and are never queued
+or replayed. After a reconnect, the phone subscribes again and gets a new
+snapshot. Another `subscribe` on the same connection also sends a new
+snapshot, and `unsubscribe` stops screens and chat together.
+
+**chat_snapshot**: the whole chat, oldest first.
+
+```json
+{
+  "type": "chat_snapshot", "session_id": "4f1c2b9a7e6d5c4b3a291807f6e5d4c3",
+  "part": 0, "more": false, "trimmed": false,
+  "messages": [
+    {"id": 1, "kind": "user", "text": "Run `ls -la` in the terminal and tell me how many entries it lists."},
+    {"id": 2, "kind": "tool", "name": "Bash", "args": "ls -la", "status": "done", "output": []},
+    {"id": 3, "kind": "agent", "text": "`ls -la` lists **4 entries**:\n\n- `.` (current directory)\n- `..` (parent directory)\n- notes.txt\n- src"}
+  ]
+}
+```
+
+A snapshot with more than 256 KiB of text, or more than 1000 messages, comes
+in parts. `part` counts from 0, and `more` is true on every part but the
+last. Part 0 replaces the phone's chat; later parts add to it. A part holds
+at least one message (an empty chat is one part with none). `trimmed` is true
+when the Mac has dropped older messages to stay within its limits, so the
+phone can say that earlier history is missing.
+
+A `chat_snapshot` can also arrive without a new `subscribe`: when the wrapper
+registers the session again (after the menu-bar app restarted, or the
+wrapper's connection broke). It replaces the chat in the same way.
+
+**chat_append**: new messages at the end, oldest first.
+
+```json
+{"type":"chat_append","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","messages":[{"id":4,"kind":"user","text":"Thanks, now delete notes.txt"},{"id":5,"kind":"tool","name":"Bash","args":"rm notes.txt","status":"waiting","output":[]}]}
+```
+
+**chat_update**: a message changed. It replaces the message with the same
+`id`: a reply that grows while agy streams it, a tool row that went from
+`running` to `done`. The phone ignores an update for an `id` it does not
+have.
+
+```json
+{"type":"chat_update","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","message":{"id":5,"kind":"tool","name":"Bash","args":"rm notes.txt","status":"done","output":[]}}
+```
+
+More message shapes:
+
+```json
+{"id":6,"kind":"notice","text":"Interrupted · What should Antigravity CLI do instead?"}
+{"id":7,"kind":"gap"}
+{"id":8,"kind":"divider"}
+{"id":9,"kind":"agent","text":"…the end of a very long reply","trimmed":true}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | unique in the session, and increasing: messages are in `id` order |
+| `kind` | what the message is (table below). The phone skips a kind it does not know |
+| `text` | `user` and `notice`: plain text. `agent`: the Markdown subset below. Lines are separated by `\n` |
+| `name`, `args` | `tool`: the tool row `● Name(args)`. `args` keeps the `...` where agy shortened a long argument |
+| `status` | `tool`: `running` (agy draws `○`), `waiting` (a yellow `●`: an open card asks about this tool), `done` (a green `●`), `cancelled` (a grey `●`: declined or interrupted), `failed` (a red `●`; none seen in agy 1.5.20 yet). The phone treats a value it does not know as `done` |
+| `output` | `tool`: the rows agy drew under the tool row. Empty while agy shows the output collapsed (`ctrl+o to expand`), which is how agy draws it unless someone expands it at the Mac. The Mac never expands it |
+| `trimmed` | `true` when the Mac dropped the start of this message to keep it under 256 KiB. Omitted otherwise |
+
+| `kind` | What it is |
+| --- | --- |
+| `user` | a prompt the user sent, a slash command (`/artifact`), or the answer to a question card (`Teal`) |
+| `agent` | agy's reply |
+| `tool` | a tool call. agy's question tool shows as `name` `Question`, with the question in `args` |
+| `notice` | a `⎿` result line (`Review submitted`, `Interrupted · ...`), agy's own line in a prompt row (`[Rejected] implementation_plan.md`), or another short status line |
+| `gap` | rows went past that the Mac did not see. The phone shows "Some lines weren't shown on screen" |
+| `divider` | the conversation was cleared (`/clear`); a new one starts below it. The phone shows a separator |
+
+The open card stays out of the chat: the phone shows it from `card` and
+`card_resolved`, as the newest bubble.
+
+**Markdown in `agent` text.** The Mac writes this subset and nothing else:
+
+- Paragraphs, separated by a blank line. A single `\n` inside a paragraph or
+  a list item is a line break that agy drew, so the phone starts a new line
+  there (it does not turn it into a space). The Mac has already joined the
+  rows agy wrapped.
+- Lists: `- ` items and `1. ` items, one per line. A nested item, and an
+  extra line of an item, are indented by the width of the item's marker
+  (2 spaces for `- `).
+- Code blocks, fenced by three or more backticks, with no language.
+- `**bold**` and `` `code` `` spans. A code span uses more backticks when its
+  text holds backticks.
+- Elsewhere, a backslash before ASCII punctuation stands for that character
+  (CommonMark escapes). The Mac escapes `` \ ` * _ [ ] < > & ~ | `` in text,
+  and `#`, `-`, `+`, `=` and `1.` at the start of a line.
+
+There are no headings, links, images, tables or HTML. A CommonMark renderer
+with hard line breaks shows the subset as intended.
+
+**Limits.** Per session, the Mac keeps at most 5000 messages and 2 MiB of
+text, and drops the oldest first. One message holds at most 256 KiB of
+text: a longer reply loses its start and gets `trimmed`. Snapshot parts
+carry at most 256 KiB of text each, so every chat message stays well under
+the 1 MiB frame limit. The phone may keep messages a later snapshot no
+longer has; that snapshot still replaces them.
 
 ### Input (phone to Mac)
 
@@ -441,9 +566,12 @@ The wrapper opens the socket and sends:
 {"type":"wrapper_hello","v":1,"session":{"id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","cwd":"/Users/me/src/shop","project":"shop","started_at":1795955930322,"state":"starting","card":null}}
 ```
 
-Then it sends `state`, `card`, `card_resolved`, `finished`, `screen` and
-`session_ended` messages in the phone-link shapes above, without `seq` (the
-daemon assigns it). The daemon sends phone input down with a request number:
+Then it sends `state`, `card`, `card_resolved`, `finished`, `screen`,
+`chat_snapshot`, `chat_append`, `chat_update` and `session_ended` messages
+in the phone-link shapes above, without `seq` (the daemon assigns it). The
+wrapper builds the chat; it sends it whole (`chat_snapshot`) after every
+`wrapper_hello`, then the changes. The daemon keeps a copy for the snapshots
+it sends to phones, and passes on only what changed it. The daemon sends phone input down with a request number:
 
 ```json
 {"type":"input","input":{"kind":"option","index":2,"card_id":"c4"},"req":7}
@@ -469,10 +597,10 @@ quit, crashed or restarted), agy keeps running. The wrapper tries to connect
 again after 0.5 s, doubling the wait up to 5 s, and never gives up. On
 reconnect it sends `wrapper_hello` again with the same session `id`,
 `started_at`, its current `state` and `card`, and `"resumed": true`, then the
-current `screen`. Events that happened while no daemon was running are not
-replayed; the new hello carries the session's current state and card. The
-daemon announces the session with a `session_started` that has
-`"resumed": true`.
+current `screen` and the whole chat (`chat_snapshot`). Events that happened
+while no daemon was running are not replayed; the new hello carries the
+session's current state and card, and the wrapper kept the chat. The daemon
+announces the session with a `session_started` that has `"resumed": true`.
 
 ```json
 {"type":"wrapper_hello","v":1,"resumed":true,"session":{"id":"9a8b7c6d5e4f30211f2e3d4c5b6a7980","cwd":"/Volumes/work/blog","project":"blog","started_at":1795955930322,"state":"working","card":null}}
