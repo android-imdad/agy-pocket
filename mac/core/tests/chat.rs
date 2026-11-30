@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use agy_pocket_core::chat::{transcript, ChatMirror};
 use agy_pocket_core::emulator::Emulator;
 use agy_pocket_core::engine::{Engine, Out};
-use agy_pocket_core::protocol::{ChatBody, ChatMessage, Run, ToolStatus};
+use agy_pocket_core::protocol::{ChatBody, ChatMessage, LocalMsg, Run, ToolStatus};
 
 fn fixture_dir(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -572,6 +572,102 @@ fn chat_session_survives_resizes() {
     let want =
         std::fs::read_to_string(fixture_dir("chat-session").join("chat-transcript.txt")).unwrap();
     assert_eq!(transcript(&chat), want);
+}
+
+/// The question row has no dot: it is `waiting` while its card is open on
+/// screen, and `done` once the card is gone, with the change sent to phones
+/// as a `chat_update`.
+#[test]
+fn a_question_row_waits_while_its_card_is_open() {
+    // "5" (Write-in...) is typed at this output offset: the question card is
+    // open on the screen before it.
+    const CARD_OPEN: usize = 28422;
+    let (data, chunks) = chunks("question");
+    let mut e = Engine::new("s", 120, 40, false);
+    let mut mirror = ChatMirror::default();
+    // The question row's status in every chat message the engine sent, in order.
+    let mut sent: Vec<(&'static str, ToolStatus)> = Vec::new();
+    let feed =
+        |out: Vec<Out>, mirror: &mut ChatMirror, sent: &mut Vec<(&'static str, ToolStatus)>| {
+            for o in out {
+                let Out::Msg(m) = o else { continue };
+                let (kind, msgs): (&'static str, Vec<&ChatMessage>) = match &m {
+                    LocalMsg::ChatAppend { messages, .. } => ("append", messages.iter().collect()),
+                    LocalMsg::ChatUpdate { message, .. } => ("update", vec![message]),
+                    _ => ("other", Vec::new()),
+                };
+                for msg in msgs {
+                    if let ChatBody::Tool { name, status, .. } = &msg.body {
+                        if name == "Question" {
+                            sent.push((kind, *status));
+                        }
+                    }
+                }
+                if m.chat_session().is_some() {
+                    mirror.apply(&m);
+                }
+            }
+        };
+    let question = |chat: Vec<ChatMessage>| -> ToolStatus {
+        chat.iter()
+            .find_map(|m| match &m.body {
+                ChatBody::Tool { name, status, .. } if name == "Question" => Some(*status),
+                _ => None,
+            })
+            .expect("a question row")
+    };
+    let mut now = 0;
+    let mut at_card = None;
+    for c in &chunks {
+        while now + 10 <= c.t {
+            now += 10;
+            feed(e.on_tick(now), &mut mirror, &mut sent);
+        }
+        if c.off >= CARD_OPEN && at_card.is_none() {
+            at_card = Some((
+                question(e.chat().messages()),
+                question(mirror.messages().cloned().collect()),
+                sent.len(),
+            ));
+        }
+        now = now.max(c.t);
+        feed(
+            e.on_output(&data[c.off..c.off + c.len], now),
+            &mut mirror,
+            &mut sent,
+        );
+    }
+    for _ in 0..300 {
+        now += 10;
+        feed(e.on_tick(now), &mut mirror, &mut sent);
+    }
+
+    let (engine, phone, sent_before) = at_card.expect("the replay reaches the card");
+    assert_eq!(
+        engine,
+        ToolStatus::Waiting,
+        "the engine's chat while the card is open"
+    );
+    assert_eq!(
+        phone,
+        ToolStatus::Waiting,
+        "what phones were sent while the card is open"
+    );
+    assert_eq!(
+        question(e.chat().messages()),
+        ToolStatus::Done,
+        "the card is gone"
+    );
+    let mirrored: Vec<ChatMessage> = mirror.messages().cloned().collect();
+    assert_eq!(
+        mirrored,
+        e.chat().messages(),
+        "phones rebuild the same chat"
+    );
+    assert!(
+        sent[sent_before..].contains(&("update", ToolStatus::Done)),
+        "the card closing goes out as an update: {sent:?}"
+    );
 }
 
 #[test]

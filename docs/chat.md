@@ -42,7 +42,7 @@ The rest becomes messages:
 | `> /artifact`, `> Teal` (a slash command, the answer to a question card) | `user` |
 | `> [Rejected] implementation_plan.md` | `notice` |
 | `● Name(args) (ctrl+o to expand)` | `tool`; the dot's shape and colour give the status |
-| `? Which colour do you prefer?` | `tool`, named `Question` |
+| `? Which colour do you prefer?` | `tool`, named `Question`; `waiting` while its card is open, then `done` |
 | `  ⎿  Review submitted` | `notice` |
 | rows indented 2 | `agent` |
 

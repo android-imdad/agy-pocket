@@ -417,7 +417,7 @@ More message shapes:
 | `kind` | what the message is (table below). The phone skips a kind it does not know |
 | `text` | `user` and `notice`: plain text. `agent`: the Markdown subset below. Lines are separated by `\n` |
 | `name`, `args` | `tool`: the tool row `● Name(args)`. `args` keeps the `...` where agy shortened a long argument |
-| `status` | `tool`: `running` (agy draws `○`), `waiting` (a yellow `●`: an open card asks about this tool), `done` (a green `●`), `cancelled` (a grey `●`: declined or interrupted), `failed` (a red `●`; none seen in agy 1.5.20 yet). The phone treats a value it does not know as `done` |
+| `status` | `tool`: `running` (agy draws `○`), `waiting` (a yellow `●`: an open card asks about this tool), `done` (a green `●`), `cancelled` (a grey `●`: declined or interrupted), `failed` (a red `●`; none seen in agy 1.5.20 yet). The question tool's `? ...` row has no dot: it is `waiting` while its card is open, and `done` once the card is gone. The phone treats a value it does not know as `done` |
 | `output` | `tool`: the rows agy drew under the tool row. Empty while agy shows the output collapsed (`ctrl+o to expand`), which is how agy draws it unless someone expands it at the Mac. The Mac never expands it |
 | `trimmed` | `true` when the Mac dropped the start of this message to keep it under 256 KiB. Omitted otherwise |
 

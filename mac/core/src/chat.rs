@@ -222,13 +222,16 @@ fn rows_from(lines: &[Vec<Run>], colors: &Colors) -> Vec<Row> {
         .collect()
 }
 
-/// Where the transcript ends: above the input box, or above an open card.
-/// `None` for screens without agy's main UI (splash, trust dialog, exit).
-fn region_end(rows: &[Row], texts: &[String], cols: usize) -> Option<usize> {
+/// Where the transcript ends: above the input box, or above an open card,
+/// and whether it was a card. `None` for screens without agy's main UI
+/// (splash, trust dialog, exit).
+fn region_end(rows: &[Row], texts: &[String], cols: usize) -> Option<(usize, bool)> {
     if parse_trust(texts).is_some() {
         return None;
     }
-    let mut end = match input_box(texts, cols) {
+    let input = input_box(texts, cols);
+    let card = input.is_none();
+    let mut end = match input {
         Some((top, _)) => top,
         None => {
             // A card replaces the input box: title, full-width rule, body,
@@ -253,7 +256,7 @@ fn region_end(rows: &[Row], texts: &[String], cols: usize) -> Option<usize> {
             _ => break,
         }
     }
-    Some(end)
+    Some((end, card))
 }
 
 /// Rows the chat leaves out wherever they are: the spinner, tips, token
@@ -419,6 +422,8 @@ struct Block {
     content: Content,
     /// Its start may have scrolled off the top of the screen.
     partial: bool,
+    /// The question tool's `? ...` row, which has no dot to give its status.
+    question: bool,
 }
 
 /// A block with its words, ready to be lined up.
@@ -648,7 +653,8 @@ fn read_tool(rows: &[Row], i: usize, end: usize) -> (Content, usize) {
 }
 
 /// `? Which colour do you prefer?`: the question tool's record. The answer
-/// follows as a `> ...` row.
+/// follows as a `> ...` row. The row has no dot, so it reads as `done`;
+/// [`ChatLog::observe`] makes it `waiting` while its card is open.
 fn read_question(rows: &[Row], i: usize, end: usize, w: usize) -> (Content, usize) {
     let stop = |r: &Row| starts_item(r);
     let (words, j) = read_line(rows, i, end, w, 2, (2, 2), false, &stop);
@@ -749,11 +755,13 @@ fn read_blocks(rows: &[Row], start: usize, end: usize, fresh: bool, w: usize) ->
         let k = row.indent();
         let rest = row.rest();
         let marker = |m: char| rest.starts_with(m) && rest[m.len_utf8()..].starts_with(' ');
+        let mut question = false;
         let read = if k == 0 && (t == ">" || t.starts_with("> ")) {
             Some(read_user(rows, i, end, w, 2))
         } else if k == 0 && (marker('●') || marker('○')) {
             Some(read_tool(rows, i, end))
         } else if k == 0 && marker('?') {
+            question = true;
             Some(read_question(rows, i, end, w))
         } else if k == 0 {
             let same = |r: &Row| r.indent() == 0 && !starts_item_col0(r);
@@ -767,6 +775,7 @@ fn read_blocks(rows: &[Row], start: usize, end: usize, fresh: bool, w: usize) ->
             blocks.push(Block {
                 content: c,
                 partial: true,
+                question: false,
             });
             i = j;
             blank = false;
@@ -777,6 +786,7 @@ fn read_blocks(rows: &[Row], start: usize, end: usize, fresh: bool, w: usize) ->
             blocks.push(Block {
                 content: Content::Notice(pieces),
                 partial: true,
+                question: false,
             });
             i = j;
             blank = false;
@@ -789,6 +799,7 @@ fn read_blocks(rows: &[Row], start: usize, end: usize, fresh: bool, w: usize) ->
             blocks.push(Block {
                 content,
                 partial: false,
+                question,
             });
             blank = false;
             i = j;
@@ -806,6 +817,7 @@ fn read_blocks(rows: &[Row], start: usize, end: usize, fresh: bool, w: usize) ->
                 agent = Some(Block {
                     content: Content::Agent(pieces),
                     partial: at_top,
+                    question: false,
                 })
             }
         }
@@ -814,6 +826,22 @@ fn read_blocks(rows: &[Row], start: usize, end: usize, fresh: bool, w: usize) ->
     }
     flush(&mut agent, &mut blocks);
     blocks
+}
+
+/// With a card open, the newest tool row is the one the card asks about. A
+/// question row has no dot to say so: when it is the last block, right
+/// above the card, make it `waiting`. (An answered question has its answer,
+/// a `> ...` row, after it.) Once the card is gone it reads as `done` again,
+/// and the change goes out as an update.
+fn question_waiting(blocks: &mut [Block]) {
+    if let Some(Block {
+        content: Content::Tool { status, .. },
+        question: true,
+        ..
+    }) = blocks.last_mut()
+    {
+        *status = ToolStatus::Waiting;
+    }
 }
 
 /// A column-0 row that starts something else (so an unknown column-0 text
@@ -1406,13 +1434,15 @@ impl ChatLog {
         let colors = Colors::new();
         let rows = rows_from(lines, &colors);
         let texts: Vec<String> = rows.iter().map(|r| r.text.clone()).collect();
-        let Some(end) = region_end(&rows, &texts, cols) else {
+        let Some((end, card)) = region_end(&rows, &texts, cols) else {
             return Vec::new();
         };
         let (start, fresh) = self.skip_header(&rows, end);
         let fingerprint = {
             let mut h = DefaultHasher::new();
-            (fresh, cols).hash(&mut h);
+            // A card closing can leave the transcript rows as they were; the
+            // question row's status still changes.
+            (fresh, cols, card).hash(&mut h);
             for r in &rows[start..end] {
                 r.text.hash(&mut h);
                 for c in &r.cells {
@@ -1426,9 +1456,15 @@ impl ChatLog {
         }
         self.last_fingerprint = Some(fingerprint);
         let w = cols.saturating_sub(3).max(8);
-        let blocks = read_blocks(&rows, start, end, fresh, w);
+        let mut blocks = read_blocks(&rows, start, end, fresh, w);
+        if card {
+            question_waiting(&mut blocks);
+        }
         let mut ch = Changes::default();
         self.apply(blocks, fresh, settled, &mut ch);
+        if !card {
+            self.settle_questions(&mut ch);
+        }
         self.enforce_limits(&mut ch);
         self.ops(ch)
     }
@@ -1540,6 +1576,30 @@ impl ChatLog {
         e.render();
         self.total += e.size;
         ch.updated.push(e.id);
+    }
+
+    /// No card is open, so no question waits for an answer: a question row
+    /// still `waiting` (its row left the screen with its card) is `done`.
+    fn settle_questions(&mut self, ch: &mut Changes) {
+        for idx in 0..self.entries.len() {
+            if let Content::Tool {
+                name,
+                args,
+                status: ToolStatus::Waiting,
+                output,
+            } = &self.entries[idx].content
+            {
+                if name == "Question" {
+                    let done = Content::Tool {
+                        name: name.clone(),
+                        args: args.clone(),
+                        status: ToolStatus::Done,
+                        output: output.clone(),
+                    };
+                    self.update(idx, done, ch);
+                }
+            }
+        }
     }
 
     /// A frame that does not line up: act on it only when settled or when
