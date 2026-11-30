@@ -1,5 +1,5 @@
-# Checks on pushes to main, pull requests and manual runs. Not on every branch
-# push: macOS minutes are billed while the repository is private.
+# Checks on pushes to main, pull requests and manual runs. A branch is checked
+# through its pull request or a manual run, not on every push.
 name: CI
 
 on:
