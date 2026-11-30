@@ -470,6 +470,12 @@ class MacHub(
             is SessionStarted -> {
                 sessionsByMac.update { all -> all + (macId to (all[macId].orEmpty() + (event.session.id to event.session))) }
                 endedSessions.update { it - key }
+                // A session the UI still shows came back (registered again after a daemon
+                // restart, after the welcome that left it out): subscribe now. A replayed
+                // start is older than the welcome, which already decided.
+                if (!replayed && (subscriptionCounts[key] ?: 0) > 0) {
+                    connections[macId]?.connection?.subscribe(event.session.id)
+                }
                 val card = event.session.card
                 if (!event.resumed) {
                     alert(macId, AlertKind.NEW_SESSION, event.session.id, null, replayed)

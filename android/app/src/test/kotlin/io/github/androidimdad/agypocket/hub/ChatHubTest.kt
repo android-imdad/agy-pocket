@@ -13,8 +13,11 @@ import io.github.androidimdad.agypocket.net.TlsWebSocketServer
 import io.github.androidimdad.agypocket.protocol.Card
 import io.github.androidimdad.agypocket.protocol.ChatMessage
 import io.github.androidimdad.agypocket.protocol.Session
+import io.github.androidimdad.agypocket.net.eventually
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -29,6 +32,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
@@ -39,6 +43,10 @@ class ChatHubTest {
 
     private val client = OkHttpClient.Builder().connectTimeout(2, TimeUnit.SECONDS).build()
     private val servers = mutableListOf<TlsWebSocketServer>()
+
+    /** The fake daemon runs "shop" again (its wrapper registered after the restart). */
+    @Volatile
+    private var registered = false
 
     @After
     fun tearDown() {
@@ -67,13 +75,16 @@ class ChatHubTest {
     private fun session(id: String) =
         """{"id":"$id","cwd":"/Volumes/work/$id","project":"$id","started_at":1,"state":"idle","card":null}"""
 
-    private fun welcome(features: String?) =
-        """{"type":"welcome","v":1,"mac_id":"m","mac_name":"Studio Mac","epoch":"e","last_seq":0,""" +
+    private fun welcome(features: String?, epoch: String = "e", sessions: List<String> = listOf("shop", "blog")) =
+        """{"type":"welcome","v":1,"mac_id":"m","mac_name":"Studio Mac","epoch":"$epoch","last_seq":0,""" +
             (features?.let { """"features":$it,""" } ?: "") +
-            """"sessions":[${session("shop")},${session("blog")}]}"""
+            """"sessions":[${sessions.joinToString(",") { session(it) }}]}"""
 
-    private fun snapshot(sessionId: String) =
-        """{"type":"chat_snapshot","session_id":"$sessionId","part":0,"more":false,"trimmed":false,"messages":[{"id":1,"kind":"user","text":"hi"},{"id":2,"kind":"agent","text":"Hel"}]}"""
+    private fun snapshot(sessionId: String, reply: String = "Hel") =
+        """{"type":"chat_snapshot","session_id":"$sessionId","part":0,"more":false,"trimmed":false,"messages":[{"id":1,"kind":"user","text":"hi"},{"id":2,"kind":"agent","text":"$reply"}]}"""
+
+    private fun screen(sessionId: String, text: String) =
+        """{"type":"screen","session_id":"$sessionId","cols":20,"rows":1,"lines":[[{"t":"$text"}]]}"""
 
     private fun hub(server: TlsWebSocketServer): MacHub = runBlocking {
         val store = MacStore { tmp.root.resolve("macs.json") }
@@ -161,6 +172,74 @@ class ChatHubTest {
         // The screen goes for good: the chat goes after the grace period.
         hub.releaseChat("m", "shop")
         assertEquals(Chat(), withTimeout(5_000) { hub.chat("m", "shop").first { !it.loaded } })
+        hub.stop()
+    }
+
+    @Test
+    fun aSessionThatRegistersAfterTheWelcomeIsSubscribedWhenItComesBack() = runBlocking {
+        val mac = TlsWebSocketServer().start().also { servers += it }
+        val before = AtomicReference<WebSocket>()
+        val after = AtomicReference<WebSocket>()
+        val sentAfter = CopyOnWriteArrayList<JsonObject>()
+        mac.enqueueWebSocket { ws, text ->
+            when (obj(text)["type"]?.jsonPrimitive?.content) {
+                "hello" -> {
+                    before.set(ws)
+                    ws.send(welcome("""["chat"]""", epoch = "e1"))
+                }
+                "subscribe" -> {
+                    ws.send(screen("shop", "before"))
+                    ws.send(snapshot("shop"))
+                }
+            }
+        }
+        // The daemon restarted: the phone is back before the wrapper registered "shop" again.
+        mac.enqueueWebSocket { ws, text ->
+            val msg = obj(text)
+            sentAfter += msg
+            when (msg["type"]?.jsonPrimitive?.content) {
+                "hello" -> {
+                    after.set(ws)
+                    ws.send(welcome("""["chat"]""", epoch = "e2", sessions = listOf("blog")))
+                }
+                // A daemon refuses a session it does not run.
+                "subscribe" -> if (msg["session_id"]?.jsonPrimitive?.content == "shop" && registered) {
+                    ws.send(screen("shop", "after"))
+                    ws.send(snapshot("shop", reply = "Hello again"))
+                } else {
+                    ws.send("""{"type":"error","code":"unknown_session","message":"no such session"}""")
+                }
+            }
+        }
+        val hub = hub(mac)
+        hub.start()
+        withTimeout(10_000) { hub.status("m").first { it is LinkStatus.Connected } }
+        hub.holdChat("m", "shop")
+        hub.subscribe("m", "shop")
+        withTimeout(5_000) { hub.chat("m", "shop").first { it.loaded } }
+        assertEquals("before", withTimeout(5_000) { hub.screen("m", "shop").first { it != null } }!!.lines[0][0].t)
+        val notices = CopyOnWriteArrayList<HubNotice>()
+        val collector = launch(Dispatchers.Default) { hub.notices.collect { notices += it } }
+
+        before.get().close(1001, "daemon restart")
+        eventually(15_000) { after.get() }
+        withTimeout(10_000) { hub.status("m").first { it is LinkStatus.Connected } }
+        delay(500)
+        // The welcome left "shop" out: no subscribe, so no unknown_session.
+        assertTrue(sentAfter.toString(), sentAfter.none { it["type"]?.jsonPrimitive?.content == "subscribe" })
+        // The screen still shows the chat it held.
+        assertTrue(hub.chat("m", "shop").value.loaded)
+
+        // The wrapper registers again.
+        registered = true
+        after.get().send("""{"type":"session_started","seq":1,"resumed":true,"session":${session("shop")}}""")
+        val subscribe = eventually { sentAfter.firstOrNull { it["type"]?.jsonPrimitive?.content == "subscribe" } }
+        assertEquals(obj("""{"type":"subscribe","session_id":"shop","chat":true}"""), subscribe)
+        assertEquals("after", withTimeout(5_000) { hub.screen("m", "shop").first { it?.lines?.get(0)?.get(0)?.t == "after" } }!!.lines[0][0].t)
+        val chat = withTimeout(5_000) { hub.chat("m", "shop").first { it.messages.size == 2 && it.messages[1] == ChatMessage.Agent(2, "Hello again") } }
+        assertTrue(chat.loaded)
+        assertTrue(notices.toString(), notices.none { it is HubNotice.ServerError })
+        collector.cancel()
         hub.stop()
     }
 

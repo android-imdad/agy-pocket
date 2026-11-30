@@ -10,6 +10,8 @@ import io.github.androidimdad.agypocket.protocol.HostPort
 import io.github.androidimdad.agypocket.protocol.Input
 import io.github.androidimdad.agypocket.protocol.InputMessage
 import io.github.androidimdad.agypocket.protocol.Screen
+import io.github.androidimdad.agypocket.protocol.Session
+import io.github.androidimdad.agypocket.protocol.SessionState
 import io.github.androidimdad.agypocket.protocol.Welcome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -156,8 +158,9 @@ class MacConnectionTest {
 
     private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
 
-    private fun welcome(epoch: String, lastSeq: Long) =
-        """{"type":"welcome","v":1,"mac_id":"m_1","mac_name":"Studio Mac","epoch":"$epoch","last_seq":$lastSeq,"sessions":[]}"""
+    private fun welcome(epoch: String, lastSeq: Long, sessions: List<String> = emptyList()) =
+        """{"type":"welcome","v":1,"mac_id":"m_1","mac_name":"Studio Mac","epoch":"$epoch","last_seq":$lastSeq,""" +
+            """"sessions":[${sessions.joinToString(",") { """{"id":"$it","state":"idle"}""" }}]}"""
 
     private fun finished(seq: Long) = """{"type":"finished","seq":$seq,"session_id":"$sessionId"}"""
 
@@ -178,7 +181,7 @@ class MacConnectionTest {
         val mac = server()
         mac.enqueueWebSocket { socket, text ->
             if (json(text)["type"]?.jsonPrimitive?.content == "hello") {
-                socket.send(welcome("e_1", 4))
+                socket.send(welcome("e_1", 4, sessions = listOf(sessionId)))
                 listOf(2L, 3L, 3L, 4L).forEach { socket.send(finished(it)) } // 2 was already handled
                 socket.send("""{"type":"screen","session_id":"$sessionId","cols":2,"rows":1,"lines":[[{"t":"hi"}]]}""")
                 socket.send("""{"type":"chat_snapshot","session_id":"$sessionId","part":0,"more":false,"trimmed":false,"messages":[{"id":1,"kind":"user","text":"hi"}]}""")
@@ -203,7 +206,18 @@ class MacConnectionTest {
         assertEquals(listOf(3L, 4L), host.events.map { it.first.seq })
         assertTrue("events up to last_seq are replays", host.events.all { it.second })
         assertEquals(1, eventually { host.caughtUp.takeIf { it > 0 } })
-        assertEquals(listOf(Welcome(macId = "m_1", macName = "Studio Mac", epoch = "e_1", lastSeq = 4) to false), host.welcomes)
+        assertEquals(
+            listOf(
+                Welcome(
+                    macId = "m_1",
+                    macName = "Studio Mac",
+                    epoch = "e_1",
+                    lastSeq = 4,
+                    sessions = listOf(Session(sessionId, state = SessionState.IDLE)),
+                ) to false,
+            ),
+            host.welcomes,
+        )
 
         // The ack goes out once the queued frames are handled; there may be one per drained batch.
         val acks = generateSequence { mac.received.poll(2, TimeUnit.SECONDS) }
@@ -235,6 +249,34 @@ class MacConnectionTest {
             .map { json(it) }
             .first { it["type"]!!.jsonPrimitive.content == "input" }
         assertEquals(json("""{"type":"input","session_id":"$sessionId","input":{"kind":"option","index":4,"card_id":"c3"}}"""), input)
+        connection.stop()
+    }
+
+    @Test
+    fun afterAWelcomeOnlySessionsItListsAreSubscribedAgain() {
+        val mac = server()
+        mac.enqueueWebSocket { socket, text ->
+            if (json(text)["type"]?.jsonPrimitive?.content == "hello") {
+                // "gone" is not running (yet): its wrapper may register a moment later.
+                socket.send(welcome("e_1", 0, sessions = listOf("shop", "blog")))
+                socket.send(finished(1))
+            }
+        }
+        val host = FakeHost(listOf(mac.addr), mac.pin, subscriptions = linkedSetOf("shop", "gone", "blog"))
+        val connection = connection(host, epoch = null, ack = 0)
+        connection.start()
+
+        assertEquals("hello", json(mac.nextReceived())["type"]!!.jsonPrimitive.content)
+        eventually { host.events.takeIf { it.isNotEmpty() } }
+        // Everything the phone sent once the welcome's replay was handled.
+        val sent = generateSequence { mac.received.poll(1, TimeUnit.SECONDS) }.map { json(it) }.toList()
+        assertEquals(
+            listOf(
+                json("""{"type":"subscribe","session_id":"shop","chat":true}"""),
+                json("""{"type":"subscribe","session_id":"blog","chat":true}"""),
+            ),
+            sent.filter { it["type"]!!.jsonPrimitive.content == "subscribe" },
+        )
         connection.stop()
     }
 

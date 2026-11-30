@@ -121,7 +121,10 @@ class MacConnection(
 
         suspend fun saveBlocked(macId: String, code: String)
 
-        /** Sessions the UI is showing; re-subscribed (with the chat view) after every `welcome`. */
+        /**
+         * Sessions the UI is showing. After every `welcome`, those the welcome lists are
+         * subscribed again (with the chat view).
+         */
         fun subscriptions(macId: String): Collection<String>
 
         fun onStatus(macId: String, status: LinkStatus)
@@ -421,7 +424,13 @@ class MacConnection(
             host.onStatus(macId, LinkStatus.Connected(won.addr, won.via))
             host.saveLastGoodAddr(macId, won.addr)
             if (welcome.addrs.isNotEmpty()) host.saveAdvertisedAddrs(macId, welcome.addrs)
-            host.subscriptions(macId).forEach { link.send(ProtocolJson.encode(Subscribe(it, chat = true))) }
+            // Only sessions the Mac runs: after a daemon restart a wrapper may register its
+            // session a moment after this welcome, and a subscribe before that is refused
+            // (unknown_session). The hub subscribes when its session_started arrives.
+            val running = welcome.sessions.mapTo(HashSet()) { it.id }
+            host.subscriptions(macId).filter { it in running }.forEach {
+                link.send(ProtocolJson.encode(Subscribe(it, chat = true)))
+            }
             var caughtUp = cursor.ack >= lastSeq
             if (caughtUp) host.onCaughtUp(macId)
 
