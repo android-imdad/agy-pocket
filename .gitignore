@@ -12,6 +12,10 @@
 # macOS
 .DS_Store
 
+# Agent worktrees and local agent settings
+.claude/worktrees/
+.claude/settings.local.json
+
 # Signing material and local signing settings: never commit these.
 *.jks
 *.keystore
