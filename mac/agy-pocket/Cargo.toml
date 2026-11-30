@@ -7,7 +7,9 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-agy-pocket-core = { version = "0.1.0", path = "../core" }
+# A path dependency without a version: the crates are not published, and the
+# workspace version (which may carry a pre-release suffix) stays in one place.
+agy-pocket-core = { path = "../core" }
 base64 = "0.23.1"
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 getrandom = "0.4"

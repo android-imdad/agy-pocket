@@ -63,3 +63,8 @@ the prompts of the `agy` CLI (Google Antigravity) from your phone.
 - The Android app is a signed, R8-minified APK.
 - Each release has the DMG, the APK and `SHA256SUMS.txt`, built and signed in
   GitHub Actions.
+
+## 0.1.0-rc.1
+
+Release candidate for 0.1.0, with the changes listed under 0.1.0 in
+[CHANGELOG.md](https://github.com/android-imdad/agy-pocket/blob/v0.1.0-rc.1/CHANGELOG.md).
