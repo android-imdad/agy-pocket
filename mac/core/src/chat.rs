@@ -14,7 +14,11 @@
 //! - when the screen cannot be lined up with what is known and it does not
 //!   show the start of the conversation, a `gap` message goes in instead of
 //!   a guess; a screen that shows a fresh conversation that does not match
-//!   (`/clear`) gets a `divider`.
+//!   (`/clear`) gets a `divider`;
+//! - while the `/` dropdown is open, the screen is not read: it pushes the
+//!   input box up and can leave only a few rows of the transcript, cut
+//!   anywhere. It adds nothing to the transcript, so the chat carries on
+//!   once it closes.
 //!
 //! Blocks are compared by their words, not by screen rows, so a resize that
 //! wraps the same text differently changes nothing.
@@ -23,8 +27,8 @@
 //!
 //! ```text
 //!       ▄▀▀▄                         <- header: logo, title, account,
-//!   Antigravity CLI 1.5.20              model, folder. Never in the chat
-//!   someone@example.com (Google AI Pro)
+//!   Antigravity CLI 1.5.20              model, folder. Never in the chat.
+//!   someone@example.com (Google AI Pro) The logo may sit beside them.
 //! ────────────────────────────────── <- 60-column rule before a prompt
 //! > the user's prompt, wrapped rows  <- user (blue, bold)
 //!   continue at column 2
@@ -224,12 +228,19 @@ fn rows_from(lines: &[Vec<Run>], colors: &Colors) -> Vec<Row> {
 
 /// Where the transcript ends: above the input box, or above an open card,
 /// and whether it was a card. `None` for screens without agy's main UI
-/// (splash, trust dialog, exit).
+/// (splash, trust dialog, exit), and while the `/` dropdown is open.
 fn region_end(rows: &[Row], texts: &[String], cols: usize) -> Option<(usize, bool)> {
     if parse_trust(texts).is_some() {
         return None;
     }
     let input = input_box(texts, cols);
+    if let Some((_, bottom)) = input {
+        // A list under the input box (the `/` dropdown, with its
+        // `↑/↓ Navigate · enter Select · tab Complete` row).
+        if texts[bottom + 1..].iter().any(|t| t.starts_with("  ↑/↓")) {
+            return None;
+        }
+    }
     let card = input.is_none();
     let mut end = match input {
         Some((top, _)) => top,
@@ -276,16 +287,26 @@ fn is_skipped(row: &Row) -> bool {
 
 // ---------------------------------------------------------------- header
 
+fn is_block(c: char) -> bool {
+    ('\u{2580}'..='\u{259f}').contains(&c)
+}
+
 fn is_logo(t: &str) -> bool {
     let t = t.trim();
-    !t.is_empty()
-        && t.chars()
-            .all(|c| c == ' ' || ('\u{2580}'..='\u{259f}').contains(&c))
+    !t.is_empty() && t.chars().all(|c| c == ' ' || is_block(c))
+}
+
+/// A header row's text without the logo: when the title, account, model
+/// and folder fit, agy draws the logo on their left, on the same rows
+/// (`  ▄▀▀▄      Antigravity CLI 1.5.20`).
+fn beside_logo(t: &str) -> &str {
+    t.trim_start_matches(|c: char| c == ' ' || is_block(c))
+        .trim_end()
 }
 
 /// `Antigravity CLI 1.5.20`.
 fn is_title(t: &str) -> bool {
-    let Some(rest) = t.trim().strip_prefix("Antigravity CLI") else {
+    let Some(rest) = beside_logo(t).strip_prefix("Antigravity CLI") else {
         return false;
     };
     let rest = rest.trim();
@@ -297,7 +318,7 @@ fn is_title(t: &str) -> bool {
 
 /// The account row: `someone@example.com (Google AI Pro)`.
 fn is_account(t: &str) -> bool {
-    let t = t.trim();
+    let t = beside_logo(t);
     let Some((who, plan)) = t.split_once(" (") else {
         return false;
     };
@@ -1377,6 +1398,8 @@ pub struct ChatLog {
     /// Header rows seen (logo excepted), to recognise them once the title
     /// has scrolled off.
     header: Vec<String>,
+    /// The logo's rows, from a header that had the title or account row.
+    logo: Vec<String>,
     last_fingerprint: Option<u64>,
     /// The last frame did not line up and was set aside: look again, and
     /// put in a gap (or divider) if it still does not.
@@ -1397,6 +1420,7 @@ impl ChatLog {
             total: 0,
             trimmed: false,
             header: Vec::new(),
+            logo: Vec::new(),
             last_fingerprint: None,
             retry: false,
         }
@@ -1470,12 +1494,20 @@ impl ChatLog {
     }
 
     fn known_header(&self, t: &str) -> bool {
-        let t = t.trim();
+        let t = beside_logo(t);
+        if t.is_empty() {
+            return false;
+        }
         self.header.iter().any(|m| {
             m == t
                 || (t.len() >= 12 && m.starts_with(t))
                 || (m.len() >= 12 && t.starts_with(m.as_str()))
         })
+    }
+
+    /// A logo row seen in a header before.
+    fn known_logo(&self, t: &str) -> bool {
+        is_logo(t) && self.logo.iter().any(|l| l == t.trim())
     }
 
     /// Skip agy's header at the top of the transcript, and learn its rows.
@@ -1487,11 +1519,14 @@ impl ChatLog {
         };
         let mut i = first;
         let mut learned: Vec<String> = Vec::new();
+        let mut logo: Vec<String> = Vec::new();
         let mut saw = false;
         // Logo rows alone do not make a header (agy may draw block
         // characters itself): the title, the account row or a remembered
         // row must be there too.
         let mut sure = false;
+        // Every run so far was rows of the remembered logo.
+        let mut known_logo = true;
         while i < end {
             let Some(s) = (i..end).find(|&r| !rows[r].blank()) else {
                 i = end;
@@ -1517,7 +1552,7 @@ impl ChatLog {
                         .iter()
                         .all(|t| is_logo(t) || self.known_header(t));
                     if ok {
-                        learned.extend(texts[a..].iter().map(|t| t.trim().to_string()));
+                        learned.extend(texts[a..].iter().map(|t| beside_logo(t).to_string()));
                         sure = true;
                     }
                     ok
@@ -1531,8 +1566,22 @@ impl ChatLog {
                 i = s;
                 break;
             }
+            known_logo &= texts.iter().all(|t| self.known_logo(t));
+            logo.extend(
+                texts
+                    .iter()
+                    .filter(|t| is_logo(t))
+                    .map(|t| t.trim().to_string()),
+            );
             saw = true;
             i = run_end;
+        }
+        // Only the logo's last rows, with nothing under them: a list under
+        // the input box pushed the rest of an empty conversation's header
+        // off the screen.
+        let rest_blank = (i..end).all(|r| rows[r].blank());
+        if saw && !sure && known_logo && rest_blank {
+            return (i, true);
         }
         if !saw || !sure {
             return (first, false);
@@ -1547,6 +1596,11 @@ impl ChatLog {
         for t in learned {
             if !t.is_empty() && !self.header.contains(&t) && self.header.len() < HEADER_MEMORY {
                 self.header.push(t);
+            }
+        }
+        for t in logo {
+            if !self.logo.contains(&t) && self.logo.len() < HEADER_MEMORY {
+                self.logo.push(t);
             }
         }
         (i, true)
@@ -2083,6 +2137,109 @@ mod tests {
 
     fn ids(log: &ChatLog) -> Vec<u64> {
         log.messages().iter().map(|m| m.id).collect()
+    }
+
+    /// 40 rows as agy draws them, from the top, without the idle box.
+    fn raw_screen(cols: usize, rows: &[String]) -> Vec<Vec<Run>> {
+        let mut s = String::from("\x1b[H\x1b[2J");
+        for (i, row) in rows.iter().take(40).enumerate() {
+            s.push_str(&format!("\x1b[{};1H{row}{N}", i + 1));
+        }
+        let mut e = Emulator::new(cols as u16, 40, false);
+        e.feed(s.as_bytes());
+        e.screen_lines()
+    }
+
+    /// agy 1.5.20 draws the logo beside the title, account, model and
+    /// folder rows when they fit.
+    const BESIDE: &[&str] = &[
+        "",
+        "      ▄▀▀▄        \x1b[1;94mAntigravity CLI 1.5.20\x1b[0m",
+        "     ▀▀▀▀▀▀       someone@example.com (Google AI Pro)",
+        "    ▀▀▀▀▀▀▀▀      \x1b[90mGemini 4 Neon (XHigh)\x1b[0m",
+        "   ▄▀▀    ▀▀▄     \x1b[90m/tmp/project\x1b[0m",
+        "  ▄▀▀      ▀▀▄",
+        "",
+    ];
+
+    #[test]
+    fn the_header_beside_the_logo_never_reaches_the_chat() {
+        let mut log = ChatLog::new();
+        look(&mut log, 120, rows(BESIDE));
+        assert!(log.messages().is_empty(), "{:?}", texts(&log));
+        let mut body = rows(BESIDE);
+        body.extend(prompt("hi", 120));
+        body.push("  Hello.".into());
+        look(&mut log, 120, body);
+        assert_eq!(texts(&log), ["user: hi", "agent: Hello."]);
+        // Scrolled: the folder and logo rows on top are still header.
+        let mut log = ChatLog::new();
+        let mut first = rows(BESIDE);
+        first.extend(prompt("hi", 120));
+        look(&mut log, 120, first);
+        let mut body = rows(&BESIDE[4..]);
+        body.extend(prompt("hi", 120));
+        body.push("  Hello.".into());
+        look(&mut log, 120, body);
+        assert_eq!(texts(&log), ["user: hi", "agent: Hello."]);
+        assert!(!transcript(&log.messages()).contains("example.com"));
+    }
+
+    #[test]
+    fn the_dropdown_pushing_the_box_up_adds_nothing() {
+        let rule = format!("{G}{}{N}", "─".repeat(120));
+        let mut log = ChatLog::new();
+        look(&mut log, 120, rows(BESIDE));
+        // The `/` dropdown with a long entry pushes the box to the top: only
+        // the logo's last row is left above it, and agy's footer fell off.
+        let mut v = rows(&["  ▄▀▀      ▀▀▄", "", &rule, "> /", &rule, "   ↑ 9 more"]);
+        while v.len() < 37 {
+            v.push("  a long description that wraps".into());
+        }
+        v.extend(
+            [
+                "   ↓ 3 more",
+                "",
+                "  ↑/↓ Navigate · enter Select · tab Complete",
+            ]
+            .map(String::from),
+        );
+        let ops = log.observe(&raw_screen(120, &v), 120, true);
+        assert!(ops.is_empty(), "{ops:?}");
+        // Without the list, only the logo's last row above the box: an empty
+        // conversation whose header was pushed up.
+        let mut v = rows(&["  ▄▀▀      ▀▀▄", "", &rule, "> /he", &rule]);
+        v.resize(39, String::new());
+        v.push(format!("{}{G}auto · Model · high", " ".repeat(100)));
+        let ops = log.observe(&raw_screen(120, &v), 120, true);
+        assert!(ops.is_empty(), "{ops:?}");
+        // Back to the whole header: still no divider.
+        look(&mut log, 120, rows(BESIDE));
+        assert!(log.messages().is_empty(), "{:?}", texts(&log));
+
+        // In a conversation, the row left above the box is cut anywhere: a
+        // tool's output row lines up with nothing.
+        let mut body = rows(BESIDE);
+        body.extend(prompt("list it", 120));
+        body.extend(rows(&["\x1b[32m●\x1b[0m Bash(ls)", "  a.txt", "  b.txt"]));
+        look(&mut log, 120, body.clone());
+        let before = log.messages();
+        let mut v = rows(&["  b.txt", "", &rule, "> /", &rule, "   ↑ 9 more"]);
+        while v.len() < 37 {
+            v.push("  a long description that wraps".into());
+        }
+        v.extend(
+            [
+                "   ↓ 3 more",
+                "",
+                "  ↑/↓ Navigate · enter Select · tab Complete",
+            ]
+            .map(String::from),
+        );
+        let ops = log.observe(&raw_screen(120, &v), 120, true);
+        assert!(ops.is_empty(), "{ops:?}");
+        look(&mut log, 120, body);
+        assert_eq!(log.messages(), before);
     }
 
     #[test]

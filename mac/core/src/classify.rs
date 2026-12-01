@@ -84,10 +84,15 @@ pub fn classify(rows: &[String], cols: usize) -> Classified {
         }
     }
 
-    let Some((top, _bottom)) = input_box(rows, cols) else {
+    let Some((top, bottom)) = input_box(rows, cols) else {
         // Splash and sign-in screens before the main UI, or something new.
         return Classified::state(SessionState::Unknown);
     };
+    // A list under the box: the `/` dropdown. One taller than the screen
+    // pushes agy's `esc to cancel` footer off the bottom.
+    if rows[bottom + 1..].iter().any(|r| r.starts_with("  ↑/↓")) {
+        return Classified::state(SessionState::Unknown);
+    }
     let spinner = (top.saturating_sub(8)..top).any(|i| is_spinner(&rows[i]));
     if spinner {
         return Classified::state(SessionState::Working);
@@ -157,6 +162,19 @@ mod tests {
             classify(&["".into(), " ".into()], 40).state,
             SessionState::Starting
         );
+    }
+
+    #[test]
+    fn the_dropdown_is_unknown_even_without_its_footer() {
+        let rule = "─".repeat(40);
+        let mut rows: Vec<String> = vec![rule.clone(), "> /".into(), rule];
+        rows.extend(
+            ["  /help        Show available commands", "   ↓ 9 more", ""].map(String::from),
+        );
+        rows.push("  ↑/↓ Navigate · enter Select · tab Complete".into());
+        assert_eq!(classify(&rows, 40).state, SessionState::Unknown);
+        rows.push("esc to cancel".into());
+        assert_eq!(classify(&rows, 40).state, SessionState::Unknown);
     }
 
     #[test]
