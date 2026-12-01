@@ -29,7 +29,7 @@ commands.
   open, nothing is typed and the phone gets an error.
 - The Mac recognises a panel from the screen and sends its title, rows and
   key hint to the phone while it is open, in a new `panel` message
-  ([PROTOCOL.md](https://github.com/android-imdad/agy-pocket/blob/main/protocol/PROTOCOL.md#panels-mac-to-phone-not-queued)).
+  ([PROTOCOL.md](https://github.com/android-imdad/agy-pocket/blob/v0.3.0/protocol/PROTOCOL.md#panels-mac-to-phone-not-queued)).
   The session's state is `unknown` meanwhile. New `page-up` and `page-down`
   keys scroll a panel that pages.
 - The panel message also lists the panel's own keys from its key hint row
