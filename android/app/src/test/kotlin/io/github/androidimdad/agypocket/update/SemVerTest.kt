@@ -1,6 +1,7 @@
 package io.github.androidimdad.agypocket.update
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,6 +15,8 @@ class SemVerTest {
         assertEquals(listOf("rc", "1"), v("0.1.0-rc.1").pre)
         assertEquals(v("1.0.0"), v("1.0.0+build.5"))
         assertEquals("2.0.0-beta.2", v(" v2.0.0-beta.2+x ").toString())
+        assertTrue(v("0.3.0-rc.1").isPreRelease)
+        assertFalse(v("0.3.0+build.5").isPreRelease)
         for (bad in listOf(
             "", "v", "1", "1.2", "1.2.3.4", "1.2.x", "1..3", "-1.2.3", "1.2.3-", "1.2.3-a..b",
             "1.2.3-a_b", "vv1.2.3", "1.2.3 4", "99999999999999999999.0.0",

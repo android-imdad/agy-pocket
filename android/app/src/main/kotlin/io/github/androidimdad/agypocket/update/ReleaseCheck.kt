@@ -3,6 +3,7 @@ package io.github.androidimdad.agypocket.update
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 /** A published agy-pocket release. */
@@ -16,7 +17,10 @@ sealed interface UpdateResult {
     /** A newer release exists. */
     data class Available(val release: Release) : UpdateResult
 
-    /** GitHub has no published release (404), or sent a draft or prerelease. */
+    /**
+     * GitHub has no published release: a 404, a `releases/latest` reply that is a draft
+     * or prerelease, or a release list with only drafts.
+     */
     data object NoRelease : UpdateResult
 
     /** The check did not work: network, HTTP status or an unexpected reply. */
@@ -24,11 +28,18 @@ sealed interface UpdateResult {
 }
 
 /**
- * The update check's decisions, without the network: the GitHub `releases/latest`
- * reply and the version comparison. [UpdateChecker] makes the request.
+ * The update check's decisions, without the network: which URL to ask, the GitHub reply
+ * and the version comparison. [UpdateChecker] makes the request.
+ *
+ * A release build asks for [LATEST_URL], which leaves out drafts and prereleases. A
+ * pre-release build (a version with a suffix such as `-rc.1`) asks for [LIST_URL], the
+ * recent releases with prereleases included, so it also hears about a newer pre-release.
  */
 object ReleaseCheck {
     const val LATEST_URL = "https://api.github.com/repos/android-imdad/agy-pocket/releases/latest"
+
+    /** The ten most recent releases, newest first, prereleases included. */
+    const val LIST_URL = "https://api.github.com/repos/android-imdad/agy-pocket/releases?per_page=10"
     const val ACCEPT = "application/vnd.github+json"
 
     /** Only release pages under this prefix are opened. */
@@ -39,6 +50,9 @@ object ReleaseCheck {
 
     fun userAgent(version: String): String = "agy-pocket/$version"
 
+    /** True if the [current] build asks for [LIST_URL] rather than [LATEST_URL]. */
+    fun asksForList(current: SemVer): Boolean = current.isPreRelease
+
     @Serializable
     private data class GitHubRelease(
         @SerialName("tag_name") val tagName: String,
@@ -48,6 +62,7 @@ object ReleaseCheck {
     )
 
     private val json = Json { ignoreUnknownKeys = true }
+    private val releaseList = ListSerializer(GitHubRelease.serializer())
 
     fun isReleasePage(url: String): Boolean =
         url.length > RELEASES_PAGE_PREFIX.length &&
@@ -55,9 +70,16 @@ object ReleaseCheck {
             url.startsWith(RELEASES_PAGE_PREFIX) &&
             url.all { it in '!'..'~' && it !in "\"'\\<>" }
 
-    /** Turns an HTTP status and body into a result for the running [current] version. */
-    fun evaluate(current: SemVer, status: Int, body: String?): UpdateResult = when (status) {
-        200 -> parse(body.orEmpty(), current)
+    /** Turns the HTTP status and body of a [LATEST_URL] reply into a result for the [current] build. */
+    fun evaluate(current: SemVer, status: Int, body: String?): UpdateResult =
+        judge(status) { parse(body.orEmpty(), current) }
+
+    /** Turns the HTTP status and body of a [LIST_URL] reply into a result for the [current] build. */
+    fun evaluateList(current: SemVer, status: Int, body: String?): UpdateResult =
+        judge(status) { parseList(body.orEmpty(), current) }
+
+    private inline fun judge(status: Int, parse: () -> UpdateResult): UpdateResult = when (status) {
+        200 -> parse()
         404 -> UpdateResult.NoRelease
         else -> UpdateResult.Failed("GitHub answered HTTP $status")
     }
@@ -74,12 +96,37 @@ object ReleaseCheck {
         val version = SemVer.parse(release.tagName)
             ?: return UpdateResult.Failed("the release tag ${release.tagName} is not a version")
         if (!isReleasePage(release.htmlUrl)) return UpdateResult.Failed("unexpected release page")
-        return if (version > current) {
-            UpdateResult.Available(Release(version, release.htmlUrl))
-        } else {
-            UpdateResult.UpToDate(version)
-        }
+        return compare(Release(version, release.htmlUrl), current)
     }
+
+    /**
+     * The release with the highest version, drafts left out and prereleases counted.
+     * Releases whose tag is not a version, or whose page is not an agy-pocket release
+     * page, are skipped; if that leaves none, the reply is unexpected.
+     */
+    private fun parseList(body: String, current: SemVer): UpdateResult {
+        val releases = try {
+            json.decodeFromString(releaseList, body)
+        } catch (e: SerializationException) {
+            return UpdateResult.Failed("unexpected reply from GitHub")
+        } catch (e: IllegalArgumentException) {
+            return UpdateResult.Failed("unexpected reply from GitHub")
+        }
+        val published = releases.filterNot { it.draft }
+        if (published.isEmpty()) return UpdateResult.NoRelease
+        // maxByOrNull keeps the first of equal versions, in GitHub's order (newest first).
+        val newest = published
+            .mapNotNull { r ->
+                val version = SemVer.parse(r.tagName) ?: return@mapNotNull null
+                if (isReleasePage(r.htmlUrl)) Release(version, r.htmlUrl) else null
+            }
+            .maxByOrNull { it.version }
+            ?: return UpdateResult.Failed("unexpected reply from GitHub")
+        return compare(newest, current)
+    }
+
+    private fun compare(release: Release, current: SemVer): UpdateResult =
+        if (release.version > current) UpdateResult.Available(release) else UpdateResult.UpToDate(release.version)
 }
 
 /** When automatic checks run while the connection service runs: at most once per [INTERVAL_MILLIS]. */

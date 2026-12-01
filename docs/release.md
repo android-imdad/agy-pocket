@@ -263,7 +263,9 @@ first tagged release:
 Consider a release candidate first: set the version to `0.1.0-rc.1`, add a
 `## 0.1.0-rc.1` section to the changelog, and tag `v0.1.0-rc.1`. It runs the
 whole pipeline and publishes a prerelease, which `releases/latest` (and so the
-update checks) ignores. Then change the version to `0.1.0` for the release.
+update check of a full-release build) ignores. A build that is itself a
+prerelease asks for the recent releases instead, so it is told about the new
+one. Then change the version to `0.1.0` for the release.
 
 ## Before the repository goes public
 

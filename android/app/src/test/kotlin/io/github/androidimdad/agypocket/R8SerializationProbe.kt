@@ -36,7 +36,7 @@ import kotlin.reflect.typeOf
  *   re-encoded, with every message type the app knows seen at least once, and every chat
  *   message kind (including the bare "More message shapes") decoded into its own type;
  * - the stored Macs and the update settings, round-tripped;
- * - the GitHub release reply;
+ * - the GitHub release reply and release list reply;
  * - the navigation routes' serializers, found by reflection the way Navigation's
  *   typed routes find them (`serializer(KType)` and `KClass.serializer()`).
  *
@@ -154,6 +154,13 @@ object R8SerializationProbe {
         val reply = """{"tag_name":"v9.0.0","html_url":"${ReleaseCheck.RELEASES_PAGE_PREFIX}tag/v9.0.0","draft":false,"prerelease":false}"""
         val result = ReleaseCheck.evaluate(SemVer(0, 1, 0), 200, reply)
         check(result is UpdateResult.Available && result.release.version == SemVer(9, 0, 0)) { "release reply: $result" }
+        val list = """[{"tag_name":"v9.0.0-rc.1","html_url":"${ReleaseCheck.RELEASES_PAGE_PREFIX}tag/v9.0.0-rc.1",""" +
+            """"draft":false,"prerelease":true,"name":"x"},""" +
+            """{"tag_name":"v8.0.0","html_url":"${ReleaseCheck.RELEASES_PAGE_PREFIX}tag/v8.0.0"}]"""
+        val newest = ReleaseCheck.evaluateList(SemVer(0, 1, 0, listOf("rc", "1")), 200, list)
+        check(newest is UpdateResult.Available && newest.release.version == SemVer(9, 0, 0, listOf("rc", "1"))) {
+            "release list reply: $newest"
+        }
     }
 
     @OptIn(InternalSerializationApi::class)

@@ -77,8 +77,117 @@ class ReleaseCheckTest {
     @Test
     fun urlAndHeaders() {
         assertEquals("https://api.github.com/repos/android-imdad/agy-pocket/releases/latest", ReleaseCheck.LATEST_URL)
+        assertEquals("https://api.github.com/repos/android-imdad/agy-pocket/releases?per_page=10", ReleaseCheck.LIST_URL)
+        assertFalse('?' in ReleaseCheck.LATEST_URL)
         assertEquals("agy-pocket/0.1.0", ReleaseCheck.userAgent("0.1.0"))
         assertEquals("application/vnd.github+json", ReleaseCheck.ACCEPT)
+    }
+
+    @Test
+    fun aPreReleaseBuildAsksForTheList() {
+        for (full in listOf("0.3.0", "v1.0.0", "1.0.0+build.5")) {
+            assertFalse(full, ReleaseCheck.asksForList(v(full)))
+        }
+        for (pre in listOf("0.3.0-rc.1", "0.3.0-rc.2", "1.0.0-beta.2+x")) {
+            assertTrue(pre, ReleaseCheck.asksForList(v(pre)))
+        }
+    }
+
+    private fun releasePage(tag: String) = ReleaseCheck.RELEASES_PAGE_PREFIX + "tag/$tag"
+
+    /** A `releases?per_page=10` reply. */
+    private fun list(vararg releases: String) = releases.joinToString(",", prefix = "[", postfix = "]")
+
+    private fun entry(
+        tag: String,
+        url: String = releasePage(tag),
+        draft: Boolean = false,
+        prerelease: Boolean = '-' in tag,
+    ) = json(tag, url, draft, prerelease)
+
+    private fun available(tag: String) = UpdateResult.Available(Release(v(tag), releasePage(tag)))
+
+    @Test
+    fun listNewerPreReleaseIsAvailable() {
+        val body = list(entry("v0.3.0-rc.2"), entry("v0.3.0-rc.1"), entry("v0.2.0"))
+        assertEquals(available("v0.3.0-rc.2"), ReleaseCheck.evaluateList(v("0.3.0-rc.1"), 200, body))
+    }
+
+    @Test
+    fun listNewerFullReleaseWinsOverAPreRelease() {
+        // Not in version order: the highest version wins, not the first.
+        val body = list(entry("v0.3.0-rc.2"), entry("v0.3.0"), entry("v0.3.0-rc.1"), entry("v0.2.0"))
+        assertEquals(available("v0.3.0"), ReleaseCheck.evaluateList(v("0.3.0-rc.2"), 200, body))
+        assertEquals(available("v0.3.0"), ReleaseCheck.evaluateList(v("0.3.0-rc.1"), 200, body))
+    }
+
+    @Test
+    fun listSameOrOlderIsUpToDate() {
+        val body = list(entry("v0.3.0-rc.2"), entry("v0.3.0-rc.1"), entry("v0.2.0"))
+        for (current in listOf("0.3.0-rc.2", "0.3.0-rc.3", "0.3.0")) {
+            val result = ReleaseCheck.evaluateList(v(current), 200, body)
+            assertEquals(current, UpdateResult.UpToDate(v("0.3.0-rc.2")), result)
+        }
+    }
+
+    @Test
+    fun listIgnoresDrafts() {
+        val body = list(entry("v9.0.0", draft = true), entry("v0.3.0-rc.3", draft = true), entry("v0.3.0-rc.2"))
+        assertEquals(UpdateResult.UpToDate(v("0.3.0-rc.2")), ReleaseCheck.evaluateList(v("0.3.0-rc.2"), 200, body))
+        val drafts = list(entry("v9.0.0", draft = true), entry("v9.0.0-rc.1", draft = true))
+        assertEquals(UpdateResult.NoRelease, ReleaseCheck.evaluateList(v("0.3.0-rc.2"), 200, drafts))
+    }
+
+    @Test
+    fun listSkipsBadTagsAndPages() {
+        val body = list(
+            entry("nightly", prerelease = true),
+            entry("v9.0.0", url = "https://github.com/someone-else/agy-pocket/releases/tag/v9.0.0"),
+            entry("v8.0.0", url = "javascript:alert(1)"),
+            entry("v0.3.0-rc.2"),
+        )
+        assertEquals(available("v0.3.0-rc.2"), ReleaseCheck.evaluateList(v("0.3.0-rc.1"), 200, body))
+    }
+
+    @Test
+    fun listWithEveryReleaseSkippedFails() {
+        val body = list(
+            entry("nightly", prerelease = true),
+            entry("v9.0.0", url = "https://github.com.evil.example/x"),
+            // A draft is dropped first, so it doesn't count as a usable one.
+            entry("v0.4.0", draft = true),
+        )
+        assertEquals(
+            UpdateResult.Failed("unexpected reply from GitHub"),
+            ReleaseCheck.evaluateList(v("0.3.0-rc.1"), 200, body),
+        )
+    }
+
+    @Test
+    fun listEmptyOr404IsNoRelease() {
+        assertEquals(UpdateResult.NoRelease, ReleaseCheck.evaluateList(v("0.3.0-rc.1"), 200, "[]"))
+        val notFound = ReleaseCheck.evaluateList(v("0.3.0-rc.1"), 404, """{"message":"Not Found"}""")
+        assertEquals(UpdateResult.NoRelease, notFound)
+    }
+
+    @Test
+    fun listBadRepliesFail() {
+        val current = v("0.3.0-rc.1")
+        for ((status, body) in listOf(
+            // A single release, the releases/latest shape, is not a list.
+            200 to json("v0.3.0"),
+            200 to "not json",
+            200 to "{}",
+            200 to "null",
+            200 to "[1, 2]",
+            200 to """[{"tag_name":"v1.0.0"}]""",
+            200 to null,
+            403 to """{"message":"API rate limit exceeded"}""",
+            500 to "",
+            301 to "",
+        )) {
+            assertTrue("$status $body", ReleaseCheck.evaluateList(current, status, body) is UpdateResult.Failed)
+        }
     }
 
     @Test

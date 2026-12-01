@@ -11,6 +11,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,8 +41,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -74,6 +77,7 @@ import io.github.androidimdad.agypocket.net.LinkStatus
 import io.github.androidimdad.agypocket.service.AndroidNotifier
 import io.github.androidimdad.agypocket.ui.linkStatusText
 import io.github.androidimdad.agypocket.ui.offersRepair
+import io.github.androidimdad.agypocket.update.SemVer
 import io.github.androidimdad.agypocket.update.UpdateResult
 import kotlinx.coroutines.launch
 
@@ -135,13 +139,22 @@ fun MacsScreen(onPair: () -> Unit, onOpenMac: (String) -> Unit) {
                             text = { Text(stringResource(R.string.update_check_now)) },
                             onClick = {
                                 menuOpen = false
+                                // An earlier result waits for its button; this check replaces it.
+                                snackbar.currentSnackbarData?.dismiss()
                                 scope.launch {
                                     val checking = launch {
                                         snackbar.showSnackbar(context.getString(R.string.update_checking))
                                     }
                                     val result = graph.updates.checkNow()
                                     checking.cancel()
-                                    snackbar.showSnackbar(updateResultText(context, result, graph.version.toString()))
+                                    // The result stays until the user presses its button.
+                                    val report = updateReport(result, graph.version)
+                                    val pressed = snackbar.showSnackbar(
+                                        message = context.getString(report.text, *report.args.toTypedArray()),
+                                        actionLabel = context.getString(report.action),
+                                        duration = SnackbarDuration.Indefinite,
+                                    )
+                                    if (pressed == SnackbarResult.ActionPerformed) report.releaseUrl?.let(openRelease)
                                 }
                             },
                         )
@@ -341,11 +354,35 @@ private fun requestBatteryExemption(context: Context) {
     }
 }
 
-private fun updateResultText(context: Context, result: UpdateResult, current: String): String = when (result) {
-    is UpdateResult.UpToDate -> context.getString(R.string.update_up_to_date, current)
-    is UpdateResult.Available -> context.getString(R.string.update_found, result.release.version.toString())
-    UpdateResult.NoRelease -> context.getString(R.string.update_no_release)
-    is UpdateResult.Failed -> context.getString(R.string.update_failed)
+/**
+ * What "Check for updates now" shows: the [text] with its [args], a button labelled
+ * [action], and the release page the button opens, if it opens one.
+ */
+internal data class UpdateReport(
+    @param:StringRes val text: Int,
+    val args: List<String>,
+    @param:StringRes val action: Int,
+    val releaseUrl: String? = null,
+)
+
+internal fun updateReport(result: UpdateResult, current: SemVer): UpdateReport = when (result) {
+    is UpdateResult.UpToDate -> if (result.latest < current) {
+        UpdateReport(
+            R.string.update_ahead_of_latest,
+            listOf(current.toString(), result.latest.toString()),
+            R.string.update_ok,
+        )
+    } else {
+        UpdateReport(R.string.update_is_latest, listOf(current.toString()), R.string.update_ok)
+    }
+    is UpdateResult.Available -> UpdateReport(
+        R.string.update_banner,
+        listOf(result.release.version.toString(), current.toString()),
+        R.string.update_banner_action,
+        result.release.url,
+    )
+    UpdateResult.NoRelease -> UpdateReport(R.string.update_no_release, emptyList(), R.string.update_ok)
+    is UpdateResult.Failed -> UpdateReport(R.string.update_failed, emptyList(), R.string.update_ok)
 }
 
 /** Opens an agy-pocket release page in the browser. False if nothing can open it. */

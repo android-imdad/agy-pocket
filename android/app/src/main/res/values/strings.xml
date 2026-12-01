@@ -103,8 +103,9 @@
     <string name="update_available_text">Open the release page to download it.</string>
     <string name="update_banner">agy-pocket %1$s is available. This phone has %2$s.</string>
     <string name="update_banner_action">View release</string>
-    <string name="update_up_to_date">agy-pocket is up to date (%1$s).</string>
-    <string name="update_found">agy-pocket %1$s is available.</string>
+    <string name="update_is_latest">agy-pocket %1$s is the latest release.</string>
+    <string name="update_ahead_of_latest">agy-pocket is up to date. This phone has %1$s; the latest release is %2$s.</string>
+    <string name="update_ok">OK</string>
     <string name="update_no_release">Couldn\'t check for updates: GitHub has no published release.</string>
     <string name="update_failed">Couldn\'t check for updates. Check the connection and try again.</string>
     <string name="update_no_browser">No browser to open the release page.</string>

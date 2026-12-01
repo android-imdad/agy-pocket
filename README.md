@@ -128,16 +128,18 @@ Some phones stop background apps aggressively. If prompts arrive late, see
   it unmodified: no added flags, settings or hooks, and the same environment.
 - agy-pocket on the Mac talks only to the phones you paired, which connect to
   it, plus one update check a day: an HTTPS request to `api.github.com` for
-  the latest release. GitHub sees your IP address, as with any web request.
-  The only data agy-pocket adds is its version, in the `User-Agent` header.
-  Turn it off with `Check for updates automatically` in the menu.
+  the latest release. A test build, whose version has a suffix such as
+  `-rc.1`, asks for the list of recent releases instead, so it also hears
+  about newer test builds. GitHub sees your IP address, as with any web
+  request. The only data agy-pocket adds is its version, in the `User-Agent`
+  header. Turn it off with `Check for updates automatically` in the menu.
 - A session's terminal screen and its chat go only to paired phones, while
   they have that session open. The chat stays in memory on the Mac and on the
   phone, and is never written to disk.
 - The phone talks to your Macs, and to `api.github.com` for its own update
-  check, which works the same way: GitHub sees the phone's IP address, and
-  the only data agy-pocket adds is its version in the `User-Agent`. Turn it
-  off in the Macs screen's menu.
+  check, which works the same way as the Mac's, for test builds too: GitHub
+  sees the phone's IP address, and the only data agy-pocket adds is its
+  version in the `User-Agent`. Turn it off in the Macs screen's menu.
 
 There is no account, cloud relay, telemetry or analytics. Neither app
 downloads or installs an update: they tell you a new release exists and open

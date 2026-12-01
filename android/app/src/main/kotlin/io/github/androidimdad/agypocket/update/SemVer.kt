@@ -25,6 +25,9 @@ data class SemVer(
         return compareValues(pre.size, other.pre.size)
     }
 
+    /** A pre-release, such as `0.3.0-rc.1`: a test build. */
+    val isPreRelease: Boolean get() = pre.isNotEmpty()
+
     override fun toString(): String =
         "$major.$minor.$patch" + if (pre.isEmpty()) "" else pre.joinToString(".", prefix = "-")
 

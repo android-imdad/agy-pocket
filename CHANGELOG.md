@@ -44,6 +44,10 @@ commands.
   agy draws the logo beside it. It also skips frames while a panel or the
   `/` menu is open: a tall one pushes the input box to the top of the screen,
   and the few rows left above it used to turn into stray messages and gaps.
+- A test build (a version with a suffix such as `-rc.1`) now hears about
+  newer test builds. Its update check asks GitHub for the ten most recent
+  releases, prereleases included, and picks the highest version. A full
+  release still asks for the latest release only.
 
 ### Android
 
@@ -58,6 +62,13 @@ commands.
 - Typing `/` in the reply box lists agy's commands with their descriptions,
   narrowed as you type. A tap puts the command in the box, and Send runs it.
   The terminal view's text row has the same list.
+- A test build of the app now hears about newer test builds too, the same
+  way as the Mac: it asks for the ten most recent releases and picks the
+  highest version.
+- The answer to "Check for updates now" stays on screen until you dismiss
+  it. It names this phone's version and the latest release's when they
+  differ, and a newer release gets a View release button that opens its
+  page.
 
 ### Compatibility
 

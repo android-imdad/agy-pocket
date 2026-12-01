@@ -2,9 +2,12 @@
 //! the GitHub reply, and when to check. `agy_pocket::update_check` does the
 //! one HTTPS request.
 //!
-//! The check is a GET of [`LATEST_PATH`] on [`API_HOST`]. GitHub's
-//! `releases/latest` already leaves out drafts and prereleases; a reply that
-//! is one anyway is ignored.
+//! A release build's check is a GET of [`LATEST_PATH`] on [`API_HOST`].
+//! GitHub's `releases/latest` already leaves out drafts and prereleases; a
+//! reply that is one anyway is ignored. A pre-release build (a version with a
+//! suffix such as `-rc.1`) asks for [`LIST_PATH`]`?`[`LIST_QUERY`] instead:
+//! the recent releases, prereleases included, so it also hears about a newer
+//! pre-release. See [`Endpoint`].
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -18,6 +21,13 @@ pub const LATEST_PATH: &str = "/repos/android-imdad/agy-pocket/releases/latest";
 /// `https://` + [`API_HOST`] + [`LATEST_PATH`].
 pub const LATEST_URL: &str =
     "https://api.github.com/repos/android-imdad/agy-pocket/releases/latest";
+/// The published releases of agy-pocket, newest first, prereleases included.
+pub const LIST_PATH: &str = "/repos/android-imdad/agy-pocket/releases";
+/// The list request's only query: the ten most recent releases.
+pub const LIST_QUERY: &str = "per_page=10";
+/// `https://` + [`API_HOST`] + [`LIST_PATH`] + `?` + [`LIST_QUERY`].
+pub const LIST_URL: &str =
+    "https://api.github.com/repos/android-imdad/agy-pocket/releases?per_page=10";
 /// A release page must start with this, or the reply is not trusted.
 pub const RELEASES_PAGE_PREFIX: &str = "https://github.com/android-imdad/agy-pocket/releases/";
 /// Replies larger than this are an error.
@@ -90,6 +100,11 @@ impl Version {
     pub fn current() -> Version {
         Version::parse(env!("CARGO_PKG_VERSION")).expect("the crate version is semver")
     }
+
+    /// A pre-release, such as `0.3.0-rc.1`: a test build.
+    pub fn is_prerelease(&self) -> bool {
+        !self.pre.is_empty()
+    }
 }
 
 impl fmt::Display for Version {
@@ -160,7 +175,8 @@ pub enum CheckResult {
     UpToDate { latest: Version },
     /// A newer release exists.
     Available(Release),
-    /// GitHub has no published release (404), or sent a draft or prerelease.
+    /// GitHub has no published release: a 404, a `releases/latest` reply
+    /// that is a draft or prerelease, or a release list with only drafts.
     NoRelease,
     /// The check did not work: network, HTTP status or an unexpected reply.
     Failed(String),
@@ -194,6 +210,33 @@ pub fn parse_release(body: &[u8]) -> Result<Option<Release>, String> {
     }))
 }
 
+/// Parse a release list reply: the release with the highest version, drafts
+/// left out and prereleases counted. `Ok(None)` if the list has nothing but
+/// drafts. Releases whose tag is not a version, or whose page is not an
+/// agy-pocket release page, are skipped; if that leaves none, it is an error.
+pub fn parse_release_list(body: &[u8]) -> Result<Option<Release>, String> {
+    let list: Vec<GitHubRelease> =
+        serde_json::from_slice(body).map_err(|e| format!("unexpected reply from GitHub: {e}"))?;
+    let mut published = list.into_iter().filter(|r| !r.draft).peekable();
+    if published.peek().is_none() {
+        return Ok(None);
+    }
+    published
+        .filter_map(|r| {
+            let version = Version::parse(&r.tag_name)?;
+            is_release_page(&r.html_url).then_some(Release {
+                version,
+                url: r.html_url,
+            })
+        })
+        // The first of equal versions, in GitHub's order (newest first).
+        .reduce(|best, r| if r.version > best.version { r } else { best })
+        .map(Some)
+        .ok_or_else(|| {
+            "unexpected reply from GitHub: no release has a version tag and a release page".into()
+        })
+}
+
 /// Only an agy-pocket release page on github.com is ever opened.
 pub fn is_release_page(url: &str) -> bool {
     url.len() > RELEASES_PAGE_PREFIX.len()
@@ -204,11 +247,25 @@ pub fn is_release_page(url: &str) -> bool {
             .all(|b| b.is_ascii_graphic() && !matches!(b, b'"' | b'\'' | b'\\' | b'<' | b'>'))
 }
 
-/// Turn an HTTP status and body into a result for the running `current`
-/// version.
+/// Turn the HTTP status and body of a `releases/latest` reply into a result
+/// for the running `current` version.
 pub fn evaluate(current: &Version, status: u16, body: &[u8]) -> CheckResult {
+    judge(current, status, || parse_release(body))
+}
+
+/// Turn the HTTP status and body of a release list reply into a result for
+/// the running `current` version.
+pub fn evaluate_list(current: &Version, status: u16, body: &[u8]) -> CheckResult {
+    judge(current, status, || parse_release_list(body))
+}
+
+fn judge(
+    current: &Version,
+    status: u16,
+    parse: impl FnOnce() -> Result<Option<Release>, String>,
+) -> CheckResult {
     match status {
-        200 => match parse_release(body) {
+        200 => match parse() {
             Ok(Some(r)) if r.version > *current => CheckResult::Available(r),
             Ok(Some(r)) => CheckResult::UpToDate { latest: r.version },
             Ok(None) => CheckResult::NoRelease,
@@ -216,6 +273,51 @@ pub fn evaluate(current: &Version, status: u16, body: &[u8]) -> CheckResult {
         },
         404 => CheckResult::NoRelease,
         s => CheckResult::Failed(format!("GitHub answered HTTP {s}")),
+    }
+}
+
+/// What a build asks GitHub for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Endpoint {
+    /// [`LATEST_URL`]: the latest full release.
+    Latest,
+    /// [`LIST_URL`]: the recent releases, prereleases included.
+    List,
+}
+
+impl Endpoint {
+    /// A release build asks for the latest release. A pre-release build asks
+    /// for the list, so it is told about a newer pre-release too.
+    pub fn for_build(current: &Version) -> Endpoint {
+        if current.is_prerelease() {
+            Endpoint::List
+        } else {
+            Endpoint::Latest
+        }
+    }
+
+    /// The path and query of the request.
+    pub fn path_and_query(self) -> String {
+        match self {
+            Endpoint::Latest => LATEST_PATH.to_string(),
+            Endpoint::List => format!("{LIST_PATH}?{LIST_QUERY}"),
+        }
+    }
+
+    /// The URL on [`API_HOST`].
+    pub fn url(self) -> &'static str {
+        match self {
+            Endpoint::Latest => LATEST_URL,
+            Endpoint::List => LIST_URL,
+        }
+    }
+
+    /// Turn this endpoint's reply into a result for `current`.
+    pub fn evaluate(self, current: &Version, status: u16, body: &[u8]) -> CheckResult {
+        match self {
+            Endpoint::Latest => evaluate(current, status, body),
+            Endpoint::List => evaluate_list(current, status, body),
+        }
     }
 }
 
@@ -366,6 +468,37 @@ mod tests {
     fn the_url_is_the_host_and_path() {
         assert_eq!(LATEST_URL, format!("https://{API_HOST}{LATEST_PATH}"));
         assert!(!LATEST_URL.contains('?') && !LATEST_URL.contains('#'));
+        assert_eq!(
+            LIST_URL,
+            format!("https://{API_HOST}{LIST_PATH}?per_page=10")
+        );
+        assert_eq!(LIST_QUERY, "per_page=10");
+        assert!(!LIST_PATH.contains('?') && !LIST_URL.contains('#'));
+        for e in [Endpoint::Latest, Endpoint::List] {
+            assert_eq!(e.url(), format!("https://{API_HOST}{}", e.path_and_query()));
+        }
+    }
+
+    #[test]
+    fn a_prerelease_build_asks_for_the_list() {
+        for full in ["0.3.0", "v1.0.0", "1.0.0+build.5"] {
+            assert!(!v(full).is_prerelease(), "{full}");
+            assert_eq!(Endpoint::for_build(&v(full)), Endpoint::Latest, "{full}");
+        }
+        for pre in ["0.3.0-rc.1", "0.3.0-rc.2", "1.0.0-beta.2+x"] {
+            assert!(v(pre).is_prerelease(), "{pre}");
+            assert_eq!(Endpoint::for_build(&v(pre)), Endpoint::List, "{pre}");
+        }
+        assert_eq!(Endpoint::Latest.url(), LATEST_URL);
+        assert_eq!(Endpoint::List.url(), LIST_URL);
+        assert_eq!(
+            Endpoint::List.path_and_query(),
+            "/repos/android-imdad/agy-pocket/releases?per_page=10"
+        );
+        assert_eq!(
+            Endpoint::Latest.path_and_query(),
+            "/repos/android-imdad/agy-pocket/releases/latest"
+        );
     }
 
     #[test]
@@ -495,6 +628,193 @@ mod tests {
         }
         let long = format!("{RELEASES_PAGE_PREFIX}{}", "a".repeat(600));
         assert!(!is_release_page(&long));
+    }
+
+    fn page(tag: &str) -> String {
+        format!("{RELEASES_PAGE_PREFIX}tag/{tag}")
+    }
+
+    /// A `releases?per_page=10` reply: `(tag, page, draft, prerelease)` each.
+    fn list_json(releases: &[(&str, &str, bool, bool)]) -> Vec<u8> {
+        serde_json::Value::Array(
+            releases
+                .iter()
+                .enumerate()
+                .map(|(i, (tag, url, draft, prerelease))| {
+                    serde_json::json!({
+                        "url": format!("https://api.github.com/repos/android-imdad/agy-pocket/releases/{i}"),
+                        "html_url": url,
+                        "id": i,
+                        "tag_name": tag,
+                        "name": "agy-pocket",
+                        "draft": draft,
+                        "prerelease": prerelease,
+                        "assets": [],
+                        "body": "notes"
+                    })
+                })
+                .collect(),
+        )
+        .to_string()
+        .into_bytes()
+    }
+
+    fn available(tag: &str) -> CheckResult {
+        CheckResult::Available(Release {
+            version: v(tag),
+            url: page(tag),
+        })
+    }
+
+    #[test]
+    fn list_newer_prerelease_is_available() {
+        let body = list_json(&[
+            ("v0.3.0-rc.2", &page("v0.3.0-rc.2"), false, true),
+            ("v0.3.0-rc.1", &page("v0.3.0-rc.1"), false, true),
+            ("v0.2.0", &page("v0.2.0"), false, false),
+        ]);
+        assert_eq!(
+            evaluate_list(&v("0.3.0-rc.1"), 200, &body),
+            available("v0.3.0-rc.2")
+        );
+        assert_eq!(
+            Endpoint::List.evaluate(&v("0.3.0-rc.1"), 200, &body),
+            available("v0.3.0-rc.2")
+        );
+    }
+
+    #[test]
+    fn list_newer_full_release_wins_over_a_prerelease() {
+        // Not in version order: the highest version wins, not the first.
+        let body = list_json(&[
+            ("v0.3.0-rc.2", &page("v0.3.0-rc.2"), false, true),
+            ("v0.3.0", &page("v0.3.0"), false, false),
+            ("v0.3.0-rc.1", &page("v0.3.0-rc.1"), false, true),
+            ("v0.2.0", &page("v0.2.0"), false, false),
+        ]);
+        assert_eq!(
+            evaluate_list(&v("0.3.0-rc.2"), 200, &body),
+            available("v0.3.0")
+        );
+        assert_eq!(
+            evaluate_list(&v("0.3.0-rc.1"), 200, &body),
+            available("v0.3.0")
+        );
+    }
+
+    #[test]
+    fn list_same_or_older_is_up_to_date() {
+        let body = list_json(&[
+            ("v0.3.0-rc.2", &page("v0.3.0-rc.2"), false, true),
+            ("v0.3.0-rc.1", &page("v0.3.0-rc.1"), false, true),
+            ("v0.2.0", &page("v0.2.0"), false, false),
+        ]);
+        for current in ["0.3.0-rc.2", "0.3.0-rc.3", "0.3.0"] {
+            assert_eq!(
+                evaluate_list(&v(current), 200, &body),
+                CheckResult::UpToDate {
+                    latest: v("0.3.0-rc.2")
+                },
+                "{current}"
+            );
+        }
+    }
+
+    #[test]
+    fn list_ignores_drafts() {
+        let body = list_json(&[
+            ("v9.0.0", &page("v9.0.0"), true, false),
+            ("v0.3.0-rc.3", &page("v0.3.0-rc.3"), true, true),
+            ("v0.3.0-rc.2", &page("v0.3.0-rc.2"), false, true),
+        ]);
+        assert_eq!(
+            evaluate_list(&v("0.3.0-rc.2"), 200, &body),
+            CheckResult::UpToDate {
+                latest: v("0.3.0-rc.2")
+            }
+        );
+        let drafts = list_json(&[
+            ("v9.0.0", &page("v9.0.0"), true, false),
+            ("v9.0.0-rc.1", &page("v9.0.0-rc.1"), true, true),
+        ]);
+        assert_eq!(
+            evaluate_list(&v("0.3.0-rc.2"), 200, &drafts),
+            CheckResult::NoRelease
+        );
+    }
+
+    #[test]
+    fn list_skips_bad_tags_and_pages() {
+        let body = list_json(&[
+            ("nightly", &page("nightly"), false, true),
+            (
+                "v9.0.0",
+                "https://github.com/someone-else/agy-pocket/releases/tag/v9.0.0",
+                false,
+                false,
+            ),
+            ("v8.0.0", "javascript:alert(1)", false, true),
+            ("v0.3.0-rc.2", &page("v0.3.0-rc.2"), false, true),
+        ]);
+        assert_eq!(
+            evaluate_list(&v("0.3.0-rc.1"), 200, &body),
+            available("v0.3.0-rc.2")
+        );
+    }
+
+    #[test]
+    fn list_with_every_release_skipped_fails() {
+        let body = list_json(&[
+            ("nightly", &page("nightly"), false, true),
+            ("v9.0.0", "https://github.com.evil.example/x", false, false),
+            // A draft is dropped first, so it doesn't count as a usable one.
+            ("v0.4.0", &page("v0.4.0"), true, false),
+        ]);
+        assert!(
+            matches!(
+                evaluate_list(&v("0.3.0-rc.1"), 200, &body),
+                CheckResult::Failed(ref why) if why.starts_with("unexpected reply from GitHub")
+            ),
+            "{:?}",
+            evaluate_list(&v("0.3.0-rc.1"), 200, &body)
+        );
+    }
+
+    #[test]
+    fn list_empty_or_404_is_no_release() {
+        let current = v("0.3.0-rc.1");
+        assert_eq!(evaluate_list(&current, 200, b"[]"), CheckResult::NoRelease);
+        assert_eq!(
+            evaluate_list(&current, 404, br#"{"message":"Not Found"}"#),
+            CheckResult::NoRelease
+        );
+    }
+
+    #[test]
+    fn list_bad_replies_fail() {
+        let current = v("0.3.0-rc.1");
+        for (status, body) in [
+            // A single release, the releases/latest shape, is not a list.
+            (200, release_json("v0.3.0", PAGE, false, false)),
+            (200, b"not json".to_vec()),
+            (200, b"{}".to_vec()),
+            (200, b"null".to_vec()),
+            (200, b"[1, 2]".to_vec()),
+            (200, br#"[{"tag_name":"v1.0.0"}]"#.to_vec()),
+            (200, Vec::new()),
+            (403, br#"{"message":"API rate limit exceeded"}"#.to_vec()),
+            (500, Vec::new()),
+            (301, Vec::new()),
+        ] {
+            assert!(
+                matches!(
+                    evaluate_list(&current, status, &body),
+                    CheckResult::Failed(_)
+                ),
+                "{status} {}",
+                String::from_utf8_lossy(&body)
+            );
+        }
     }
 
     #[test]
