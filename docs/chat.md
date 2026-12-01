@@ -27,8 +27,9 @@ input box (or an open card) at the bottom. The Mac takes the rows above the
 input box, or above the card's title, and leaves out:
 
 - agy's header: the logo, the `Antigravity CLI` version, the signed-in
-  account, the model and the folder. The Mac recognises it by its title and
-  account rows, and remembers its rows, so it also skips the end of the
+  account, the model and the folder. agy draws the logo above those rows,
+  or beside them when they fit. The Mac recognises the header by its title
+  and account rows, and remembers its rows, so it also skips the end of the
   header once the top has scrolled away;
 - the spinner row, `└ Tip:` rows, token counts
   (`4.8k in | 1.8k out | 1.3k thinking`) and the `/artifact to review`
@@ -86,6 +87,48 @@ shows a conversation from its start that does not match the kept one, the
 conversation was cleared (`/clear`), and a `divider` goes in before the new
 one.
 
+## Panels and the `/` menu
+
+Some slash commands open a panel under agy's input box that takes every key
+until Esc closes it: `/usage` shows the quota as a long text that scrolls,
+`/model` a picker, `/artifact` a review of the artifacts agy wrote. A panel
+adds nothing to the transcript, and a tall one pushes the input box to the
+top of the screen, leaving a row or two of the conversation above it. The
+`/` menu that opens while you type a command does the same when one of its
+entries has a long description. So while either is open the Mac does not
+read the screen for the chat; the chat carries on where it was once it
+closes.
+
+The phone shows an open panel as a card at the end of the chat: its title,
+its rows as agy drew them (in monospace, bars of block characters drawn
+shorter so their numbers fit), agy's key hint, and a Close button that sends
+Esc. A panel that scrolls on the Mac gets Page up and Page down buttons; the
+keys bar's arrows scroll it a line at a time, or move through a picker's
+list. The top bar says "Panel open".
+
+The Mac recognises a panel by its last rows, whatever command opened it: a
+key hint row that names `esc` with a verb (`esc Close`, `esc Go Back`,
+`esc Done`), with only agy's status line under it. The session's state is
+`unknown` while one is open.
+
+Text you send while a panel is open never goes into it. The Mac presses Esc
+first, waits for agy's input box to come back, then types your text and
+Enter. If the panel is still there after 2 s, nothing is typed and the
+phone says so.
+
+## The `/` list
+
+When you type `/` in the reply box, the phone lists agy's slash commands
+with their descriptions, narrowed as you type. A tap puts the command in
+the box followed by a space, the way agy completes a command itself, and
+Send runs it. The list holds only the commands agy 1.5.20 ships with, which
+the Mac helper sends when the phone connects. Your own skills and commands
+are not in it, and the phone never learns them; type those in full.
+
+Typed by hand, a full name runs too (a recording shows it for `/artifact`).
+A partial name (`/usa`) is completed in agy's input box but not run, as at
+the Mac's keyboard; press Enter in the keys bar to run it.
+
 ## Limits
 
 - Tool output that agy shows collapsed (`ctrl+o to expand`, its default) is
@@ -103,5 +146,7 @@ one.
 - The screen grammar is agy 1.5.20's, recorded on the alternate screen at
   120 columns; agy's inline rendering mode is untested. Unknown rows at
   column 0 become notices.
+- Output that agy draws while a panel or the `/` menu is open, and that
+  scrolls past before it closes, is missed and leaves a `gap`.
 - A session keeps at most 5000 messages and 2 MiB of text, oldest first
   out. One message keeps at most 256 KiB, its start first out.

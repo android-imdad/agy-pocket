@@ -4,6 +4,51 @@ Notable changes to agy-pocket, newest first. Versions follow
 [Semantic Versioning](https://semver.org/). The notes of each GitHub release
 are the section with its version.
 
+## Unreleased
+
+agy's panels show up on the phone, and the reply box lists agy's slash
+commands.
+
+### Mac
+
+- Slash commands such as `/usage`, `/model` and `/artifact` open a panel
+  under agy's input box that takes every key until Esc. Text sent from the
+  phone while one was open never reached agy, and later messages seemed to
+  vanish until someone pressed Esc at the Mac. Now the Mac presses Esc
+  first, waits for agy's input box, then types the text. If the panel stays
+  open, nothing is typed and the phone gets an error.
+- The Mac recognises a panel from the screen and sends its title, rows and
+  key hint to the phone while it is open, in a new `panel` message
+  ([PROTOCOL.md](https://github.com/android-imdad/agy-pocket/blob/main/protocol/PROTOCOL.md#panels-mac-to-phone-not-queued)).
+  The session's state is `unknown` meanwhile. New `page-up` and `page-down`
+  keys scroll a panel that pages.
+- The `welcome` lists the 50 slash commands agy 1.5.20 ships with, for the
+  phone's `/` list. It never includes your own skills or commands.
+- The chat no longer picks up agy's header, account e-mail included, when
+  agy draws the logo beside it. It also skips frames while a panel or the
+  `/` menu is open: a tall one pushes the input box to the top of the screen,
+  and the few rows left above it used to turn into stray messages and gaps.
+
+### Android
+
+- An open panel shows as a card at the end of the chat: its title, its rows
+  in monospace, agy's key hint and a Close button. Quota bars are drawn to
+  fit the phone with their numbers beside them. A panel that pages gets Page
+  up and Page down. The top bar says "Panel open", and a note above the
+  reply box says that Send closes the panel first.
+- Typing `/` in the reply box lists agy's commands with their descriptions,
+  narrowed as you type. A tap puts the command in the box, and Send runs it.
+  The terminal view's text row has the same list.
+
+### Compatibility
+
+- A 0.2.0 phone keeps working with this Mac. It shows no panel card or `/`
+  list, and the Mac still closes a panel before it types that phone's text.
+- This phone keeps working with a 0.2.0 Mac, which sends no panels and no
+  commands. The phone then shows neither, as before.
+- The protocol is still version 1. Panels and commands are additions listed
+  in the `welcome`'s `features`.
+
 ## 0.2.0
 
 The phone shows an agy session as a chat, with the terminal mirror one tap

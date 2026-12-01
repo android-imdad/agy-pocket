@@ -206,9 +206,10 @@ the `commands` feature leaves it out.
 
 A command goes to agy as ordinary `text`. agy's own completion writes
 `/usage ` with a trailing space, and Enter then runs the command, so a
-phone that offers the list sends the command that way. Typed without the
-space, a full name plus Enter runs too, but a partial name (`/usa`) plus
-Enter only completes it in agy's input box, as it does at the keyboard.
+phone that offers the list sends the command that way. Without the space,
+a full name plus Enter ran too in the recordings (`/artifact`), but a
+partial name (`/usa`) plus Enter only completes it in agy's input box, as
+it does at the keyboard.
 
 ### Events (Mac to phone, queued)
 

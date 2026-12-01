@@ -159,6 +159,8 @@ its page.
   keeps collapsed, as it does by default, isn't in it. Headings, tables and
   links, which the chat doesn't format, show as agy drew them.
   [docs/chat.md](docs/chat.md) has the details.
+- The phone's `/` list has only the commands agy 1.5.20 ships with, not your
+  own skills and commands; type those in full.
 - An `agy` started while the menu-bar app was not running stays unconnected
   until you start it again.
 - The phone must reach the Mac directly: the same network, or Tailscale.
