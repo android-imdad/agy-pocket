@@ -154,7 +154,12 @@ loop) and offers to pair again. `version` stops reconnecting too.
   "addrs": ["192.168.1.20:47347", "100.101.102.103:47347"],
   "epoch": "e_Lw0q8Rk2",
   "last_seq": 57,
-  "features": ["chat", "panel"],
+  "features": ["chat", "panel", "commands"],
+  "commands": [
+    {"name": "add-dir", "description": "Add a directory to the workspace"},
+    {"name": "clear", "aliases": ["new"], "description": "Clear conversation and start a new one"},
+    {"name": "usage", "aliases": ["quota"], "description": "View model quota usage"}
+  ],
   "sessions": [
     {
       "id": "4f1c2b9a7e6d5c4b3a291807f6e5d4c3",
@@ -185,9 +190,25 @@ the protocol the daemon speaks:
 | --- | --- |
 | `chat` | the [chat view](#chat-view-mac-to-phone-not-queued) |
 | `panel` | [panels](#panels-mac-to-phone-not-queued), and the `page-up` and `page-down` keys |
+| `commands` | `commands` in the `welcome` |
 
 A daemon from before M4 leaves `features` out, and one from before M5 lists
 `chat` only. A phone uses a feature only when the daemon lists it.
+
+`commands` holds agy's built-in slash commands, in agy's order, for a list
+the phone offers when the user types `/`. `name` is the command without its
+slash, `aliases` the other names agy accepts for it (left out when there
+are none), and `description` agy's one-line description. The list is the
+one agy 1.5.20 ships, read off agy's `/` menu once and kept in the Mac
+helper, so a newer helper can bring a newer list. It never holds the user's
+own skills and commands, which agy lists in the same menu. A daemon without
+the `commands` feature leaves it out.
+
+A command goes to agy as ordinary `text`. agy's own completion writes
+`/usage ` with a trailing space, and Enter then runs the command, so a
+phone that offers the list sends the command that way. Typed without the
+space, a full name plus Enter runs too, but a partial name (`/usa`) plus
+Enter only completes it in agy's input box, as it does at the keyboard.
 
 ### Events (Mac to phone, queued)
 

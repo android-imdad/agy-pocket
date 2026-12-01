@@ -12,6 +12,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use agy_pocket_core::addrs::{self, IfaceAddr};
 use agy_pocket_core::chat::ChatMirror;
+use agy_pocket_core::commands;
 use agy_pocket_core::ids;
 use agy_pocket_core::pairing::{Device, DeviceStore, PairingTokens, TOKEN_TTL_MS};
 use agy_pocket_core::protocol::{
@@ -195,6 +196,7 @@ impl Hub {
             last_seq: self.seq,
             sessions: self.sessions.values().map(|s| s.info.clone()).collect(),
             features: FEATURES.iter().map(|f| f.to_string()).collect(),
+            commands: commands::builtin(),
         })
         .expect("serialises")
     }

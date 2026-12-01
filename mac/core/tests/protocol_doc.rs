@@ -158,8 +158,8 @@ fn every_example_matches_the_rust_types() {
     }
 }
 
-/// The subscribe and welcome examples show the chat opt-in and the
-/// features; the panel examples show one open and one closed.
+/// The subscribe and welcome examples show the chat opt-in, the features
+/// and the slash commands; the panel examples show one open and one closed.
 #[test]
 fn the_chat_view_is_documented_where_phones_look() {
     let examples = examples();
@@ -174,6 +174,9 @@ fn the_chat_view_is_documented_where_phones_look() {
         welcome["features"],
         serde_json::json!(agy_pocket_core::protocol::FEATURES)
     );
+    assert!(welcome["commands"]
+        .as_array()
+        .is_some_and(|c| c.iter().any(|c| c["aliases"].is_array())));
     let panels: Vec<&Value> = examples.iter().filter(|e| e["type"] == "panel").collect();
     assert!(panels.iter().any(|p| p["panel"]["scroll"].is_object()));
     assert!(panels.iter().any(|p| p["panel"].is_null()));

@@ -5,6 +5,7 @@ pub mod addrs;
 pub mod card;
 pub mod chat;
 pub mod classify;
+pub mod commands;
 pub mod emulator;
 pub mod engine;
 pub mod ids;

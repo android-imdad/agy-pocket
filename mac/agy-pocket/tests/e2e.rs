@@ -753,7 +753,7 @@ async fn the_chat_view_reaches_the_phones_that_ask_for_it() {
     let (mut chatty, ..) = pair(&h).await;
     let (mut plain, ..) = pair(&h).await;
     let welcome = chatty.seen.iter().find(|m| m["type"] == "welcome").unwrap();
-    assert_eq!(welcome["features"], json!(["chat", "panel"]));
+    assert_eq!(welcome["features"], json!(["chat", "panel", "commands"]));
     let log = tmp.path().join("prompt");
     let agy = fake_agy(tmp.path());
     let mut child = wrapper(
@@ -859,6 +859,14 @@ async fn a_panel_reaches_the_phone_and_text_closes_it_first() {
     let tmp = tempfile::tempdir().unwrap();
     let h = start(tmp.path(), 600_000).await;
     let (mut phone, ..) = pair(&h).await;
+    // agy's built-in slash commands come with the welcome.
+    let welcome = phone.seen.iter().find(|m| m["type"] == "welcome").unwrap();
+    let commands = welcome["commands"].as_array().unwrap();
+    assert_eq!(commands.len(), 50);
+    assert_eq!(
+        commands.iter().find(|c| c["name"] == "usage").unwrap(),
+        &json!({"name":"usage","aliases":["quota"],"description":"View model quota usage"})
+    );
     let log = tmp.path().join("typed");
     let agy = fake_agy(tmp.path());
     let mut child = wrapper(

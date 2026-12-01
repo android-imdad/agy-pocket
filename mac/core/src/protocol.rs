@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 pub const PROTOCOL_VERSION: u32 = 1;
 
 /// Optional protocol parts the daemon speaks, listed in `welcome`: the chat
-/// view, and panels (with the page keys).
-pub const FEATURES: &[&str] = &["chat", "panel"];
+/// view, panels (and the page keys), and agy's slash commands.
+pub const FEATURES: &[&str] = &["chat", "panel", "commands"];
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
@@ -225,6 +225,17 @@ pub struct PanelScroll {
     pub first: u32,
     pub last: u32,
     pub total: u32,
+}
+
+/// One of agy's built-in slash commands, for the phone's `/` list.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct SlashCommand {
+    /// The command without its slash (`usage`).
+    pub name: String,
+    /// Other names agy accepts for it (`quota`), without the slash.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aliases: Vec<String>,
+    pub description: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -455,9 +466,13 @@ pub enum ServerMsg {
         last_seq: u64,
         sessions: Vec<SessionInfo>,
         /// Optional parts of the protocol this daemon speaks (`chat`,
-        /// `panel`). Daemons before M4 leave it out.
+        /// `panel`, `commands`). Daemons before M4 leave it out.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         features: Vec<String>,
+        /// agy's built-in slash commands, for the phone's `/` list. Daemons
+        /// without the `commands` feature leave it out.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        commands: Vec<SlashCommand>,
     },
     /// Reply to `unpair`; the daemon closes the connection after it.
     Unpaired,
