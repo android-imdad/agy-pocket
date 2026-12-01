@@ -4,6 +4,11 @@ Notable changes to agy-pocket, newest first. Versions follow
 [Semantic Versioning](https://semver.org/). The notes of each GitHub release
 are the section with its version.
 
+## 0.3.0-rc.2
+
+Release candidate for 0.3.0, with the changes listed under 0.3.0 in
+[CHANGELOG.md](https://github.com/android-imdad/agy-pocket/blob/v0.3.0-rc.2/CHANGELOG.md).
+
 ## 0.3.0-rc.1
 
 Release candidate for 0.3.0, with the changes listed under 0.3.0 in
