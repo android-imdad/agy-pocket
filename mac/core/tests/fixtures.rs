@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use agy_pocket_core::classify::classify;
 use agy_pocket_core::emulator::Emulator;
 use agy_pocket_core::engine::{Engine, Out};
-use agy_pocket_core::protocol::{Card, CardKind, LocalMsg, SessionState};
+use agy_pocket_core::protocol::{Card, CardKind, LocalMsg, Panel, SessionState};
 
 fn fixture_dir(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -69,6 +69,7 @@ fn replay(name: &str) -> (Vec<LocalMsg>, Engine) {
             ) => None,
             Out::Msg(m) => Some(m),
             Out::Pty(_) => panic!("engine wrote to the PTY without input"),
+            Out::Settled { .. } => panic!("an input outcome without input"),
         })
         .collect();
     (msgs, e)
@@ -94,6 +95,15 @@ fn cards(msgs: &[LocalMsg]) -> Vec<Card> {
             } else {
                 None
             }
+        })
+        .collect()
+}
+
+fn panels(msgs: &[LocalMsg]) -> Vec<Option<Panel>> {
+    msgs.iter()
+        .filter_map(|m| match m {
+            LocalMsg::Panel { panel, .. } => Some(panel.clone()),
+            _ => None,
         })
         .collect()
 }
@@ -365,6 +375,52 @@ fn plan_review() {
     assert_eq!(cards(&msgs).len(), 1);
     assert!(states(&msgs).contains(&SessionState::Unknown), "slash menu");
     assert_eq!(e.state(), SessionState::Idle);
+    // The review it opens holds the keyboard (`y`/`n` decide): a panel. `n`
+    // marks the plan rejected, then the review closes.
+    let p = panels(&msgs);
+    assert_eq!(p.len(), 3, "{p:?}");
+    let review = p[0].as_ref().expect("open");
+    assert_eq!(review.title, "Action required (1 left)");
+    assert_eq!(
+        review.rows,
+        ["› □ new implementation_plan.md   open  approve reject"]
+    );
+    assert!(
+        review
+            .hint
+            .starts_with("Keyboard: ↑/↓ Navigate  y/n Approve/reject")
+            && review.hint.ends_with("esc Done"),
+        "{}",
+        review.hint
+    );
+    assert_eq!(review.scroll, None);
+    let rejected = p[1].as_ref().expect("still open");
+    assert_eq!(
+        rejected.rows,
+        ["› ✗ rejected implementation_plan.md   open  approve reject"]
+    );
+    assert_eq!(p[2], None, "closed");
+    assert_eq!(e.panel(), None);
+}
+
+#[test]
+fn no_other_recording_shows_a_panel() {
+    for name in [
+        "chat-session",
+        "command-approval",
+        "command-approval-sync",
+        "command-approval-wrapped",
+        "file-create-approval",
+        "idle-finished",
+        "idle-finished-appleterm",
+        "idle-interrupted",
+        "question",
+        "session-exit",
+        "trust-prompt",
+    ] {
+        let (msgs, _) = replay(name);
+        assert!(panels(&msgs).is_empty(), "{name}");
+    }
 }
 
 #[test]

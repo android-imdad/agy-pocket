@@ -4,6 +4,10 @@ use serde::{Deserialize, Serialize};
 
 pub const PROTOCOL_VERSION: u32 = 1;
 
+/// Optional protocol parts the daemon speaks, listed in `welcome`: the chat
+/// view, and panels (with the page keys).
+pub const FEATURES: &[&str] = &["chat", "panel"];
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
 pub enum SessionState {
@@ -75,6 +79,11 @@ pub enum Key {
     ShiftTab,
     Backspace,
     CtrlC,
+    /// Page Up and Page Down: they scroll a panel that says
+    /// `pgup/pgdown Page` (`/usage`). Phones send them only to a daemon that
+    /// lists `panel` in its features.
+    PageUp,
+    PageDown,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -192,6 +201,32 @@ pub enum ChatBody {
     Divider,
 }
 
+/// A panel that holds agy's keyboard: a view under the input box (or in its
+/// place) that takes the keys until Esc closes it, such as `/usage`, the
+/// `/model` picker or the `/artifact` review. Its rows as plain text.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct Panel {
+    /// The panel's first row (`Models & Quota`, `Switch Model`), without
+    /// agy's `└ ` mark. Empty when the first row is not a title.
+    pub title: String,
+    /// The rows under the title, trailing spaces trimmed, blank rows kept
+    /// between them. A `(1–27 of 30 lines)` row becomes `scroll`.
+    pub rows: Vec<String>,
+    /// agy's key hint row (`↑/↓ Scroll · ... · esc Close`).
+    pub hint: String,
+    /// The panel shows part of a longer text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scroll: Option<PanelScroll>,
+}
+
+/// `(1–27 of 30 lines)`: lines 1 to 27 of 30 are on screen.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PanelScroll {
+    pub first: u32,
+    pub last: u32,
+    pub total: u32,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct ChatMessage {
     /// Increases through the session; never reused.
@@ -286,6 +321,13 @@ pub enum LocalMsg {
     ChatUpdate {
         session_id: String,
         message: ChatMessage,
+    },
+    /// A panel holds agy's keyboard (`panel`), its content changed, or it
+    /// closed (`panel` null). Not queued, like screens.
+    Panel {
+        session_id: String,
+        #[serde(default)]
+        panel: Option<Panel>,
     },
     /// Daemon to wrapper: phone input for this session. With `req`, the
     /// wrapper answers with `input_result`.
@@ -412,8 +454,8 @@ pub enum ServerMsg {
         epoch: String,
         last_seq: u64,
         sessions: Vec<SessionInfo>,
-        /// Optional parts of the protocol this daemon speaks (`chat`).
-        /// Daemons before M4 leave it out.
+        /// Optional parts of the protocol this daemon speaks (`chat`,
+        /// `panel`). Daemons before M4 leave it out.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         features: Vec<String>,
     },

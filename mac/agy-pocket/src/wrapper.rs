@@ -12,8 +12,14 @@
 //!
 //! The chat view is built here, from the screen (see `agy_pocket_core::chat`),
 //! and kept in memory for the life of the session. It is sent whole after
-//! every registration, then as changes.
+//! every registration, then as changes. So is the panel that holds agy's
+//! keyboard, if any (`panel`, null when none is open).
+//!
+//! Free text from a phone may have to wait until agy closes a panel; its
+//! `input_result` goes out once it was typed, or with `panel_open` when it
+//! was not (see `agy_pocket_core::engine`).
 
+use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -283,9 +289,11 @@ impl DaemonLink {
                 for m in engine.chat_snapshot() {
                     self.send(&m);
                 }
+                self.send(&engine.panel_msg());
             }
-            // The snapshot after the hello carries the chat.
+            // The snapshot (and the panel) after the hello carry the chat.
             m if m.chat_session().is_some() => {}
+            LocalMsg::Panel { .. } => {}
             LocalMsg::Screen { .. } => {
                 self.held.retain(|m| !matches!(m, LocalMsg::Screen { .. }));
                 self.held.push(msg);
@@ -354,6 +362,7 @@ impl DaemonLink {
             for m in engine.chat_snapshot() {
                 self.send(&m);
             }
+            self.send(&engine.panel_msg());
         } else {
             self.retry_at = Some(Instant::now() + self.retry.next_delay());
         }
@@ -573,13 +582,28 @@ fn run_wrapped(
     let mut exit_code: Option<i32> = None;
     let mut output_closed = false;
     let mut exit_deadline: Option<Instant> = None;
-    let handle_out = |outs: Vec<Out>, link: &mut DaemonLink, engine: &Engine| {
+    // Free text still to be typed: its ticket, the daemon's `req` and the
+    // connection that sent it.
+    let mut waiting: HashMap<u64, (Option<u64>, u64)> = HashMap::new();
+    let handle_out = |outs: Vec<Out>,
+                      link: &mut DaemonLink,
+                      engine: &Engine,
+                      waiting: &mut HashMap<u64, (Option<u64>, u64)>| {
         for o in outs {
             match o {
                 Out::Pty(bytes) => {
                     let _ = writer.lock().expect("pty writer").write_all(&bytes);
                 }
                 Out::Msg(m) => link.report(m, engine),
+                Out::Settled { ticket, error } => {
+                    // Only the connection that asked knows this req.
+                    if let Some((Some(req), generation)) = waiting.remove(&ticket) {
+                        if generation == link.generation {
+                            let error = error.map(|e| e.code().to_string());
+                            link.send(&LocalMsg::InputResult { req, error });
+                        }
+                    }
+                }
             }
         }
     };
@@ -587,7 +611,7 @@ fn run_wrapped(
         match rx.recv_timeout(Duration::from_millis(10)) {
             Ok(Ev::Output(bytes)) => {
                 let outs = engine.on_output(&bytes, now());
-                handle_out(outs, &mut link, &engine)
+                handle_out(outs, &mut link, &engine, &mut waiting)
             }
             Ok(Ev::OutputClosed) => output_closed = true,
             Ok(Ev::Input {
@@ -595,15 +619,22 @@ fn run_wrapped(
                 req,
                 link: generation,
             }) => {
-                let error = match engine.on_input(input, now()) {
-                    Ok(outs) => {
-                        handle_out(outs, &mut link, &engine);
-                        None
+                // The result now: `Some(error)`; `None` once the text is typed.
+                let result = match engine.on_input(input, now()) {
+                    Ok(accepted) => {
+                        if let Some(ticket) = accepted.ticket {
+                            waiting.insert(ticket, (req, generation));
+                        }
+                        let now_result = accepted.ticket.is_none();
+                        handle_out(accepted.out, &mut link, &engine, &mut waiting);
+                        now_result.then_some(None)
                     }
-                    Err(rejected) => Some(rejected.code().to_string()),
+                    Err(rejected) => Some(Some(rejected.code().to_string())),
                 };
                 // Only the connection that asked knows this req.
-                if let Some(req) = req.filter(|_| generation == link.generation) {
+                if let (Some(error), Some(req)) =
+                    (result, req.filter(|_| generation == link.generation))
+                {
                     link.send(&LocalMsg::InputResult { req, error });
                 }
             }
@@ -626,14 +657,14 @@ fn run_wrapped(
             Err(RecvTimeoutError::Disconnected) => break,
         }
         let outs = engine.on_tick(now());
-        handle_out(outs, &mut link, &engine);
+        handle_out(outs, &mut link, &engine, &mut waiting);
         link.tick(&engine);
         if let Some(code) = exit_code {
             // Drain agy's last output before reporting the end.
             if output_closed || exit_deadline.is_some_and(|d| Instant::now() >= d) {
                 let t = now() + 1000;
                 let outs = engine.on_tick(t);
-                handle_out(outs, &mut link, &engine);
+                handle_out(outs, &mut link, &engine, &mut waiting);
                 link.report(
                     LocalMsg::SessionEnded {
                         session_id: sid.clone(),

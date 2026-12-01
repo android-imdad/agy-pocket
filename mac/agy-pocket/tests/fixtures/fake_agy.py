@@ -16,6 +16,12 @@ header, a prompt, a reply that streams in, a tool row and a second reply line.
 Then it waits for a prompt typed into it (up to Enter), draws that as a
 second turn with a reply, logs the prompt, and exits with status 3 at the
 next key.
+With "--panel LOG", it draws the idle screen, waits for a command (up to
+Enter), and opens a panel that holds the keyboard, like agy's /usage. It logs
+what arrived while the panel showed (up to Esc), closes the panel at Esc,
+waits for the next prompt (up to Enter), logs it, and exits with status 3.
+With "--stuck-panel LOG", the panel ignores Esc: it logs everything that
+arrives for 4 s, then exits with status 3.
 """
 import json
 import os
@@ -103,6 +109,65 @@ if sys.argv[1] == "--chat":
     with open(sys.argv[2], "w") as f:
         f.write(prompt)
     os.read(fd, 64)
+    out("\x1b[?1049l")
+    sys.exit(3)
+
+if sys.argv[1] in ("--panel", "--stuck-panel"):
+    fd = sys.stdin.fileno()
+    tty.setraw(fd)
+
+    def out(s):
+        os.write(1, s.encode("utf-8"))
+
+    def show(rows):
+        out("\x1b[H\x1b[2J" + "".join(f"\x1b[{r + 1};1H{t}" for r, t in sorted(rows.items())))
+
+    rule = "─" * 120
+    status = " " * 100 + "auto · Model · high"
+    idle = {36: rule, 37: ">", 38: rule, 39: "? for shortcuts" + status[15:]}
+    panel = {
+        2: rule,
+        3: ">",
+        4: rule,
+        5: "└ Models & Quota",
+        7: "  Account: user1@example.com",
+        9: "  Weekly Limit Remaining",
+        10: "    [█████░░░░░░░░░░░░░░░] 25.00%",
+        36: "  (1–12 of 20 lines)",
+        38: "  ↑/↓ Scroll · pgup/pgdown Page · esc Close",
+        39: status,
+    }
+
+    def read_until(end):
+        got = b""
+        while end not in got:
+            got += os.read(fd, 64)
+        return got
+
+    out("\x1b[?1049h")
+    show(idle)
+    command = read_until(b"\r")
+    show(panel)
+    log = open(sys.argv[2], "wb")
+    log.write(command + b"\n")
+    if sys.argv[1] == "--stuck-panel":
+        import select
+
+        deadline = time.time() + 4
+        got = b""
+        while time.time() < deadline:
+            ready, _, _ = select.select([fd], [], [], max(0, deadline - time.time()))
+            if ready:
+                got += os.read(fd, 64)
+        log.write(got)
+        log.close()
+        out("\x1b[?1049l")
+        sys.exit(3)
+    log.write(read_until(b"\x1b") + b"\n")
+    show(idle)
+    log.write(read_until(b"\r"))
+    log.close()
+    time.sleep(0.3)
     out("\x1b[?1049l")
     sys.exit(3)
 

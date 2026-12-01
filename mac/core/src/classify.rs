@@ -9,19 +9,29 @@
 //! - card: a hint row (`  ↑/↓ Navigate ...` / `  enter Submit ...`) under
 //!   numbered options, with footer `esc to cancel`;
 //! - interrupted: `⎿  Interrupted` just above the input box.
+//! - panel: a view that holds the keyboard (`/usage`, `/model`), ending in a
+//!   key hint row with `esc Close` or similar (see [`crate::panel`]). The
+//!   state is `unknown`, with the panel alongside.
 
 use crate::card::{is_blank, is_card_hint, is_rule, parse_numbered, parse_trust, ParsedCard};
-use crate::protocol::SessionState;
+use crate::panel::parse_panel;
+use crate::protocol::{Panel, SessionState};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Classified {
     pub state: SessionState,
     pub card: Option<ParsedCard>,
+    /// A panel holds the keyboard; the state is then `unknown`.
+    pub panel: Option<Panel>,
 }
 
 impl Classified {
     fn state(state: SessionState) -> Self {
-        Classified { state, card: None }
+        Classified {
+            state,
+            card: None,
+            panel: None,
+        }
     }
 }
 
@@ -65,6 +75,7 @@ pub fn classify(rows: &[String], cols: usize) -> Classified {
         return Classified {
             state: SessionState::Card,
             card: Some(card),
+            panel: None,
         };
     }
     if footer.starts_with("press ctrl+c again to exit") {
@@ -79,9 +90,18 @@ pub fn classify(rows: &[String], cols: usize) -> Classified {
                 return Classified {
                     state: SessionState::Card,
                     card: Some(card),
+                    panel: None,
                 };
             }
         }
+    }
+    // Not idle even with the input box in view: keys go to the panel.
+    if let Some(panel) = parse_panel(rows, cols) {
+        return Classified {
+            state: SessionState::Unknown,
+            card: None,
+            panel: Some(panel),
+        };
     }
 
     let Some((top, bottom)) = input_box(rows, cols) else {
@@ -162,6 +182,18 @@ mod tests {
             classify(&["".into(), " ".into()], 40).state,
             SessionState::Starting
         );
+    }
+
+    #[test]
+    fn a_panel_is_unknown_with_the_panel_alongside() {
+        // The input box is in view at the top, empty.
+        let c = classify(&crate::panel::tests::usage_screen(), 120);
+        assert_eq!(c.state, SessionState::Unknown);
+        assert_eq!(c.card, None);
+        assert_eq!(c.panel.expect("panel").title, "Models & Quota");
+        // The idle screen has none.
+        let c = classify(&screen(&["hello"], "? for shortcuts"), 40);
+        assert_eq!((c.state, c.panel), (SessionState::Idle, None));
     }
 
     #[test]

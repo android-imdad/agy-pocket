@@ -20,8 +20,9 @@ impl KeyMode {
 /// Bytes to write to the PTY for `key`.
 ///
 /// With kitty flag 1 (disambiguate) on, Esc and Ctrl+C use their `CSI u`
-/// forms. Enter, Tab, Shift+Tab, Backspace and the arrows keep their legacy
-/// encodings, which the kitty protocol leaves unchanged under that flag.
+/// forms. Enter, Tab, Shift+Tab, Backspace, the arrows and Page Up/Down keep
+/// their legacy encodings, which the kitty protocol leaves unchanged under
+/// that flag.
 pub fn encode(key: Key, mode: KeyMode) -> Vec<u8> {
     let arrow = |c: u8| {
         if mode.app_cursor {
@@ -43,6 +44,8 @@ pub fn encode(key: Key, mode: KeyMode) -> Vec<u8> {
         Key::Backspace => b"\x7f".to_vec(),
         Key::CtrlC if mode.disambiguate() => b"\x1b[99;5u".to_vec(),
         Key::CtrlC => b"\x03".to_vec(),
+        Key::PageUp => b"\x1b[5~".to_vec(),
+        Key::PageDown => b"\x1b[6~".to_vec(),
     }
 }
 
@@ -76,6 +79,8 @@ mod tests {
         assert_eq!(encode(Key::Tab, m), b"\t");
         assert_eq!(encode(Key::ShiftTab, m), b"\x1b[Z");
         assert_eq!(encode(Key::Backspace, m), b"\x7f");
+        assert_eq!(encode(Key::PageUp, m), b"\x1b[5~");
+        assert_eq!(encode(Key::PageDown, m), b"\x1b[6~");
     }
 
     #[test]
@@ -89,6 +94,7 @@ mod tests {
         assert_eq!(encode(Key::Enter, m), b"\r");
         assert_eq!(encode(Key::ShiftTab, m), b"\x1b[Z");
         assert_eq!(encode(Key::Down, m), b"\x1b[B");
+        assert_eq!(encode(Key::PageDown, m), b"\x1b[6~");
         // Flag 4 alone (report alternate keys) does not switch Esc.
         assert_eq!(
             encode(

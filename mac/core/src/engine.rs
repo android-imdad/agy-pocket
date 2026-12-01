@@ -25,6 +25,13 @@
 //!   answering the same card gets `card_stale` and types nothing into
 //!   whatever agy shows next. An option without `card_id`, or text without
 //!   one while a write-in card is open, is refused (`card_required`).
+//! - A panel that holds the keyboard (`/usage`, `/model`) goes out as
+//!   `panel` messages while it is open, and as `panel` null when it closes.
+//!   Free text waits for a fresh look at the screen: with a panel open it
+//!   presses Esc first and types only once agy's input box is back, within
+//!   `PANEL_CLOSE_TIMEOUT_MS`; otherwise nothing is typed and the input fails
+//!   with `panel_open`. Its outcome comes later, as [`Out::Settled`]. Keys
+//!   go straight through, so the phone can scroll or pick in the panel.
 
 use std::collections::VecDeque;
 
@@ -33,7 +40,7 @@ use crate::chat::ChatLog;
 use crate::classify::classify;
 use crate::emulator::Emulator;
 use crate::keys::{encode, encode_text};
-use crate::protocol::{Card, CardKind, Input, Key, LocalMsg, SessionState};
+use crate::protocol::{Card, CardKind, Input, Key, LocalMsg, Panel, SessionState};
 
 pub const SETTLE_MS: u64 = 40;
 pub const STABLE_MS: u64 = 100;
@@ -50,6 +57,13 @@ pub const FINISH_FALLBACK_MS: u64 = 1500;
 pub const KEY_GAP_MS: u64 = 30;
 pub const TEXT_ENTER_GAP_MS: u64 = 80;
 pub const WRITE_IN_TIMEOUT_MS: u64 = 2000;
+/// How long free text waits for agy's input box after Esc closed a panel.
+/// agy redraws within a few tens of milliseconds.
+pub const PANEL_CLOSE_TIMEOUT_MS: u64 = 2000;
+/// Free text looks at the screen before it is typed. When the engine wrote
+/// keys of its own just before, that look must come after agy redrew for
+/// them, or after this long if agy drew nothing (Enter in an empty box).
+pub const LOOK_AFTER_WRITE_MS: u64 = 150;
 /// How long a card stays answered while agy still shows it. Long enough for
 /// agy to react to the answer and the screen to settle; a card still open
 /// after that did not take the answer, so it can be answered again.
@@ -61,8 +75,12 @@ pub enum Rejected {
     /// The input named a card that is no longer the open, unanswered one.
     CardStale,
     /// A card answer without `card_id`: an option, or text while a write-in
-    /// card is open.
+    /// card is open. Also free text that found a card open when its turn
+    /// came.
     CardRequired,
+    /// Free text found a panel holding the keyboard, and the panel did not
+    /// close after Esc.
+    PanelOpen,
 }
 
 impl Rejected {
@@ -71,8 +89,19 @@ impl Rejected {
         match self {
             Rejected::CardStale => "card_stale",
             Rejected::CardRequired => "card_required",
+            Rejected::PanelOpen => "panel_open",
         }
     }
+}
+
+/// Input the engine took.
+#[derive(Debug, PartialEq)]
+pub struct Accepted {
+    pub out: Vec<Out>,
+    /// Free text waits for agy's input box (a panel may have to close
+    /// first). Its outcome comes as [`Out::Settled`] with this ticket, from a
+    /// later `on_tick` or in `out`. `None`: applied now.
+    pub ticket: Option<u64>,
 }
 
 // Outs live for one call and are consumed at once; boxing the message would
@@ -84,6 +113,12 @@ pub enum Out {
     Pty(Vec<u8>),
     /// A message for the daemon.
     Msg(LocalMsg),
+    /// What became of the input with this ticket ([`Accepted::ticket`]):
+    /// typed, or not typed at all because of `error`.
+    Settled {
+        ticket: u64,
+        error: Option<Rejected>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,11 +127,24 @@ enum Hint {
     Ready,
 }
 
+/// What a classification is about: a state change, another card, or a
+/// panel opening or closing has to hold for `STABLE_MS`.
+type Ident = (SessionState, Option<String>, bool);
+
 struct Pending {
-    ident: (SessionState, Option<String>),
+    ident: Ident,
     state: SessionState,
     card: Option<ParsedCard>,
+    panel: Option<Panel>,
     since: u64,
+}
+
+/// The latest classification as it came, before `STABLE_MS`: what free text
+/// checks before it is typed.
+#[derive(Clone, Copy)]
+struct Look {
+    state: SessionState,
+    panel: bool,
 }
 
 #[derive(Debug)]
@@ -106,6 +154,14 @@ enum Action {
     /// Wait until the write-in box is open; give up (and drop the rest of the
     /// queue) at the deadline, set when the action is first reached.
     WaitAnswerOpen(Option<u64>),
+    /// Free text is next: on a fresh look at the screen, press Esc if a panel
+    /// holds the keyboard (then [`Action::WaitPanelClosed`]); drop the input
+    /// if a card is open.
+    ClosePanel(u64),
+    /// Wait for agy's input box after Esc; give up at the deadline.
+    WaitPanelClosed(u64, Option<u64>),
+    /// The input with this ticket was typed.
+    Settle(u64),
 }
 
 pub struct Engine {
@@ -129,9 +185,14 @@ pub struct Engine {
     last_screen: Option<String>,
     actions: VecDeque<Action>,
     actions_ready_at: u64,
-    last_write_at: u64,
+    /// When the engine last wrote phone keys to agy; `None` before the first.
+    last_write_at: Option<u64>,
     /// The card an answer was applied to, and when.
     answered: Option<(String, u64)>,
+    /// The panel the phones were told about.
+    panel: Option<Panel>,
+    look: Look,
+    next_ticket: u64,
     chat: ChatLog,
     chat_dirty: bool,
     last_chat_at: Option<u64>,
@@ -160,8 +221,14 @@ impl Engine {
             last_screen: None,
             actions: VecDeque::new(),
             actions_ready_at: 0,
-            last_write_at: 0,
+            last_write_at: None,
             answered: None,
+            panel: None,
+            look: Look {
+                state: SessionState::Starting,
+                panel: false,
+            },
+            next_ticket: 0,
             chat: ChatLog::new(),
             chat_dirty: false,
             last_chat_at: None,
@@ -174,6 +241,20 @@ impl Engine {
 
     pub fn card(&self) -> Option<&Card> {
         self.card.as_ref()
+    }
+
+    /// The panel that holds agy's keyboard, if one does.
+    pub fn panel(&self) -> Option<&Panel> {
+        self.panel.as_ref()
+    }
+
+    /// The `panel` message for the current panel (null when none is open),
+    /// for a daemon that needs it again (registration, reconnect).
+    pub fn panel_msg(&self) -> LocalMsg {
+        LocalMsg::Panel {
+            session_id: self.session_id.clone(),
+            panel: self.panel.clone(),
+        }
     }
 
     pub fn emulator(&self) -> &Emulator {
@@ -368,24 +449,32 @@ impl Engine {
         } else if state == SessionState::Starting && self.seen_main_ui {
             state = SessionState::Unknown;
         }
-        let ident = (state, c.card.as_ref().map(|p| p.key()));
-        if ident == (self.state, self.card_key.clone()) {
-            // Same state and card: content updates (highlight, typed answer)
-            // go out at once.
+        self.look = Look {
+            state,
+            panel: c.panel.is_some(),
+        };
+        let ident = (state, c.card.as_ref().map(|p| p.key()), c.panel.is_some());
+        if ident == (self.state, self.card_key.clone(), self.panel.is_some()) {
+            // Same state, card and panel: content updates (highlight, typed
+            // answer, a panel scrolled) go out at once.
             self.pending = None;
-            self.commit(state, c.card, now, out);
+            self.commit(state, c.card, c.panel, now, out);
             return;
         }
-        // A different state or card must hold for STABLE_MS before it counts:
-        // agy draws short-lived in-between frames (a card redrawn once after
-        // its answer, `esc to cancel` for a moment before a panel opens).
+        // A different state, card or panel must hold for STABLE_MS before it
+        // counts: agy draws short-lived in-between frames (a card redrawn once
+        // after its answer, `esc to cancel` for a moment before a panel opens).
         match &mut self.pending {
-            Some(p) if p.ident == ident => p.card = c.card,
+            Some(p) if p.ident == ident => {
+                p.card = c.card;
+                p.panel = c.panel;
+            }
             _ => {
                 self.pending = Some(Pending {
                     ident,
                     state,
                     card: c.card,
+                    panel: c.panel,
                     since: now,
                 })
             }
@@ -400,12 +489,39 @@ impl Engine {
         if let Some(p) = &self.pending {
             if now.saturating_sub(p.since) >= STABLE_MS {
                 let p = self.pending.take().expect("pending");
-                self.commit(p.state, p.card, now, out);
+                self.commit(p.state, p.card, p.panel, now, out);
             }
         }
     }
 
     fn commit(
+        &mut self,
+        state: SessionState,
+        card: Option<ParsedCard>,
+        panel: Option<Panel>,
+        now: u64,
+        out: &mut Vec<Out>,
+    ) {
+        self.commit_card(state, card, now, out);
+        // After the state, so a phone shows "unknown" with the panel.
+        if panel != self.panel {
+            self.panel = panel;
+            out.push(Out::Msg(self.panel_msg()));
+        }
+        if let Some((Hint::Ready, _)) = self.hint {
+            if self.card.is_none()
+                && matches!(
+                    self.state,
+                    SessionState::Idle | SessionState::Interrupted | SessionState::Unknown
+                )
+            {
+                self.emit_finished(out);
+                self.hint = None;
+            }
+        }
+    }
+
+    fn commit_card(
         &mut self,
         state: SessionState,
         card: Option<ParsedCard>,
@@ -455,17 +571,6 @@ impl Engine {
                 }
                 self.resolve_card(out);
                 self.set_state(state, now, out);
-            }
-        }
-        if let Some((Hint::Ready, _)) = self.hint {
-            if self.card.is_none()
-                && matches!(
-                    self.state,
-                    SessionState::Idle | SessionState::Interrupted | SessionState::Unknown
-                )
-            {
-                self.emit_finished(out);
-                self.hint = None;
             }
         }
     }
@@ -533,8 +638,9 @@ impl Engine {
     /// a card id, text without one while a write-in card is open, and input
     /// that names a card which is not the open, unanswered one. Keys, and
     /// text while no write-in card is open, are terminal keystrokes and are
-    /// not gated.
-    pub fn on_input(&mut self, input: Input, now: u64) -> Result<Vec<Out>, Rejected> {
+    /// not gated. Free text (no card open) gets a ticket: it is typed only
+    /// into agy's input box, after any panel closed (see the module docs).
+    pub fn on_input(&mut self, input: Input, now: u64) -> Result<Accepted, Rejected> {
         let write_in_open = self
             .parsed
             .as_ref()
@@ -551,11 +657,15 @@ impl Engine {
         }
         let gated = input.card_id().map(str::to_string);
         let mode = self.emu.key_mode();
+        let mut ticket = None;
         match input {
             Input::Key { key } => self.actions.push_back(Action::Write(encode(key, mode))),
             Input::Option { index, .. } => {
                 let Some(parsed) = self.parsed.clone() else {
-                    return Ok(Vec::new());
+                    return Ok(Accepted {
+                        out: Vec::new(),
+                        ticket: None,
+                    });
                 };
                 // Choosing the write-in option only opens agy's text box; the
                 // text that follows is the answer.
@@ -574,7 +684,10 @@ impl Engine {
                     let positions: Vec<u32> = parsed.options.iter().map(|o| o.index).collect();
                     let Some(target) = positions.iter().position(|&i| i == index) else {
                         self.answered = None;
-                        return Ok(Vec::new());
+                        return Ok(Accepted {
+                            out: Vec::new(),
+                            ticket: None,
+                        });
                     };
                     let current = parsed
                         .options
@@ -599,11 +712,19 @@ impl Engine {
                     // the card's shortcut keys (a digit approves), so open the
                     // write-in box first, or refuse.
                     let Some(opt) = c.options.iter().find(|o| o.write_in) else {
-                        return Ok(Vec::new());
+                        return Ok(Accepted {
+                            out: Vec::new(),
+                            ticket: None,
+                        });
                     };
                     self.actions
                         .push_back(Action::Write(opt.index.to_string().into_bytes()));
                     self.actions.push_back(Action::WaitAnswerOpen(None));
+                } else if self.parsed.is_none() {
+                    // Free text for agy's input box, which a panel may hide.
+                    self.next_ticket += 1;
+                    ticket = Some(self.next_ticket);
+                    self.actions.push_back(Action::ClosePanel(self.next_ticket));
                 }
                 self.actions.push_back(Action::Write(encode_text(
                     &text,
@@ -617,11 +738,37 @@ impl Engine {
                         self.answered = Some((id, now));
                     }
                 }
+                if let Some(t) = ticket {
+                    self.actions.push_back(Action::Settle(t));
+                }
             }
         }
         let mut out = Vec::new();
         self.run_actions(now, &mut out);
-        Ok(out)
+        Ok(Accepted { out, ticket })
+    }
+
+    /// Whether the last look at the screen still describes it: nothing came
+    /// since, and it came after the keys the engine wrote last (or agy drew
+    /// nothing for those for `LOOK_AFTER_WRITE_MS`).
+    fn fresh_look(&self, now: u64) -> bool {
+        !self.dirty
+            && self.last_write_at.is_none_or(|w| {
+                self.last_classified_at > w || now.saturating_sub(w) >= LOOK_AFTER_WRITE_MS
+            })
+    }
+
+    /// Drop every queued action. Inputs still waiting to be typed fail with
+    /// `error`.
+    fn drop_actions(&mut self, error: Rejected, out: &mut Vec<Out>) {
+        for a in self.actions.drain(..) {
+            if let Action::Settle(ticket) = a {
+                out.push(Out::Settled {
+                    ticket,
+                    error: Some(error),
+                });
+            }
+        }
     }
 
     fn run_actions(&mut self, now: u64, out: &mut Vec<Out>) {
@@ -632,10 +779,18 @@ impl Engine {
             match action {
                 Action::Write(bytes) => {
                     out.push(Out::Pty(bytes));
-                    self.last_write_at = now;
+                    self.last_write_at = Some(now);
                     self.actions_ready_at = now + KEY_GAP_MS;
+                    // An input's last key: its outcome goes with it.
+                    while let Some(&Action::Settle(ticket)) = self.actions.front() {
+                        self.actions.pop_front();
+                        out.push(Out::Settled {
+                            ticket,
+                            error: None,
+                        });
+                    }
                 }
-                Action::Pause(ms) => self.actions_ready_at = self.last_write_at + ms,
+                Action::Pause(ms) => self.actions_ready_at = self.last_write_at.unwrap_or(0) + ms,
                 Action::WaitAnswerOpen(deadline) => {
                     if self.parsed.as_ref().is_some_and(|c| c.answer_open) {
                         continue;
@@ -645,7 +800,7 @@ impl Engine {
                         // Never type free text into a card that did not open
                         // its text box: it could press option digits. The
                         // answer was dropped, so the card is open again.
-                        self.actions.clear();
+                        self.drop_actions(Rejected::CardStale, out);
                         self.answered = None;
                         break;
                     }
@@ -653,6 +808,59 @@ impl Engine {
                         .push_front(Action::WaitAnswerOpen(Some(deadline)));
                     break;
                 }
+                Action::ClosePanel(ticket) => {
+                    if !self.fresh_look(now) {
+                        self.actions.push_front(Action::ClosePanel(ticket));
+                        break;
+                    }
+                    if self.look.panel {
+                        out.push(Out::Pty(encode(Key::Esc, self.emu.key_mode())));
+                        self.last_write_at = Some(now);
+                        self.actions_ready_at = now + KEY_GAP_MS;
+                        self.actions
+                            .push_front(Action::WaitPanelClosed(ticket, None));
+                    } else if self.look.state == SessionState::Card {
+                        // A card opened before the text's turn came: a digit
+                        // in it would answer the card.
+                        self.drop_actions(Rejected::CardRequired, out);
+                        break;
+                    }
+                }
+                Action::WaitPanelClosed(ticket, deadline) => {
+                    let deadline = deadline.unwrap_or(now + PANEL_CLOSE_TIMEOUT_MS);
+                    // A look at the screen since the Esc.
+                    let looked = self
+                        .last_write_at
+                        .is_none_or(|w| self.last_classified_at > w);
+                    if self.fresh_look(now) && looked {
+                        match (self.look.panel, self.look.state) {
+                            (
+                                false,
+                                SessionState::Idle
+                                | SessionState::Interrupted
+                                | SessionState::Working,
+                            ) => continue,
+                            (false, SessionState::Card) => {
+                                self.drop_actions(Rejected::CardRequired, out);
+                                break;
+                            }
+                            _ => {}
+                        }
+                    }
+                    if now >= deadline {
+                        // Never type into a panel: it drops the text, or reads
+                        // it as its own keys.
+                        self.drop_actions(Rejected::PanelOpen, out);
+                        break;
+                    }
+                    self.actions
+                        .push_front(Action::WaitPanelClosed(ticket, Some(deadline)));
+                    break;
+                }
+                Action::Settle(ticket) => out.push(Out::Settled {
+                    ticket,
+                    error: None,
+                }),
             }
         }
     }
@@ -905,12 +1113,12 @@ mod tests {
     fn keys_follow_kitty_mode() {
         let mut e = Engine::new("s", 40, 40, false);
         assert_eq!(
-            e.on_input(Input::Key { key: Key::Esc }, 0),
+            e.on_input(Input::Key { key: Key::Esc }, 0).map(|a| a.out),
             Ok(vec![Out::Pty(b"\x1b".to_vec())])
         );
         e.on_output(b"\x1b[>5u", 10);
         assert_eq!(
-            e.on_input(Input::Key { key: Key::Esc }, 100),
+            e.on_input(Input::Key { key: Key::Esc }, 100).map(|a| a.out),
             Ok(vec![Out::Pty(b"\x1b[27u".to_vec())])
         );
     }
@@ -926,14 +1134,30 @@ mod tests {
             },
             0,
         );
-        assert_eq!(out, Ok(vec![Out::Pty(b"hi".to_vec())]));
+        assert_eq!(
+            out,
+            Ok(Accepted {
+                out: vec![Out::Pty(b"hi".to_vec())],
+                ticket: Some(1)
+            })
+        );
         assert!(e.on_tick(50).iter().all(|o| !matches!(o, Out::Pty(_))));
+        // Enter, then the outcome: typed.
         let later: Vec<Out> = e
             .on_tick(100)
             .into_iter()
-            .filter(|o| matches!(o, Out::Pty(_)))
+            .filter(|o| !matches!(o, Out::Msg(_)))
             .collect();
-        assert_eq!(later, vec![Out::Pty(b"\r".to_vec())]);
+        assert_eq!(
+            later,
+            vec![
+                Out::Pty(b"\r".to_vec()),
+                Out::Settled {
+                    ticket: 1,
+                    error: None
+                }
+            ]
+        );
         assert!(!e.has_pending_input());
     }
 
@@ -978,7 +1202,7 @@ mod tests {
         let mut e = Engine::new("s", 40, 40, false);
         let id = open_card(&mut e);
         let first = e.on_input(answer(&id, 2), 600).unwrap();
-        assert_eq!(pty(&first), b"2");
+        assert_eq!((pty(&first.out), first.ticket), (b"2".to_vec(), None));
         // A second phone, before agy has redrawn: refused, nothing typed.
         assert_eq!(e.on_input(answer(&id, 2), 620), Err(Rejected::CardStale));
         assert_eq!(e.on_input(answer(&id, 1), 650), Err(Rejected::CardStale));
@@ -1009,7 +1233,7 @@ mod tests {
             card_id,
         };
         assert_eq!(e.on_input(text(Some(id)), 1200), Err(Rejected::CardStale));
-        assert_eq!(pty(&e.on_input(text(None), 1300).unwrap()), b"hi");
+        assert_eq!(pty(&e.on_input(text(None), 1300).unwrap().out), b"hi");
     }
 
     #[test]
@@ -1021,7 +1245,10 @@ mod tests {
         run(&mut e, 600, 600 + ANSWER_HOLD_MS);
         assert_eq!(e.card().map(|c| c.id.clone()), Some(id.clone()));
         assert_eq!(
-            pty(&e.on_input(answer(&id, 1), 700 + ANSWER_HOLD_MS).unwrap()),
+            pty(&e
+                .on_input(answer(&id, 1), 700 + ANSWER_HOLD_MS)
+                .unwrap()
+                .out),
             b"1"
         );
     }
@@ -1046,7 +1273,7 @@ mod tests {
         );
         assert!(!e.has_pending_input(), "nothing typed");
         // The real answer still works afterwards.
-        assert_eq!(pty(&e.on_input(answer(&id, 2), 610).unwrap()), b"2");
+        assert_eq!(pty(&e.on_input(answer(&id, 2), 610).unwrap().out), b"2");
     }
 
     #[test]
@@ -1066,6 +1293,220 @@ mod tests {
         assert_eq!(e.on_input(text(None), 600), Err(Rejected::CardRequired));
         assert!(!e.has_pending_input(), "nothing typed");
         // With its card id it opens the write-in box (that option's digit) first.
-        assert_eq!(pty(&e.on_input(text(Some(card.id)), 700).unwrap()), b"2");
+        assert_eq!(
+            pty(&e.on_input(text(Some(card.id)), 700).unwrap().out),
+            b"2"
+        );
+    }
+
+    /// A quota panel like `/usage` under the empty input box, 40 columns,
+    /// hand-made: `bar` is the bar row, `lines` the scroll position.
+    fn panel_frame(bar: &str, lines: &str) -> Vec<u8> {
+        let rule = "─".repeat(40);
+        let status = format!("{}auto · Model · high", " ".repeat(21));
+        format!(
+            "\x1b[H\x1b[2J\x1b[3;1H{rule}\x1b[4;1H>\x1b[5;1H{rule}\x1b[6;1H└ Models & Quota\x1b[8;1H  Account: user1@example.com\x1b[10;1H  Weekly Limit Remaining\x1b[11;1H{bar}\x1b[37;1H  {lines}\x1b[39;1H  ↑/↓ Scroll · pgup/pgdown Page · esc Close\x1b[40;1H{status}"
+        )
+        .into_bytes()
+    }
+
+    fn usage(e: &mut Engine, at: u64) -> Vec<Out> {
+        let mut out = e.on_output(
+            &panel_frame("    [███░░░░░░░] 30.00%", "(1–5 of 9 lines)"),
+            at,
+        );
+        out.extend(run(e, at, at + 300));
+        out
+    }
+
+    fn panels(out: &[Out]) -> Vec<Option<Panel>> {
+        msgs(out)
+            .into_iter()
+            .filter_map(|m| match m {
+                LocalMsg::Panel { panel, .. } => Some(panel.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn settled(out: &[Out]) -> Vec<(u64, Option<Rejected>)> {
+        out.iter()
+            .filter_map(|o| match o {
+                Out::Settled { ticket, error } => Some((*ticket, *error)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn free_text(text: &str) -> Input {
+        Input::Text {
+            text: text.into(),
+            submit: true,
+            card_id: None,
+        }
+    }
+
+    #[test]
+    fn a_panel_goes_out_while_it_is_open() {
+        let mut e = Engine::new("s", 40, 40, false);
+        let mut out = e.on_output(&idle_frame(""), 0);
+        out.extend(run(&mut e, 0, 300));
+        out.extend(usage(&mut e, 400));
+        // The state first, so a phone shows "unknown" with the panel.
+        assert_eq!(kinds(&out), ["state:idle", "state:unknown", "panel"]);
+        let p = panels(&out);
+        assert_eq!(p.len(), 1, "{p:?}");
+        let panel = p[0].clone().expect("open");
+        assert_eq!(panel.title, "Models & Quota");
+        assert_eq!(panel.rows[0], "  Account: user1@example.com");
+        assert_eq!(
+            panel.scroll.map(|s| (s.first, s.last, s.total)),
+            Some((1, 5, 9))
+        );
+        assert_eq!(e.panel(), Some(&panel));
+        assert_eq!(e.state(), SessionState::Unknown);
+        // Scrolled: the change goes out at once, the state stays.
+        let mut out = e.on_output(&panel_frame("    Refreshes in 2d", "(5–9 of 9 lines)"), 800);
+        out.extend(run(&mut e, 800, 900));
+        let p = panels(&out);
+        assert_eq!(p.len(), 1);
+        assert_eq!(p[0].as_ref().unwrap().scroll.unwrap().first, 5);
+        assert!(
+            kinds(&out).iter().all(|k| k == "panel"),
+            "{:?}",
+            kinds(&out)
+        );
+        // Closed: null, and idle again.
+        let mut out = e.on_output(&idle_frame(""), 1000);
+        out.extend(run(&mut e, 1000, 1300));
+        assert_eq!(panels(&out), [None]);
+        assert!(kinds(&out).contains(&"state:idle".to_string()));
+        assert_eq!(
+            e.panel_msg(),
+            LocalMsg::Panel {
+                session_id: "s".into(),
+                panel: None
+            }
+        );
+    }
+
+    #[test]
+    fn text_closes_a_panel_first_then_types() {
+        let mut e = Engine::new("s", 40, 40, false);
+        e.on_output(b"\x1b[>5u", 0); // agy's kitty flags: Esc is CSI 27 u
+        e.on_output(&idle_frame(""), 0);
+        run(&mut e, 0, 300);
+        usage(&mut e, 400);
+        assert!(e.panel().is_some());
+        let a = e.on_input(free_text("hello"), 1000).unwrap();
+        let ticket = a.ticket.expect("waits for the input box");
+        // Esc only: nothing lands in the panel.
+        assert_eq!(pty(&a.out), b"\x1b[27u");
+        assert!(settled(&a.out).is_empty());
+        let mut out = run(&mut e, 1000, 1100);
+        assert!(pty(&out).is_empty(), "nothing typed while the panel shows");
+        // agy closes it; the text goes into the box once that is drawn.
+        out.extend(e.on_output(&idle_frame(""), 1110));
+        out.extend(run(&mut e, 1110, 1500));
+        assert_eq!(pty(&out), b"hello\r");
+        assert_eq!(settled(&out), [(ticket, None)]);
+        assert!(!e.has_pending_input());
+    }
+
+    #[test]
+    fn text_is_dropped_when_the_panel_stays_open() {
+        let mut e = Engine::new("s", 40, 40, false);
+        e.on_output(&idle_frame(""), 0);
+        run(&mut e, 0, 300);
+        usage(&mut e, 400);
+        let a = e.on_input(free_text("hello"), 1000).unwrap();
+        assert_eq!(pty(&a.out), b"\x1b");
+        // A second message queued behind it fails with it.
+        let b = e.on_input(free_text("again"), 1010).unwrap();
+        assert!(b.out.is_empty());
+        // agy redraws the same panel and never closes it.
+        let mut out = e.on_output(
+            &panel_frame("    [███░░░░░░░] 30.00%", "(1–5 of 9 lines)"),
+            1050,
+        );
+        out.extend(run(&mut e, 1050, 1000 + PANEL_CLOSE_TIMEOUT_MS + 100));
+        assert!(pty(&out).is_empty(), "nothing typed: {:?}", pty(&out));
+        assert_eq!(
+            settled(&out),
+            [
+                (a.ticket.unwrap(), Some(Rejected::PanelOpen)),
+                (b.ticket.unwrap(), Some(Rejected::PanelOpen))
+            ]
+        );
+        assert_eq!(Rejected::PanelOpen.code(), "panel_open");
+        assert!(!e.has_pending_input());
+    }
+
+    #[test]
+    fn keys_go_straight_to_a_panel() {
+        let mut e = Engine::new("s", 40, 40, false);
+        e.on_output(&idle_frame(""), 0);
+        run(&mut e, 0, 300);
+        usage(&mut e, 400);
+        for (i, (key, bytes)) in [
+            (Key::Down, b"\x1b[B".to_vec()),
+            (Key::PageDown, b"\x1b[6~".to_vec()),
+            (Key::Esc, b"\x1b".to_vec()),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let at = 1000 + 200 * i as u64;
+            let a = e.on_input(Input::Key { key }, at).unwrap();
+            assert_eq!((pty(&a.out), a.ticket), (bytes, None));
+            run(&mut e, at, at + 100);
+        }
+    }
+
+    #[test]
+    fn text_after_a_command_that_opens_a_panel_waits_for_it() {
+        // "/usage", then a message right behind it: the second looks at the
+        // screen agy drew for the first one's Enter, sees the panel, and
+        // closes it first.
+        let mut e = Engine::new("s", 40, 40, false);
+        e.on_output(&idle_frame(""), 0);
+        run(&mut e, 0, 300);
+        let a = e.on_input(free_text("/usage "), 1000).unwrap();
+        assert_eq!(pty(&a.out), b"/usage ");
+        let b = e.on_input(free_text("hello"), 1010).unwrap();
+        let mut out = run(&mut e, 1010, 1080);
+        assert_eq!(pty(&out), b"\r", "the first one's Enter");
+        assert_eq!(settled(&out), [(a.ticket.unwrap(), None)]);
+        // agy opens the panel 20 ms later.
+        let mut out2 = e.on_output(
+            &panel_frame("    [███░░░░░░░] 30.00%", "(1–5 of 9 lines)"),
+            1100,
+        );
+        out2.extend(run(&mut e, 1100, 1300));
+        assert_eq!(pty(&out2), b"\x1b", "Esc, not the text");
+        out.clear();
+        out.extend(e.on_output(&idle_frame(""), 1310));
+        out.extend(run(&mut e, 1310, 1600));
+        assert_eq!(pty(&out), b"hello\r");
+        assert_eq!(settled(&out), [(b.ticket.unwrap(), None)]);
+    }
+
+    #[test]
+    fn text_that_finds_a_card_is_not_typed() {
+        // A card opened between the input and its turn: the text is not
+        // typed into it (a digit would answer it).
+        let mut e = Engine::new("s", 40, 40, false);
+        e.on_output(&working_frame(), 0);
+        run(&mut e, 0, 300);
+        e.on_output(&card_frame(), 400);
+        // Not settled yet: the text waits for a look at the new screen.
+        let a = e.on_input(free_text("2"), 410).unwrap();
+        assert!(a.out.is_empty());
+        let out = run(&mut e, 410, 800);
+        assert!(pty(&out).is_empty());
+        assert_eq!(
+            settled(&out),
+            [(a.ticket.unwrap(), Some(Rejected::CardRequired))]
+        );
     }
 }

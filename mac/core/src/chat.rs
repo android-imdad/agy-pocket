@@ -15,10 +15,11 @@
 //!   show the start of the conversation, a `gap` message goes in instead of
 //!   a guess; a screen that shows a fresh conversation that does not match
 //!   (`/clear`) gets a `divider`;
-//! - while the `/` dropdown is open, the screen is not read: it pushes the
-//!   input box up and can leave only a few rows of the transcript, cut
-//!   anywhere. It adds nothing to the transcript, so the chat carries on
-//!   once it closes.
+//! - while a panel holds the keyboard (`/usage`, `/model`, see
+//!   [`crate::panel`]) or the `/` dropdown is open, the screen is not read:
+//!   both push the input box up and can leave only a few rows of the
+//!   transcript, cut anywhere. Neither adds to the transcript, so the chat
+//!   carries on once they close.
 //!
 //! Blocks are compared by their words, not by screen rows, so a resize that
 //! wraps the same text differently changes nothing.
@@ -55,6 +56,7 @@ use unicode_width::UnicodeWidthChar;
 use crate::card::{is_blank, is_card_hint, is_rule, parse_trust};
 use crate::classify::{input_box, is_spinner};
 use crate::palette;
+use crate::panel::parse_panel;
 use crate::protocol::{ChatBody, ChatMessage, LocalMsg, Run, ToolStatus};
 
 /// Most messages kept per session.
@@ -228,9 +230,9 @@ fn rows_from(lines: &[Vec<Run>], colors: &Colors) -> Vec<Row> {
 
 /// Where the transcript ends: above the input box, or above an open card,
 /// and whether it was a card. `None` for screens without agy's main UI
-/// (splash, trust dialog, exit), and while the `/` dropdown is open.
+/// (splash, trust dialog, exit), and while a panel holds the keyboard.
 fn region_end(rows: &[Row], texts: &[String], cols: usize) -> Option<(usize, bool)> {
-    if parse_trust(texts).is_some() {
+    if parse_trust(texts).is_some() || parse_panel(texts, cols).is_some() {
         return None;
     }
     let input = input_box(texts, cols);
@@ -2148,6 +2150,96 @@ mod tests {
         let mut e = Emulator::new(cols as u16, 40, false);
         e.feed(s.as_bytes());
         e.screen_lines()
+    }
+
+    /// `above` (the transcript's last rows), the empty input box pushed to
+    /// the top, then a panel down to the last row: a quota panel like
+    /// `/usage`, or (`picker`) a list like the `/model` picker.
+    fn panel_screen(above: &[&str], picker: bool) -> Vec<String> {
+        let rule = format!("{G}{}{N}", "─".repeat(120));
+        let status = format!("{}{G}auto · Model · high", " ".repeat(100));
+        let mut v: Vec<String> = above.iter().map(|s| s.to_string()).collect();
+        v.extend([rule.clone(), "\x1b[94m>".into(), rule]);
+        let (body, foot): (&[&str], &[&str]) = if picker {
+            (
+                &[
+                    "\x1b[1mSwitch Model",
+                    "",
+                    "> Model One  (current)",
+                    "  Model Two",
+                ],
+                &["Keyboard: ↑/↓ Navigate  enter Select  esc Go Back", ""],
+            )
+        } else {
+            (
+                &[
+                    "\x1b[1m└ Models & Quota",
+                    "",
+                    "  Account: user1@example.com",
+                    "",
+                    "  Weekly Limit Remaining",
+                    "    [██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 12.00%",
+                ],
+                &[
+                    "  (1–20 of 30 lines)",
+                    "  ↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close",
+                ],
+            )
+        };
+        v.extend(body.iter().map(|s| s.to_string()));
+        while v.len() < 39 - foot.len() {
+            v.push(String::new());
+        }
+        v.extend(foot.iter().map(|s| s.to_string()));
+        v.push(status);
+        v
+    }
+
+    #[test]
+    fn a_panel_over_the_transcript_changes_nothing() {
+        let mut log = ChatLog::new();
+        let mut body = prompt("list it", 120);
+        body.extend(rows(&[
+            "\x1b[32m●\x1b[0m Bash(ls)",
+            "  a.txt",
+            "  b.txt",
+            "",
+            "  Two files.",
+            "",
+            "    code row",
+        ]));
+        look(&mut log, 120, with_header(body.clone()));
+        let before = log.messages();
+        assert_eq!(
+            texts(&log),
+            [
+                "user: list it",
+                "tool: Bash(ls) Done [\"a.txt\", \"b.txt\"]",
+                "agent: Two files.\n\n```\ncode row\n```"
+            ]
+        );
+        // A tall panel leaves a row or two of the transcript above the box,
+        // cut anywhere (here a tool's output row, which lines up with
+        // nothing), settled frame after settled frame: no gap, no divider,
+        // no new message.
+        for picker in [false, true] {
+            for above in [&["  b.txt", ""][..], &["    code row", ""], &["", ""], &[]] {
+                let screen = raw_screen(120, &panel_screen(above, picker));
+                let ops = log.observe(&screen, 120, true);
+                assert!(ops.is_empty(), "{above:?}: {ops:?}");
+            }
+        }
+        // It closes: the transcript is back, the chat carries on.
+        look(&mut log, 120, with_header(body.clone()));
+        assert_eq!(log.messages(), before);
+        body.extend(prompt("next", 120));
+        body.push("  Sure.".into());
+        let ops = look(&mut log, 120, with_header(body));
+        assert!(
+            matches!(&ops[..], [ChatOp::Append(m)] if m.len() == 2),
+            "{ops:?}"
+        );
+        assert_eq!(texts(&log)[3..], ["user: next", "agent: Sure."]);
     }
 
     /// agy 1.5.20 draws the logo beside the title, account, model and

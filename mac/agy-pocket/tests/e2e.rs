@@ -753,7 +753,7 @@ async fn the_chat_view_reaches_the_phones_that_ask_for_it() {
     let (mut chatty, ..) = pair(&h).await;
     let (mut plain, ..) = pair(&h).await;
     let welcome = chatty.seen.iter().find(|m| m["type"] == "welcome").unwrap();
-    assert_eq!(welcome["features"], json!(["chat"]));
+    assert_eq!(welcome["features"], json!(["chat", "panel"]));
     let log = tmp.path().join("prompt");
     let agy = fake_agy(tmp.path());
     let mut child = wrapper(
@@ -841,6 +841,101 @@ async fn the_chat_view_reaches_the_phones_that_ask_for_it() {
     // The chat went with the session.
     chatty.send(subscribe_chat(&sid)).await;
     assert_eq!(chatty.recv_type("error").await["code"], "unknown_session");
+}
+
+fn text(sid: &str, text: &str) -> Value {
+    json!({"type":"input","session_id":sid,"input":{"kind":"text","text":text,"submit":true}})
+}
+
+/// The next `panel` message for the session.
+async fn next_panel(phone: &mut Phone, sid: &str) -> Value {
+    let m = phone.recv_type("panel").await;
+    assert_eq!(m["session_id"], sid);
+    m["panel"].clone()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_panel_reaches_the_phone_and_text_closes_it_first() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = start(tmp.path(), 600_000).await;
+    let (mut phone, ..) = pair(&h).await;
+    let log = tmp.path().join("typed");
+    let agy = fake_agy(tmp.path());
+    let mut child = wrapper(
+        h.socket_path(),
+        &agy,
+        tmp.path(),
+        &["--panel".as_ref(), log.as_os_str()],
+    );
+    let sid = phone.recv_type("session_started").await["session"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    // Subscribing says that no panel is open.
+    phone.send(subscribe_chat(&sid)).await;
+    assert_eq!(next_panel(&mut phone, &sid).await, Value::Null);
+
+    phone.send(text(&sid, "/usage ")).await;
+    let panel = next_panel(&mut phone, &sid).await;
+    assert_eq!(panel["title"], "Models & Quota");
+    assert_eq!(panel["rows"][0], "  Account: user1@example.com");
+    assert_eq!(panel["scroll"], json!({"first":1,"last":12,"total":20}));
+    assert_eq!(panel["hint"], "↑/↓ Scroll · pgup/pgdown Page · esc Close");
+    // Subscribing again (here without the chat) sends the open panel.
+    phone
+        .send(json!({"type":"subscribe","session_id":sid}))
+        .await;
+    assert_eq!(next_panel(&mut phone, &sid).await, panel);
+
+    // A message while it is open: Esc first, then the text in the box.
+    phone.send(text(&sid, "hello")).await;
+    assert_eq!(next_panel(&mut phone, &sid).await, Value::Null);
+    phone.recv_type("session_ended").await;
+    assert_eq!(child.wait().await.unwrap().code(), Some(3));
+    assert_eq!(
+        std::fs::read(&log).unwrap(),
+        b"/usage \r\n\x1b\nhello\r",
+        "nothing but Esc reached the panel"
+    );
+    assert!(
+        !phone.seen.iter().any(|m| m["type"] == "error"),
+        "{:?}",
+        phone.seen
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn text_for_a_panel_that_stays_open_is_not_typed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = start(tmp.path(), 600_000).await;
+    let (mut phone, ..) = pair(&h).await;
+    let log = tmp.path().join("typed");
+    let agy = fake_agy(tmp.path());
+    let mut child = wrapper(
+        h.socket_path(),
+        &agy,
+        tmp.path(),
+        &["--stuck-panel".as_ref(), log.as_os_str()],
+    );
+    let sid = phone.recv_type("session_started").await["session"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    phone.send(subscribe_chat(&sid)).await;
+    assert_eq!(next_panel(&mut phone, &sid).await, Value::Null);
+    phone.send(text(&sid, "/usage ")).await;
+    assert!(next_panel(&mut phone, &sid).await.is_object());
+    phone.send(text(&sid, "hello")).await;
+    let err = phone.recv_type("error").await;
+    assert_eq!(err["code"], "panel_open");
+    assert_eq!(err["session_id"], sid.as_str());
+    phone.recv_type("session_ended").await;
+    assert_eq!(child.wait().await.unwrap().code(), Some(3));
+    assert_eq!(
+        std::fs::read(&log).unwrap(),
+        b"/usage \r\n\x1b",
+        "Esc, and none of the text"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

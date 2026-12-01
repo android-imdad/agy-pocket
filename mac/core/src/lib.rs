@@ -11,6 +11,7 @@ pub mod ids;
 pub mod keys;
 pub mod pairing;
 pub mod palette;
+pub mod panel;
 pub mod protocol;
 pub mod ratelimit;
 pub mod shell;

@@ -154,7 +154,7 @@ loop) and offers to pair again. `version` stops reconnecting too.
   "addrs": ["192.168.1.20:47347", "100.101.102.103:47347"],
   "epoch": "e_Lw0q8Rk2",
   "last_seq": 57,
-  "features": ["chat"],
+  "features": ["chat", "panel"],
   "sessions": [
     {
       "id": "4f1c2b9a7e6d5c4b3a291807f6e5d4c3",
@@ -179,8 +179,15 @@ newest `seq` the daemon has assigned. `sessions` holds only sessions that are
 still running, each with its current `state` and open `card` (or `null`).
 `addrs` is the daemon's current address list ([Addresses](#addresses)); a
 daemon from before M2 leaves it out. `features` lists the optional parts of
-the protocol the daemon speaks: `chat` for the [chat view](#chat-view-mac-to-phone-not-queued).
-A daemon from before M4 leaves it out.
+the protocol the daemon speaks:
+
+| Feature | Meaning |
+| --- | --- |
+| `chat` | the [chat view](#chat-view-mac-to-phone-not-queued) |
+| `panel` | [panels](#panels-mac-to-phone-not-queued), and the `page-up` and `page-down` keys |
+
+A daemon from before M4 leaves `features` out, and one from before M5 lists
+`chat` only. A phone uses a feature only when the daemon lists it.
 
 ### Events (Mac to phone, queued)
 
@@ -232,7 +239,7 @@ it again without a "new session" alert.
 | `card` | a prompt card is open (see `card`) |
 | `interrupted` | idle after the user pressed Esc during a turn |
 | `exit_pending` | `press ctrl+c again to exit` |
-| `unknown` | none of the above (for example a slash-command menu) |
+| `unknown` | none of the above: for example the slash-command menu, or a [panel](#panels-mac-to-phone-not-queued) that holds the keyboard |
 
 **card**: a prompt card opened, or the open card changed (highlight moved,
 write-in box opened, text typed). A changed card keeps its `id`.
@@ -355,8 +362,9 @@ the chat view lists `chat` in `features` in its `welcome`. A daemon from
 before M4 ignores the field and sends screens only, so the phone keeps its
 screen mirror. A `subscribe` without `chat` gets no chat messages.
 
-On a `subscribe` with `chat`, the daemon sends the latest `screen`, then the
-whole chat as `chat_snapshot`, then each change as `chat_append` or
+On a `subscribe` with `chat`, the daemon sends the latest `screen`, the
+`panel` (from a daemon with [panels](#panels-mac-to-phone-not-queued)), then
+the whole chat as `chat_snapshot`, then each change as `chat_append` or
 `chat_update`. Like screens, chat messages have no `seq` and are never queued
 or replayed. After a reconnect, the phone subscribes again and gets a new
 snapshot. Another `subscribe` on the same connection also sends a new
@@ -459,6 +467,57 @@ carry at most 256 KiB of text each, so every chat message stays well under
 the 1 MiB frame limit. The phone may keep messages a later snapshot no
 longer has; that snapshot still replaces them.
 
+### Panels (Mac to phone, not queued)
+
+Some of agy's slash commands open a panel under the input box that takes
+every key until Esc closes it: `/usage` (a long text that scrolls), the
+`/model` picker, the `/artifact` review. While one is open, agy drops typed
+text or reads it as the panel's own keys (`y` and `n` decide in the
+review), so text from the phone would not reach agy's input box.
+
+The Mac recognises a panel by its last rows: a key hint row that names
+`esc` with a capitalised verb (`esc Close`, `esc Go Back`, `esc Done`), with
+nothing under it but agy's right-aligned status line. A prompt card, the
+`/` menu and the idle screen end in agy's own footer (`esc to cancel`,
+`? for shortcuts`) instead. While a panel is open the session's `state` is
+`unknown`.
+
+A daemon that has panels lists `panel` in `features`. It sends `panel` to
+every phone subscribed to the session, with or without the chat: when a
+panel opens, when what it shows changes (it scrolled, the highlight
+moved), and with `panel` null when it closes. On `subscribe` it sends the
+current one after the `screen`, or `panel` null when none is open. Like
+screens, panels have no `seq` and are never queued or replayed.
+
+```json
+{"type":"panel","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","panel":{"title":"Models & Quota","rows":["  Account: someone@example.com","","  Weekly Limit Remaining","    [██████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 20.00%","    Refreshes in 2d 4h"],"hint":"↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close","scroll":{"first":1,"last":27,"total":30}}}
+{"type":"panel","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","panel":null}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `title` | the panel's first row (`Models & Quota`, `Switch Model`, `Action required (1 left)`), without agy's `└ ` mark. Empty when that row is indented, so it is not a title |
+| `rows` | the rows under the title as agy drew them, as plain text: trailing spaces trimmed, blank rows kept between rows, at most the terminal's width. Bars are block characters (`█`, `░`) |
+| `hint` | agy's key hint row |
+| `scroll` | `first`, `last`, `total`: the panel shows lines `first` to `last` of `total` (agy's `(1–27 of 30 lines)` row, which is left out of `rows`). Left out when the panel does not scroll |
+
+The phone shows the panel and closes it with an Esc `key`. Keys go to the
+panel as typed: arrows move in it, and `page-up` and `page-down` scroll a
+panel whose hint says `pgup/pgdown`. A phone sends those two keys only to a
+daemon that lists `panel`.
+
+Free text (`text` with no card open) never goes into a panel. The wrapper
+waits for a fresh look at the screen first: when a panel holds the
+keyboard, it presses Esc and waits for agy's input box to come back, for at
+most 2 s, then types the text and Enter as usual. When the panel does not
+close in time, nothing is typed and the sender gets `error` with code
+`panel_open`. When a card opened before the text's turn came, nothing is
+typed either, and the sender gets `card_required`.
+
+```json
+{"type":"error","code":"panel_open","message":"an agy panel stayed open, so nothing was typed","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3"}
+```
+
 ### Input (phone to Mac)
 
 ```json
@@ -471,8 +530,8 @@ longer has; that snapshot still replaces them.
 | `input.kind` | Fields | What the wrapper types |
 | --- | --- | --- |
 | `option` | `index`, `card_id` (required) | the option's digit (agy confirms at once, no Enter). For a card without numbers (trust), or an index above 9, it moves the highlight with Up/Down and presses Enter. The deny path is the `No, ...` option's digit, never Esc. Both end the turn, but only the digit records a denial and gets agy's `ready for input` bell |
-| `text` | `text`, `submit`; `card_id` (required) when it answers a card's write-in box | If the open card has a write-in option, it first opens the write-in box (that option's digit) and waits for it. Then it types `text`, then Enter if `submit` is true. With no card open, the text goes into agy's input box. With a card open that has no write-in option, nothing is typed |
-| `key` | `key`: `enter`, `esc`, `up`, `down`, `left`, `right`, `tab`, `shift-tab`, `backspace`, `ctrl-c` | that key, encoded for agy's current keyboard mode (kitty `CSI u` forms for `esc` and `ctrl-c` when agy turned on kitty flag 1) |
+| `text` | `text`, `submit`; `card_id` (required) when it answers a card's write-in box | If the open card has a write-in option, it first opens the write-in box (that option's digit) and waits for it. Then it types `text`, then Enter if `submit` is true. With no card open, the text goes into agy's input box, after closing a [panel](#panels-mac-to-phone-not-queued) that holds the keyboard. With a card open that has no write-in option, nothing is typed |
+| `key` | `key`: `enter`, `esc`, `up`, `down`, `left`, `right`, `tab`, `shift-tab`, `backspace`, `ctrl-c`; `page-up`, `page-down` with the `panel` feature | that key, encoded for agy's current keyboard mode (kitty `CSI u` forms for `esc` and `ctrl-c` when agy turned on kitty flag 1; `CSI 5 ~` and `CSI 6 ~` for the page keys) |
 
 **Answers are tied to their card.** An `option`, and a `text` that answers a
 write-in box, must carry the `card_id` of the card they answer:
@@ -515,7 +574,7 @@ Input or `subscribe` for an unknown or ended session gets `error` with code
 `unknown_session` (it does not name the session). The connection stays open.
 After the `welcome`, only `revoked` and `unpaired` are followed by a close.
 Other errors (`unknown_session`, `card_required`, `card_stale`,
-`bad_request`) leave the connection open.
+`panel_open`, `bad_request`) leave the connection open.
 
 ### Forgetting a phone
 
@@ -567,10 +626,11 @@ The wrapper opens the socket and sends:
 ```
 
 Then it sends `state`, `card`, `card_resolved`, `finished`, `screen`,
-`chat_snapshot`, `chat_append`, `chat_update` and `session_ended` messages
-in the phone-link shapes above, without `seq` (the daemon assigns it). The
-wrapper builds the chat; it sends it whole (`chat_snapshot`) after every
-`wrapper_hello`, then the changes. The daemon keeps a copy for the snapshots
+`chat_snapshot`, `chat_append`, `chat_update`, `panel` and `session_ended`
+messages in the phone-link shapes above, without `seq` (the daemon assigns
+it). The wrapper builds the chat; it sends it whole (`chat_snapshot`) after
+every `wrapper_hello`, then the changes. It sends the current `panel` (null
+when none is open) after every `wrapper_hello` too. The daemon keeps a copy for the snapshots
 it sends to phones, and passes on only what changed it. The daemon sends phone input down with a request number:
 
 ```json
@@ -581,7 +641,9 @@ The wrapper answers every `input` that has a `req` with `input_result`.
 `error` is absent when the input was applied. It is `card_required` for a
 card answer without `card_id`, and `card_stale` when the input named a card
 that is not the open, unanswered one; in both cases nothing was typed. The
-daemon passes the error on to the phone that sent the input.
+daemon passes the error on to the phone that sent the input. Free text is
+answered once it was typed, which can take up to about 2 s while a panel
+closes, or with `panel_open` (or `card_required`) when it was not typed.
 
 ```json
 {"type":"input_result","req":7}

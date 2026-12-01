@@ -15,7 +15,7 @@ use agy_pocket_core::chat::ChatMirror;
 use agy_pocket_core::ids;
 use agy_pocket_core::pairing::{Device, DeviceStore, PairingTokens, TOKEN_TTL_MS};
 use agy_pocket_core::protocol::{
-    event_with_seq, Input, LocalMsg, PhoneMsg, ServerMsg, SessionInfo, SessionState,
+    event_with_seq, Input, LocalMsg, PhoneMsg, ServerMsg, SessionInfo, SessionState, FEATURES,
     PROTOCOL_VERSION,
 };
 use agy_pocket_core::ratelimit::RateLimiter;
@@ -38,8 +38,6 @@ pub const AUTH_TIMEOUT: Duration = Duration::from_secs(10);
 pub const MAX_MESSAGE: usize = 1 << 20;
 /// Inputs waiting for the wrapper's `input_result`; older ones are dropped.
 pub const PENDING_INPUT_LIMIT: usize = 256;
-/// Optional protocol parts this daemon speaks, listed in `welcome`.
-pub const FEATURES: &[&str] = &["chat"];
 
 pub fn now_ms() -> u64 {
     SystemTime::now()
@@ -90,6 +88,8 @@ struct Session {
     /// The chat as the wrapper last sent it, in memory only, for the
     /// snapshot a phone gets when it subscribes. Gone with the session.
     chat: ChatMirror,
+    /// The last `panel` message (open or closed), for subscribers.
+    panel: Option<String>,
     input: mpsc::UnboundedSender<String>,
     /// The wrapper connection that registered it. A wrapper that reconnects
     /// registers the same id again from a new connection.
@@ -135,12 +135,22 @@ fn error_json(code: &str, message: &str) -> String {
     serde_json::to_string(&ServerMsg::error(code, message)).expect("serialises")
 }
 
+/// The `panel` message for a session without an open panel.
+fn closed_panel_json(sid: &str) -> String {
+    serde_json::to_string(&LocalMsg::Panel {
+        session_id: sid.to_string(),
+        panel: None,
+    })
+    .expect("serialises")
+}
+
 /// The `error` for refused input (`card_stale`, `card_required`, or a code
 /// from the wrapper), naming the session and the card the input named.
 fn input_error_json(code: &str, session_id: &str, card_id: Option<String>) -> String {
     let message = match code {
         "card_stale" => "this card was already answered",
         "card_required" => "an answer must name its card (card_id)",
+        "panel_open" => "an agy panel stayed open, so nothing was typed",
         _ => "the Mac refused this input",
     };
     serde_json::to_string(&ServerMsg::Error {
@@ -252,6 +262,7 @@ impl Hub {
                 info: info.clone(),
                 screen: None,
                 chat: ChatMirror::default(),
+                panel: None,
                 input,
                 local,
             },
@@ -316,6 +327,18 @@ impl Hub {
         s.screen = Some(json);
     }
 
+    /// A `panel` message from the wrapper: keep it, and pass it on to every
+    /// phone subscribed to the session (with or without the chat).
+    fn panel(&mut self, sid: &str, json: String) {
+        let Some(s) = self.sessions.get_mut(sid) else {
+            return;
+        };
+        for c in self.conns.values().filter(|c| c.subs.contains_key(sid)) {
+            let _ = c.tx.send(WsOut::Text(json.clone()));
+        }
+        s.panel = Some(json);
+    }
+
     /// A chat message from the wrapper (`chat_snapshot`, `chat_append`,
     /// `chat_update`): keep it, and pass it on to the phones that asked for
     /// this session's chat.
@@ -337,18 +360,21 @@ impl Hub {
     }
 
     /// Subscribe a connection to a session's screen, and with `chat` to its
-    /// chat: the latest screen and the whole chat go out at once.
+    /// chat: the latest screen, the panel (null when none is open) and the
+    /// whole chat go out at once.
     fn subscribe(&mut self, conn_id: u64, sid: &str, chat: bool) -> bool {
         let Some(s) = self.sessions.get(sid) else {
             return false;
         };
         let screen = s.screen.clone();
+        let panel = s.panel.clone().unwrap_or_else(|| closed_panel_json(sid));
         let snapshot = chat.then(|| s.chat.snapshot(sid));
         if let Some(c) = self.conns.get_mut(&conn_id) {
             c.subs.insert(sid.to_string(), chat);
             if let Some(json) = screen {
                 let _ = c.tx.send(WsOut::Text(json));
             }
+            let _ = c.tx.send(WsOut::Text(panel));
             for part in snapshot.into_iter().flatten() {
                 let json = serde_json::to_string(&part).expect("serialises");
                 let _ = c.tx.send(WsOut::Text(json));
@@ -911,6 +937,9 @@ async fn serve_local(stream: UnixStream, h: Handle) {
                 match serde_json::from_str::<LocalMsg>(&line) {
                     Ok(LocalMsg::Screen { session_id, .. }) if session_id == sid => {
                         h.hub().screen(&sid, line)
+                    }
+                    Ok(LocalMsg::Panel { session_id, .. }) if session_id == sid => {
+                        h.hub().panel(&sid, line)
                     }
                     Ok(m) if m.chat_session() == Some(sid.as_str()) => h.hub().chat(&sid, &m),
                     Ok(m @ LocalMsg::SessionEnded { .. }) => {

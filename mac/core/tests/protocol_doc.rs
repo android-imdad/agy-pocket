@@ -146,6 +146,7 @@ fn every_example_matches_the_rust_types() {
         "chat_snapshot",
         "chat_append",
         "chat_update",
+        "panel",
     ] {
         assert!(types.contains(ty), "PROTOCOL.md has no example for {ty}");
     }
@@ -157,16 +158,25 @@ fn every_example_matches_the_rust_types() {
     }
 }
 
-/// The subscribe and welcome examples show the chat opt-in and feature.
+/// The subscribe and welcome examples show the chat opt-in and the
+/// features; the panel examples show one open and one closed.
 #[test]
 fn the_chat_view_is_documented_where_phones_look() {
     let examples = examples();
     assert!(examples
         .iter()
         .any(|e| e["type"] == "subscribe" && e["chat"] == true));
-    assert!(examples
+    let welcome = examples
         .iter()
-        .any(|e| e["type"] == "welcome" && e["features"] == serde_json::json!(["chat"])));
+        .find(|e| e["type"] == "welcome")
+        .expect("a welcome");
+    assert_eq!(
+        welcome["features"],
+        serde_json::json!(agy_pocket_core::protocol::FEATURES)
+    );
+    let panels: Vec<&Value> = examples.iter().filter(|e| e["type"] == "panel").collect();
+    assert!(panels.iter().any(|p| p["panel"]["scroll"].is_object()));
+    assert!(panels.iter().any(|p| p["panel"].is_null()));
     // A plain subscribe still parses, without the chat.
     let m: PhoneMsg = serde_json::from_str(r#"{"type":"subscribe","session_id":"s"}"#).unwrap();
     assert_eq!(
