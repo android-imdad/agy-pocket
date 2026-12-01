@@ -49,6 +49,26 @@ pub fn encode(key: Key, mode: KeyMode) -> Vec<u8> {
     }
 }
 
+/// Bytes for a panel's action key (see [`crate::panel::parse_actions`]):
+/// a letter as itself, `shift+` and a letter as the capital letter, `enter`
+/// as Enter. `None` for anything else. Under kitty flags 1 and 4, which agy
+/// pushes (5), a printable key with no modifier other than Shift still sends
+/// its text; only flag 8 (every key as an escape code) would change that, and
+/// agy does not set it. agy took a plain `n` in the review this way.
+pub fn encode_panel_key(id: &str, mode: KeyMode) -> Option<Vec<u8>> {
+    let letter = |k: &str| {
+        (k.len() == 1 && k.bytes().all(|b| b.is_ascii_lowercase())).then(|| k.as_bytes()[0])
+    };
+    if id == "enter" {
+        return Some(encode(Key::Enter, mode));
+    }
+    if let Some(b) = letter(id) {
+        return Some(vec![b]);
+    }
+    let b = letter(id.strip_prefix("shift+")?)?;
+    Some(vec![b.to_ascii_uppercase()])
+}
+
 /// Text as typed into agy. Text with a newline is sent as a bracketed paste
 /// when agy has bracketed paste on, so the newline does not submit early.
 pub fn encode_text(text: &str, bracketed_paste: bool) -> Vec<u8> {
@@ -116,6 +136,28 @@ mod tests {
         };
         assert_eq!(encode(Key::Up, m), b"\x1bOA");
         assert_eq!(encode(Key::Left, m), b"\x1bOD");
+    }
+
+    #[test]
+    fn panel_keys_are_their_letters() {
+        for mode in [
+            KeyMode::default(),
+            KeyMode {
+                kitty_flags: 5,
+                app_cursor: true,
+            },
+        ] {
+            assert_eq!(encode_panel_key("y", mode).unwrap(), b"y");
+            assert_eq!(encode_panel_key("n", mode).unwrap(), b"n");
+            assert_eq!(encode_panel_key("p", mode).unwrap(), b"p");
+            assert_eq!(encode_panel_key("shift+a", mode).unwrap(), b"A");
+            assert_eq!(encode_panel_key("enter", mode).unwrap(), b"\r");
+        }
+        for id in [
+            "", "ctrl+g", "esc", "tab", "Y", "yy", "shift+", "shift+1", "1", "é",
+        ] {
+            assert_eq!(encode_panel_key(id, KeyMode::default()), None, "{id}");
+        }
     }
 
     #[test]

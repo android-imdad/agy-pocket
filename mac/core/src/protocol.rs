@@ -109,6 +109,14 @@ pub enum Input {
     Key {
         key: Key,
     },
+    /// Press one of the open panel's keys (`action` is one of its
+    /// `actions`). Applied only while that panel (`panel_id`) is still the
+    /// one on screen. Phones send it only to a daemon with the `panel`
+    /// feature.
+    PanelAction {
+        action: String,
+        panel_id: String,
+    },
 }
 
 impl Input {
@@ -125,7 +133,7 @@ impl Input {
     pub fn card_id(&self) -> Option<&str> {
         match self {
             Input::Option { card_id, .. } | Input::Text { card_id, .. } => card_id.as_deref(),
-            Input::Key { .. } => None,
+            Input::Key { .. } | Input::PanelAction { .. } => None,
         }
     }
 }
@@ -206,6 +214,11 @@ pub enum ChatBody {
 /// `/model` picker or the `/artifact` review. Its rows as plain text.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Panel {
+    /// Names this panel in a `panel_action`. It changes when agy's key hint
+    /// row changes (another panel, or other keys), and stays while the
+    /// panel only scrolls or moves its highlight.
+    #[serde(default)]
+    pub id: String,
     /// The panel's first row (`Models & Quota`, `Switch Model`), without
     /// agy's `└ ` mark. Empty when the first row is not a title.
     pub title: String,
@@ -217,6 +230,22 @@ pub struct Panel {
     /// The panel shows part of a longer text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scroll: Option<PanelScroll>,
+    /// The panel's own keys from its hint row, in agy's order (`y`
+    /// Approve, `n` Reject). A phone sends one as a `panel_action`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<PanelAction>,
+    /// What Esc does in this panel, as the hint row says it (`Close`,
+    /// `Done`, `Go Back`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub close_label: Option<String>,
+}
+
+/// One of a panel's keys: `id` is agy's name for the key (`y`, `shift+a`,
+/// `enter`), `label` what the hint row says it does.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct PanelAction {
+    pub id: String,
+    pub label: String,
 }
 
 /// `(1–27 of 30 lines)`: lines 1 to 27 of 30 are on screen.
@@ -546,6 +575,13 @@ mod tests {
             (
                 r#"{"kind":"key","key":"ctrl-c"}"#,
                 Input::Key { key: Key::CtrlC },
+            ),
+            (
+                r#"{"kind":"panel_action","action":"shift+a","panel_id":"p2"}"#,
+                Input::PanelAction {
+                    action: "shift+a".into(),
+                    panel_id: "p2".into(),
+                },
             ),
         ] {
             let got: Input = serde_json::from_str(json).unwrap();

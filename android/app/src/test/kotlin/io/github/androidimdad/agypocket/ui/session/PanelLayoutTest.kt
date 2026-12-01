@@ -1,5 +1,8 @@
 package io.github.androidimdad.agypocket.ui.session
 
+import io.github.androidimdad.agypocket.protocol.Input
+import io.github.androidimdad.agypocket.protocol.Panel
+import io.github.androidimdad.agypocket.protocol.PanelAction
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -47,5 +50,46 @@ class PanelLayoutTest {
         val fitted = PanelLayout.fitBar(bar, 45f, blockWidth = 1.25f)
         assertEquals("    [" + "█".repeat(5) + "░".repeat(20) + "] 20.00%", fitted)
         assertEquals(bar, PanelLayout.fitBar(bar, 76f, blockWidth = 1.25f))
+    }
+
+    private val review = Panel(
+        id = "p2",
+        title = "Action required (1 left)",
+        hint = "Keyboard: ↑/↓ Navigate  y/n Approve/reject  shift+a Approve all  p Preview  ctrl+g open in editor  esc Done",
+        actions = listOf(
+            PanelAction("y", "Approve"),
+            PanelAction("n", "Reject"),
+            PanelAction("shift+a", "Approve all"),
+            PanelAction("p", "Preview"),
+        ),
+        closeLabel = "Done",
+    )
+
+    @Test
+    fun eachActionIsAButtonThatNamesItAndItsPanel() {
+        assertEquals(
+            listOf(
+                "Approve" to Input.PanelAction("y", "p2"),
+                "Reject" to Input.PanelAction("n", "p2"),
+                "Approve all" to Input.PanelAction("shift+a", "p2"),
+                "Preview" to Input.PanelAction("p", "p2"),
+            ),
+            PanelLayout.actionInputs(review),
+        )
+        // A panel without actions has none; one without a label shows its key.
+        assertEquals(emptyList<Pair<String, Input>>(), PanelLayout.actionInputs(Panel(id = "p1")))
+        assertEquals(
+            listOf("enter" to Input.PanelAction("enter", "p3")),
+            PanelLayout.actionInputs(Panel(id = "p3", actions = listOf(PanelAction("enter")))),
+        )
+    }
+
+    @Test
+    fun closeTakesAgysNameForEsc() {
+        assertEquals("Done", PanelLayout.closeLabel(review, "Close"))
+        assertEquals("Go Back", PanelLayout.closeLabel(Panel(closeLabel = "Go Back"), "Close"))
+        // An older Mac sends no label.
+        assertEquals("Close", PanelLayout.closeLabel(Panel(), "Close"))
+        assertEquals("Close", PanelLayout.closeLabel(Panel(closeLabel = " "), "Close"))
     }
 }

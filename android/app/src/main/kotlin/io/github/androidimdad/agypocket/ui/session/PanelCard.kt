@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.androidimdad.agypocket.R
+import io.github.androidimdad.agypocket.protocol.Input
 import io.github.androidimdad.agypocket.protocol.Panel
 
 private val CardShape = RoundedCornerShape(16.dp)
@@ -54,6 +57,10 @@ private val RowStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 1
  * while the hint and the buttons stay in view. A panel that scrolls on the Mac gets Page up
  * and Page down, and says which lines it shows; the keys bar's arrows move it a line at a
  * time.
+ *
+ * The panel's own keys (the review's Approve and Reject) are buttons, in agy's order,
+ * wrapping onto more lines on a narrow phone, with Close last under agy's name for Esc
+ * ("Done", "Go Back"). A button sends the action's input ([PanelLayout.actionInputs]).
  */
 @Composable
 fun PanelCard(
@@ -62,9 +69,12 @@ fun PanelCard(
     onClose: () -> Unit,
     onPageUp: () -> Unit,
     onPageDown: () -> Unit,
+    onAction: (Input) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val closeLabel = PanelLayout.closeLabel(panel, stringResource(R.string.panel_close))
+    val actions = remember(panel) { PanelLayout.actionInputs(panel) }
     Surface(
         shape = CardShape,
         color = scheme.surfaceContainerLow,
@@ -119,32 +129,47 @@ fun PanelCard(
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                val scroll = panel.scroll
-                if (scroll != null) {
-                    Text(
-                        stringResource(R.string.panel_lines, scroll.first, scroll.last, scroll.total),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(onClick = onPageUp, enabled = enabled && scroll.first > 1) {
-                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.panel_page_up))
+            val scroll = panel.scroll
+            // Without actions, Close shares the row with the scroll controls.
+            if (scroll != null || actions.isEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (scroll != null) {
+                        Text(
+                            stringResource(R.string.panel_lines, scroll.first, scroll.last, scroll.total),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = onPageUp, enabled = enabled && scroll.first > 1) {
+                            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.panel_page_up))
+                        }
+                        IconButton(onClick = onPageDown, enabled = enabled && scroll.last < scroll.total) {
+                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.panel_page_down))
+                        }
+                    } else {
+                        Spacer(Modifier.weight(1f))
                     }
-                    IconButton(onClick = onPageDown, enabled = enabled && scroll.last < scroll.total) {
-                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.panel_page_down))
+                    if (actions.isEmpty()) {
+                        FilledTonalButton(onClick = onClose, enabled = enabled) { Text(closeLabel) }
                     }
-                } else {
-                    Spacer(Modifier.weight(1f))
                 }
-                FilledTonalButton(onClick = onClose, enabled = enabled) {
-                    Text(stringResource(R.string.panel_close))
+            }
+            if (actions.isNotEmpty()) {
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    actions.forEach { (label, input) ->
+                        OutlinedButton(onClick = { onAction(input) }, enabled = enabled) { Text(label) }
+                    }
+                    FilledTonalButton(onClick = onClose, enabled = enabled) { Text(closeLabel) }
                 }
             }
         }

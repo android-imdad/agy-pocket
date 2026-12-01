@@ -27,6 +27,12 @@ commands.
   ([PROTOCOL.md](https://github.com/android-imdad/agy-pocket/blob/main/protocol/PROTOCOL.md#panels-mac-to-phone-not-queued)).
   The session's state is `unknown` meanwhile. New `page-up` and `page-down`
   keys scroll a panel that pages.
+- The panel message also lists the panel's own keys from its key hint row
+  (`y` Approve, `n` Reject in the `/artifact` review) and agy's name for
+  Esc. A phone presses one with the new `panel_action` input. The Mac types
+  the key only while that panel is still on screen, and answers
+  `panel_stale` otherwise. Arrows, page keys, `ctrl+` keys and keys it
+  doesn't recognise are left out.
 - The `welcome` lists the 50 slash commands agy 1.5.20 ships with, for the
   phone's `/` list. It never includes your own skills or commands.
 - The chat no longer picks up agy's header, account e-mail included, when
@@ -41,6 +47,9 @@ commands.
   fit the phone with their numbers beside them. A panel that pages gets Page
   up and Page down. The top bar says "Panel open", and a note above the
   reply box says that Send closes the panel first.
+- The panel's own keys are buttons on the card, so a plan review can be
+  approved or rejected from the phone: Approve, Reject, Approve all and
+  Preview, then Done. The `/model` picker gets Select.
 - Typing `/` in the reply box lists agy's commands with their descriptions,
   narrowed as you type. A tap puts the command in the box, and Send runs it.
   The terminal view's text row has the same list.
@@ -49,6 +58,8 @@ commands.
 
 - A 0.2.0 phone keeps working with this Mac. It shows no panel card or `/`
   list, and the Mac still closes a panel before it types that phone's text.
+  So a `y` sent from a 0.2.0 phone no longer reaches a plan review; approve
+  it from an updated phone or at the Mac.
 - This phone keeps working with a 0.2.0 Mac, which sends no panels and no
   commands. The phone then shows neither, as before.
 - The protocol is still version 1. Panels and commands are additions listed

@@ -149,6 +149,7 @@
     <string name="session_error_card_required">A prompt opened on the Mac. Answer it on its card.</string>
     <string name="session_error_other">The Mac reported an error: %1$s</string>
     <string name="session_error_panel_open">agy\'s panel stayed open, so your message wasn\'t sent.</string>
+    <string name="session_error_panel_stale">That panel changed on the Mac, so nothing was pressed.</string>
     <string name="session_input_hint">Send text and Enter</string>
     <string name="session_send">Send</string>
     <string name="terminal_waiting">Waiting for the screen…</string>

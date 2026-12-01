@@ -105,6 +105,11 @@ class ProtocolJsonTest {
             """{"type":"input","session_id":"$id","input":{"kind":"key","key":"shift-tab"}}""",
             InputMessage(id, Input.KeyPress(Key.SHIFT_TAB)),
         )
+        // A panel's action, by the id the Mac gave it.
+        assertClientRoundTrip(
+            """{"type":"input","session_id":"$id","input":{"kind":"panel_action","action":"y","panel_id":"p2"}}""",
+            InputMessage(id, Input.PanelAction("y", "p2")),
+        )
     }
 
     @Test
@@ -249,16 +254,28 @@ class ProtocolJsonTest {
 
     @Test
     fun aPanelOpensAndCloses() {
-        val open = """{"type":"panel","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","panel":{"title":"Models & Quota","rows":["  Account: someone@example.com","","  Weekly Limit Remaining","    [██████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 20.00%","    Refreshes in 2d 4h"],"hint":"↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close","scroll":{"first":1,"last":27,"total":30}}}"""
+        val open = """{"type":"panel","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","panel":{"id":"p1","title":"Models & Quota","rows":["  Account: someone@example.com","","  Weekly Limit Remaining","    [██████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 20.00%","    Refreshes in 2d 4h"],"hint":"↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close","scroll":{"first":1,"last":27,"total":30},"close_label":"Close"}}"""
         val message = decodeAs<PanelMessage>(open)
         assertEquals("4f1c2b9a7e6d5c4b3a291807f6e5d4c3", message.sessionId)
         val panel = message.panel!!
+        assertEquals("p1", panel.id)
+        assertEquals("Close", panel.closeLabel)
+        assertEquals(emptyList<PanelAction>(), panel.actions)
         assertEquals("Models & Quota", panel.title)
         assertEquals(5, panel.rows.size)
         assertTrue(panel.rows[3].endsWith("] 20.00%"))
         assertEquals(PanelScroll(1, 27, 30), panel.scroll)
         assertTrue(panel.hint.endsWith("esc Close"))
         assertServerRoundTrip(open, message)
+
+        val review = """{"type":"panel","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","panel":{"id":"p2","title":"Action required (1 left)","rows":["› □ new implementation_plan.md   open  approve reject"],"hint":"Keyboard: ↑/↓ Navigate  y/n Approve/reject  shift+a Approve all  p Preview  ctrl+g open in editor  esc Done","actions":[{"id":"y","label":"Approve"},{"id":"n","label":"Reject"},{"id":"shift+a","label":"Approve all"},{"id":"p","label":"Preview"}],"close_label":"Done"}}"""
+        val withActions = decodeAs<PanelMessage>(review).panel!!
+        assertEquals(
+            listOf(PanelAction("y", "Approve"), PanelAction("n", "Reject"), PanelAction("shift+a", "Approve all"), PanelAction("p", "Preview")),
+            withActions.actions,
+        )
+        assertEquals("Done", withActions.closeLabel)
+        assertServerRoundTrip(review, decodeAs<PanelMessage>(review))
 
         val closed = """{"type":"panel","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","panel":null}"""
         val gone = decodeAs<PanelMessage>(closed)
@@ -276,6 +293,14 @@ class ProtocolJsonTest {
         val message = decodeAs<ErrorMessage>(doc)
         assertEquals(ErrorCodes.PANEL_OPEN, message.code)
         assertEquals("4f1c2b9a7e6d5c4b3a291807f6e5d4c3", message.sessionId)
+        assertServerRoundTrip(doc, message)
+    }
+
+    @Test
+    fun panelStaleNamesTheSession() {
+        val doc = """{"type":"error","code":"panel_stale","message":"this panel is no longer open on the Mac","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3"}"""
+        val message = decodeAs<ErrorMessage>(doc)
+        assertEquals(ErrorCodes.PANEL_STALE, message.code)
         assertServerRoundTrip(doc, message)
     }
 

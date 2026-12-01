@@ -115,6 +115,9 @@ object ErrorCodes {
 
     /** Text found an agy panel holding the keyboard that did not close, so nothing was typed. */
     const val PANEL_OPEN = "panel_open"
+
+    /** A panel action named a panel that is no longer on screen (or a key it does not list); nothing was typed. */
+    const val PANEL_STALE = "panel_stale"
 }
 
 // ---------------------------------------------------------------------------
@@ -228,6 +231,17 @@ sealed interface Input {
     @Serializable
     @SerialName("key")
     data class KeyPress(val key: Key) : Input
+
+    /**
+     * Presses [action], one of the actions panel [panelId] lists; the Mac types its key only
+     * while that panel is still on screen. Sent only to a Mac with [FEATURE_PANEL].
+     */
+    @Serializable
+    @SerialName("panel_action")
+    data class PanelAction(
+        val action: String,
+        @SerialName("panel_id") val panelId: String,
+    ) : Input
 }
 
 // ---------------------------------------------------------------------------
@@ -361,17 +375,25 @@ data class SessionEnded(
 @Serializable
 data class PanelScroll(val first: Int, val last: Int, val total: Int)
 
+/** One of a panel's keys: [id] is agy's name for it (`y`, `shift+a`, `enter`), [label] what it does. */
+@Serializable
+data class PanelAction(val id: String, val label: String = "")
+
 /**
  * A panel that holds agy's keyboard (`/usage`, the `/model` picker, the `/artifact`
- * review): its [title] (empty when it has none), its [rows] as plain text, agy's key
- * [hint] row, and where it is scrolled to when it scrolls.
+ * review): its [id] (new whenever its keys change), its [title] (empty when it has none),
+ * its [rows] as plain text, agy's key [hint] row, where it is scrolled to when it scrolls,
+ * its own keys as [actions] in agy's order, and what Esc does ([closeLabel]).
  */
 @Serializable
 data class Panel(
+    val id: String = "",
     val title: String = "",
     val rows: List<String> = emptyList(),
     val hint: String = "",
     @EncodeDefault(EncodeDefault.Mode.NEVER) val scroll: PanelScroll? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val actions: List<PanelAction> = emptyList(),
+    @SerialName("close_label") @EncodeDefault(EncodeDefault.Mode.NEVER) val closeLabel: String? = null,
 )
 
 /** The session's [panel] opened or changed, or it closed ([panel] null). Not queued, no `seq`. */

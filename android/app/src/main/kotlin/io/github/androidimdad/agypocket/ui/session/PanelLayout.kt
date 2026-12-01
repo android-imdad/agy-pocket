@@ -1,5 +1,8 @@
 package io.github.androidimdad.agypocket.ui.session
 
+import io.github.androidimdad.agypocket.protocol.Input
+import io.github.androidimdad.agypocket.protocol.Panel
+
 /**
  * How a panel's rows fit the phone, kept free of Compose so it runs on the JVM in unit tests.
  *
@@ -10,6 +13,16 @@ package io.github.androidimdad.agypocket.ui.session
  * within one cell.
  */
 object PanelLayout {
+    /**
+     * The card's buttons for [panel], in agy's order: each of its actions with the input it
+     * sends. Only actions the Mac listed, named by their id; never a key of the phone's own.
+     */
+    fun actionInputs(panel: Panel): List<Pair<String, Input>> =
+        panel.actions.map { it.label.ifBlank { it.id } to Input.PanelAction(it.id, panel.id) }
+
+    /** The close button's label: what the hint row calls Esc, or [fallback] without one. */
+    fun closeLabel(panel: Panel, fallback: String): String = panel.closeLabel?.takeIf { it.isNotBlank() } ?: fallback
+
     /** A run of block characters shorter than this is left alone (it is not a bar). */
     const val MIN_BAR = 8
 

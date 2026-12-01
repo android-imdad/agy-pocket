@@ -28,10 +28,17 @@
 //! footers (`? for shortcuts`, `esc to cancel` under a card or the `/`
 //! dropdown, `press ctrl+c again to exit`) sit on that last row instead, so
 //! cards, the dropdown and the idle screen never match.
+//!
+//! The hint row also lists the panel's own keys, which become its actions
+//! ([`parse_actions`]): `y/n Approve/reject` is `y` Approve and `n` Reject,
+//! `shift+a Approve all` is `shift+a`, `enter Select` is `enter`. Moving
+//! around (arrows, page keys, `ctrl+home`), other `ctrl+` keys (`ctrl+g`
+//! opens an editor on the Mac) and keys the parser does not know are left
+//! out; `esc` names the close button instead.
 
 use crate::card::{is_blank, is_card_hint};
 use crate::classify::input_box;
-use crate::protocol::{Panel, PanelScroll};
+use crate::protocol::{Panel, PanelAction, PanelScroll};
 
 /// The right-aligned status line (`auto · Gemini 4 Neon · xhigh`).
 fn is_status(row: &str, cols: usize) -> bool {
@@ -53,6 +60,75 @@ pub(crate) fn is_panel_hint(row: &str) -> bool {
         before.is_none_or(char::is_whitespace) && after.is_some_and(|c| c.is_ascii_uppercase())
     });
     keys && esc
+}
+
+/// A key the panel's actions may name: a lowercase letter, `shift+` and a
+/// lowercase letter, or `enter`.
+fn is_action_key(key: &str) -> bool {
+    let letter = |k: &str| k.len() == 1 && k.bytes().all(|b| b.is_ascii_lowercase());
+    key == "enter" || letter(key) || key.strip_prefix("shift+").is_some_and(letter)
+}
+
+/// Labels that only move around in the panel; the card's own buttons and
+/// the keys bar do that.
+const NAVIGATION: &[&str] = &["Scroll", "Navigate", "Page", "Top", "Bottom"];
+
+fn capitalised(label: &str) -> String {
+    let mut c = label.chars();
+    match c.next() {
+        Some(first) => first.to_uppercase().chain(c).collect(),
+        None => String::new(),
+    }
+}
+
+/// The panel's actions and the close button's label, from its key hint
+/// row: groups of `keys label`, apart by ` · ` or two spaces. Paired keys
+/// take paired labels (`y/n Approve/reject`); each label starts with a
+/// capital, as agy writes the first. A group the parser does not know is
+/// left out, never guessed.
+pub fn parse_actions(hint: &str) -> (Vec<PanelAction>, Option<String>) {
+    let row = hint.trim();
+    let row = row.strip_prefix("Keyboard:").unwrap_or(row);
+    let mut actions: Vec<PanelAction> = Vec::new();
+    let mut close = None;
+    let groups = row
+        .split('·')
+        .flat_map(|part| part.split("  "))
+        .map(str::trim)
+        .filter(|g| !g.is_empty());
+    for group in groups {
+        let Some((keys, label)) = group.split_once(' ') else {
+            continue;
+        };
+        let label = label.trim();
+        if keys == "esc" {
+            close.get_or_insert_with(|| label.to_string());
+            continue;
+        }
+        let keys: Vec<&str> = keys.split('/').collect();
+        let labels: Vec<&str> = if keys.len() > 1 {
+            label.split('/').collect()
+        } else {
+            vec![label]
+        };
+        if keys.len() != labels.len() || !keys.iter().all(|k| is_action_key(k)) {
+            continue;
+        }
+        for (key, label) in keys.into_iter().zip(labels) {
+            let label = label.trim();
+            if label.is_empty() || NAVIGATION.iter().any(|n| n.eq_ignore_ascii_case(label)) {
+                continue;
+            }
+            if actions.iter().any(|a| a.id == key) {
+                continue;
+            }
+            actions.push(PanelAction {
+                id: key.to_string(),
+                label: capitalised(label),
+            });
+        }
+    }
+    (actions, close)
 }
 
 /// `(1–27 of 30 lines)`.
@@ -113,11 +189,17 @@ pub fn parse_panel(rows: &[String], cols: usize) -> Option<Panel> {
     if title.is_empty() && body.is_empty() {
         return None;
     }
+    let hint = rows[hint].trim().to_string();
+    let (actions, close_label) = parse_actions(&hint);
     Some(Panel {
+        // The engine gives each panel its id.
+        id: String::new(),
         title,
         rows: body.into_iter().map(str::to_string).collect(),
-        hint: rows[hint].trim().to_string(),
+        hint,
         scroll,
+        actions,
+        close_label,
     })
 }
 
@@ -309,6 +391,73 @@ pub(crate) mod tests {
         for s in [dropdown, question, idle, typing] {
             assert_eq!(parse_panel(&s, 120), None, "{s:?}");
         }
+    }
+
+    fn actions(hint: &str) -> Vec<(String, String)> {
+        parse_actions(hint)
+            .0
+            .into_iter()
+            .map(|a| (a.id, a.label))
+            .collect()
+    }
+
+    fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
+        list.iter()
+            .map(|(k, l)| (k.to_string(), l.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn the_recorded_hint_rows_give_their_actions() {
+        // The /artifact review.
+        let review = "Keyboard: ↑/↓ Navigate  y/n Approve/reject  shift+a Approve all  p Preview  ctrl+g open in editor  esc Done";
+        assert_eq!(
+            actions(review),
+            pairs(&[
+                ("y", "Approve"),
+                ("n", "Reject"),
+                ("shift+a", "Approve all"),
+                ("p", "Preview")
+            ])
+        );
+        assert_eq!(parse_actions(review).1.as_deref(), Some("Done"));
+        // The /model picker, both of its hint rows.
+        let model = "Keyboard: ↑/↓ Navigate  ←/→ Effort  enter Select  esc Go Back";
+        assert_eq!(actions(model), pairs(&[("enter", "Select")]));
+        assert_eq!(parse_actions(model).1.as_deref(), Some("Go Back"));
+        let planner =
+            "Keyboard: ↑/↓ Navigate  ←/→ Planner  tab Next Field  enter Select  esc Go Back";
+        assert_eq!(actions(planner), pairs(&[("enter", "Select")]));
+        // /usage: only moving around, and Esc.
+        let usage = "↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close";
+        assert_eq!(actions(usage), pairs(&[]));
+        assert_eq!(parse_actions(usage).1.as_deref(), Some("Close"));
+    }
+
+    #[test]
+    fn unknown_keys_are_left_out_not_guessed() {
+        // Keys the parser does not know, ctrl and alt keys, digits, a pair
+        // without as many labels, and letters that only move around.
+        let hint = "Keyboard: tab Next  space Toggle  1-9 Pick  alt+x Cut  shift+tab Back  F2 Rename  y/n/a Yes/no  j/k Navigate  x Delete  esc Close";
+        assert_eq!(actions(hint), pairs(&[("x", "Delete")]));
+        // A single key with a label that has a slash keeps it whole.
+        assert_eq!(
+            actions("d Diff/patch  esc Close"),
+            pairs(&[("d", "Diff/patch")])
+        );
+        // A key named twice counts once; no esc group means no close label.
+        assert_eq!(actions("r Reload · r Refresh"), pairs(&[("r", "Reload")]));
+        assert_eq!(parse_actions("r Reload").1, None);
+        // A group with no label.
+        assert_eq!(actions("Keyboard: q  esc Close"), pairs(&[]));
+    }
+
+    #[test]
+    fn a_panel_carries_its_actions_and_close_label() {
+        let p = parse_panel(&usage_screen(), 120).unwrap();
+        assert!(p.actions.is_empty());
+        assert_eq!(p.close_label.as_deref(), Some("Close"));
+        assert_eq!(p.id, "", "the engine gives it its id");
     }
 
     #[test]

@@ -946,6 +946,80 @@ async fn text_for_a_panel_that_stays_open_is_not_typed() {
     );
 }
 
+fn panel_action(sid: &str, action: &str, panel_id: &str) -> Value {
+    json!({"type":"input","session_id":sid,"input":{"kind":"panel_action","action":action,"panel_id":panel_id}})
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_review_panel_takes_its_actions_from_the_phone() {
+    let tmp = tempfile::tempdir().unwrap();
+    let h = start(tmp.path(), 600_000).await;
+    let (mut phone, ..) = pair(&h).await;
+    let log = tmp.path().join("typed");
+    let agy = fake_agy(tmp.path());
+    let mut child = wrapper(
+        h.socket_path(),
+        &agy,
+        tmp.path(),
+        &["--review".as_ref(), log.as_os_str()],
+    );
+    let sid = phone.recv_type("session_started").await["session"]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    phone.send(subscribe_chat(&sid)).await;
+    let mut panel = next_panel(&mut phone, &sid).await;
+    while panel.is_null() {
+        panel = next_panel(&mut phone, &sid).await;
+    }
+    assert_eq!(panel["title"], "Action required (1 left)");
+    assert_eq!(
+        panel["actions"],
+        json!([
+            {"id":"y","label":"Approve"},
+            {"id":"n","label":"Reject"},
+            {"id":"shift+a","label":"Approve all"},
+            {"id":"p","label":"Preview"}
+        ])
+    );
+    assert_eq!(panel["close_label"], "Done");
+    let id = panel["id"].as_str().unwrap().to_string();
+
+    // Approve: the review gets a "y".
+    phone.send(panel_action(&sid, "y", &id)).await;
+    let marked = next_panel(&mut phone, &sid).await;
+    assert!(
+        marked["rows"][0].as_str().unwrap().contains('✓'),
+        "{marked}"
+    );
+    assert_eq!(marked["id"], id.as_str(), "the same panel");
+    // Another panel's id (the daemon refuses it) and a key this panel does
+    // not list (the wrapper does): errors, nothing typed.
+    phone.send(panel_action(&sid, "y", "p99")).await;
+    let err = phone.recv_type("error").await;
+    assert_eq!(
+        (&err["code"], &err["session_id"]),
+        (&json!("panel_stale"), &json!(sid))
+    );
+    phone.send(panel_action(&sid, "z", &id)).await;
+    assert_eq!(phone.recv_type("error").await["code"], "panel_stale");
+    // Close (Esc), then the old panel's action is refused.
+    phone
+        .send(json!({"type":"input","session_id":sid,"input":{"kind":"key","key":"esc"}}))
+        .await;
+    assert_eq!(next_panel(&mut phone, &sid).await, Value::Null);
+    phone.send(panel_action(&sid, "n", &id)).await;
+    assert_eq!(phone.recv_type("error").await["code"], "panel_stale");
+
+    phone.recv_type("session_ended").await;
+    assert_eq!(child.wait().await.unwrap().code(), Some(3));
+    assert_eq!(
+        std::fs::read(&log).unwrap(),
+        b"y\x1b\n",
+        "y, then Esc, and nothing after the panel closed"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn two_phones_answer_one_card_and_only_the_first_counts() {
     let tmp = tempfile::tempdir().unwrap();

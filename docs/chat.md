@@ -106,6 +106,19 @@ Esc. A panel that scrolls on the Mac gets Page up and Page down buttons; the
 keys bar's arrows scroll it a line at a time, or move through a picker's
 list. The top bar says "Panel open".
 
+A panel's own keys are buttons on the card, in the order agy lists them
+in its key hint row. In the `/artifact` review they are Approve (`y`),
+Reject (`n`), Approve all (`shift+a`) and Preview (`p`), so a plan review
+can be approved or rejected from the phone; in the `/model` picker, Select
+(Enter). The close button carries agy's name for Esc: Done, Go Back or
+Close. Keys that move around (arrows, page keys, Tab), `ctrl+` keys
+(`ctrl+g` opens an editor on the Mac) and keys the Mac doesn't recognise
+get no button. A button presses its key only while the same panel is still
+on the Mac's screen. If the panel changed or closed in the meantime, nothing
+is pressed and the phone says so. In the recording, deciding the review's
+last item closed it, and agy posted `Review submitted` and the decision
+(`[Rejected] implementation_plan.md`) to the conversation.
+
 The Mac recognises a panel by its last rows, whatever command opened it: a
 key hint row that names `esc` with a verb (`esc Close`, `esc Go Back`,
 `esc Done`), with only agy's status line under it. The session's state is
@@ -114,7 +127,9 @@ key hint row that names `esc` with a verb (`esc Close`, `esc Go Back`,
 Text you send while a panel is open never goes into it. The Mac presses Esc
 first, waits for agy's input box to come back, then types your text and
 Enter. If the panel is still there after 2 s, nothing is typed and the
-phone says so.
+phone says so. A `y` typed in the reply box therefore reaches agy as a
+message, after the review has closed. In the `/artifact` review, Esc is
+Done. No recording shows what Done does to items still undecided.
 
 ## The `/` list
 

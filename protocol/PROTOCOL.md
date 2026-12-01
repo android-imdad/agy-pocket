@@ -512,21 +512,57 @@ current one after the `screen`, or `panel` null when none is open. Like
 screens, panels have no `seq` and are never queued or replayed.
 
 ```json
-{"type":"panel","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","panel":{"title":"Models & Quota","rows":["  Account: someone@example.com","","  Weekly Limit Remaining","    [██████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 20.00%","    Refreshes in 2d 4h"],"hint":"↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close","scroll":{"first":1,"last":27,"total":30}}}
+{"type":"panel","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","panel":{"id":"p1","title":"Models & Quota","rows":["  Account: someone@example.com","","  Weekly Limit Remaining","    [██████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 20.00%","    Refreshes in 2d 4h"],"hint":"↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close","scroll":{"first":1,"last":27,"total":30},"close_label":"Close"}}
+{"type":"panel","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","panel":{"id":"p2","title":"Action required (1 left)","rows":["› □ new implementation_plan.md   open  approve reject"],"hint":"Keyboard: ↑/↓ Navigate  y/n Approve/reject  shift+a Approve all  p Preview  ctrl+g open in editor  esc Done","actions":[{"id":"y","label":"Approve"},{"id":"n","label":"Reject"},{"id":"shift+a","label":"Approve all"},{"id":"p","label":"Preview"}],"close_label":"Done"}}
 {"type":"panel","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","panel":null}
 ```
 
 | Field | Meaning |
 | --- | --- |
+| `id` | names the panel in a `panel_action`. A new id whenever the hint row changes (another panel, or other keys); the same while the panel only scrolls or moves its highlight |
 | `title` | the panel's first row (`Models & Quota`, `Switch Model`, `Action required (1 left)`), without agy's `└ ` mark. Empty when that row is indented, so it is not a title |
 | `rows` | the rows under the title as agy drew them, as plain text: trailing spaces trimmed, blank rows kept between rows, at most the terminal's width. Bars are block characters (`█`, `░`) |
 | `hint` | agy's key hint row |
 | `scroll` | `first`, `last`, `total`: the panel shows lines `first` to `last` of `total` (agy's `(1–27 of 30 lines)` row, which is left out of `rows`). Left out when the panel does not scroll |
+| `actions` | the panel's own keys from the hint row, in agy's order: `id` is agy's name for the key, `label` what the hint row says it does (below). Left out when there are none |
+| `close_label` | what the hint row calls Esc (`Close`, `Done`, `Go Back`) |
+
+**Actions.** The hint row is a list of groups, `keys label`, apart by
+` · ` or two spaces. A group is an action when its key is a lowercase
+letter (`p Preview`), `shift+` and a lowercase letter
+(`shift+a Approve all`), or `enter` (`enter Select`). Paired keys take
+paired labels: `y/n Approve/reject` is `y` "Approve" and `n` "Reject". Each
+label starts with a capital letter, the rest as agy wrote it. Left out: keys that move
+around (arrows, `pgup/pgdown`, `ctrl+home`, `tab`, and labels such as
+`Scroll`, `Navigate`, `Page`), other `ctrl+` keys (`ctrl+g open in editor`
+opens an editor on the Mac), `esc` (it gives `close_label`), and any key or
+pairing the Mac does not know.
 
 The phone shows the panel and closes it with an Esc `key`. Keys go to the
 panel as typed: arrows move in it, and `page-up` and `page-down` scroll a
-panel whose hint says `pgup/pgdown`. A phone sends those two keys only to a
-daemon that lists `panel`.
+panel whose hint says `pgup/pgdown`. A phone presses one of the panel's
+actions with a `panel_action` input:
+
+```json
+{"type":"input","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","input":{"kind":"panel_action","action":"y","panel_id":"p2"}}
+```
+
+It names an action the panel lists, never a key of its own choosing. The
+daemon refuses it when the session's open panel has another `id`, or none;
+the wrapper waits for a fresh look at the screen and presses the key only
+while that panel's hint row is still there, and refuses an action the panel
+does not list. A refused action types nothing, and the sender gets `error`
+with code `panel_stale`. The wrapper types a letter as itself, `shift+` and
+a letter as the capital letter, and `enter` as Enter. Under the kitty
+keyboard flags agy turns on (1 and 4), a letter typed with no modifier but
+Shift is still sent as its text.
+
+```json
+{"type":"error","code":"panel_stale","message":"this panel is no longer open on the Mac","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3"}
+```
+
+A phone sends `page-up`, `page-down` and `panel_action` only to a daemon
+that lists `panel`.
 
 Free text (`text` with no card open) never goes into a panel. The wrapper
 waits for a fresh look at the screen first: when a panel holds the
@@ -554,6 +590,7 @@ typed either, and the sender gets `card_required`.
 | `option` | `index`, `card_id` (required) | the option's digit (agy confirms at once, no Enter). For a card without numbers (trust), or an index above 9, it moves the highlight with Up/Down and presses Enter. The deny path is the `No, ...` option's digit, never Esc. Both end the turn, but only the digit records a denial and gets agy's `ready for input` bell |
 | `text` | `text`, `submit`; `card_id` (required) when it answers a card's write-in box | If the open card has a write-in option, it first opens the write-in box (that option's digit) and waits for it. Then it types `text`, then Enter if `submit` is true. With no card open, the text goes into agy's input box, after closing a [panel](#panels-mac-to-phone-not-queued) that holds the keyboard. With a card open that has no write-in option, nothing is typed |
 | `key` | `key`: `enter`, `esc`, `up`, `down`, `left`, `right`, `tab`, `shift-tab`, `backspace`, `ctrl-c`; `page-up`, `page-down` with the `panel` feature | that key, encoded for agy's current keyboard mode (kitty `CSI u` forms for `esc` and `ctrl-c` when agy turned on kitty flag 1; `CSI 5 ~` and `CSI 6 ~` for the page keys) |
+| `panel_action` | `action`, `panel_id` (both required); with the `panel` feature | the key of that [panel action](#panels-mac-to-phone-not-queued), while that panel is still on screen; otherwise nothing, and `panel_stale` |
 
 **Answers are tied to their card.** An `option`, and a `text` that answers a
 write-in box, must carry the `card_id` of the card they answer:
@@ -596,7 +633,7 @@ Input or `subscribe` for an unknown or ended session gets `error` with code
 `unknown_session` (it does not name the session). The connection stays open.
 After the `welcome`, only `revoked` and `unpaired` are followed by a close.
 Other errors (`unknown_session`, `card_required`, `card_stale`,
-`panel_open`, `bad_request`) leave the connection open.
+`panel_open`, `panel_stale`, `bad_request`) leave the connection open.
 
 ### Forgetting a phone
 
@@ -665,7 +702,8 @@ card answer without `card_id`, and `card_stale` when the input named a card
 that is not the open, unanswered one; in both cases nothing was typed. The
 daemon passes the error on to the phone that sent the input. Free text is
 answered once it was typed, which can take up to about 2 s while a panel
-closes, or with `panel_open` (or `card_required`) when it was not typed.
+closes, or with `panel_open` (or `card_required`) when it was not typed. A
+`panel_action` is answered once its key was typed, or with `panel_stale`.
 
 ```json
 {"type":"input_result","req":7}

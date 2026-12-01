@@ -32,6 +32,11 @@
 //!   `PANEL_CLOSE_TIMEOUT_MS`; otherwise nothing is typed and the input fails
 //!   with `panel_open`. Its outcome comes later, as [`Out::Settled`]. Keys
 //!   go straight through, so the phone can scroll or pick in the panel.
+//! - Each panel gets an id (`p1`, `p2`, ...), new whenever its key hint row
+//!   changes. A `panel_action` names the panel and one of its actions; it
+//!   too waits for a fresh look at the screen, and presses the action's key
+//!   only while that panel's hint row is still on screen. Otherwise it fails
+//!   with `panel_stale` and nothing is typed.
 
 use std::collections::VecDeque;
 
@@ -39,7 +44,7 @@ use crate::card::ParsedCard;
 use crate::chat::ChatLog;
 use crate::classify::classify;
 use crate::emulator::Emulator;
-use crate::keys::{encode, encode_text};
+use crate::keys::{encode, encode_panel_key, encode_text};
 use crate::protocol::{Card, CardKind, Input, Key, LocalMsg, Panel, SessionState};
 
 pub const SETTLE_MS: u64 = 40;
@@ -81,6 +86,9 @@ pub enum Rejected {
     /// Free text found a panel holding the keyboard, and the panel did not
     /// close after Esc.
     PanelOpen,
+    /// A panel action named a panel that is no longer on screen, or a key
+    /// that panel does not list.
+    PanelStale,
 }
 
 impl Rejected {
@@ -90,6 +98,7 @@ impl Rejected {
             Rejected::CardStale => "card_stale",
             Rejected::CardRequired => "card_required",
             Rejected::PanelOpen => "panel_open",
+            Rejected::PanelStale => "panel_stale",
         }
     }
 }
@@ -140,11 +149,12 @@ struct Pending {
 }
 
 /// The latest classification as it came, before `STABLE_MS`: what free text
-/// checks before it is typed.
-#[derive(Clone, Copy)]
+/// and panel actions check before they are typed.
+#[derive(Clone)]
 struct Look {
     state: SessionState,
-    panel: bool,
+    /// The key hint row of the panel on screen, if any.
+    panel: Option<String>,
 }
 
 #[derive(Debug)]
@@ -160,6 +170,13 @@ enum Action {
     ClosePanel(u64),
     /// Wait for agy's input box after Esc; give up at the deadline.
     WaitPanelClosed(u64, Option<u64>),
+    /// A panel action: on a fresh look at the screen, write `bytes` if the
+    /// panel with hint row `hint` is still there; otherwise it fails.
+    PanelKey {
+        ticket: u64,
+        hint: String,
+        bytes: Vec<u8>,
+    },
     /// The input with this ticket was typed.
     Settle(u64),
 }
@@ -193,6 +210,7 @@ pub struct Engine {
     panel: Option<Panel>,
     look: Look,
     next_ticket: u64,
+    panel_counter: u32,
     chat: ChatLog,
     chat_dirty: bool,
     last_chat_at: Option<u64>,
@@ -226,9 +244,10 @@ impl Engine {
             panel: None,
             look: Look {
                 state: SessionState::Starting,
-                panel: false,
+                panel: None,
             },
             next_ticket: 0,
+            panel_counter: 0,
             chat: ChatLog::new(),
             chat_dirty: false,
             last_chat_at: None,
@@ -451,7 +470,7 @@ impl Engine {
         }
         self.look = Look {
             state,
-            panel: c.panel.is_some(),
+            panel: c.panel.as_ref().map(|p| p.hint.clone()),
         };
         let ident = (state, c.card.as_ref().map(|p| p.key()), c.panel.is_some());
         if ident == (self.state, self.card_key.clone(), self.panel.is_some()) {
@@ -503,6 +522,18 @@ impl Engine {
         out: &mut Vec<Out>,
     ) {
         self.commit_card(state, card, now, out);
+        // Same hint row, same panel: it keeps its id. Another one (or the
+        // first) gets a new id.
+        let panel = panel.map(|mut p| {
+            match &self.panel {
+                Some(old) if old.hint == p.hint => p.id = old.id.clone(),
+                _ => {
+                    self.panel_counter += 1;
+                    p.id = format!("p{}", self.panel_counter);
+                }
+            }
+            p
+        });
         // After the state, so a phone shows "unknown" with the panel.
         if panel != self.panel {
             self.panel = panel;
@@ -660,6 +691,22 @@ impl Engine {
         let mut ticket = None;
         match input {
             Input::Key { key } => self.actions.push_back(Action::Write(encode(key, mode))),
+            Input::PanelAction { action, panel_id } => {
+                // Only a key the open panel lists, and only while it is open.
+                let panel = self
+                    .panel
+                    .as_ref()
+                    .filter(|p| p.id == panel_id && p.actions.iter().any(|a| a.id == action))
+                    .ok_or(Rejected::PanelStale)?;
+                let bytes = encode_panel_key(&action, mode).ok_or(Rejected::PanelStale)?;
+                self.next_ticket += 1;
+                ticket = Some(self.next_ticket);
+                self.actions.push_back(Action::PanelKey {
+                    ticket: self.next_ticket,
+                    hint: panel.hint.clone(),
+                    bytes,
+                });
+            }
             Input::Option { index, .. } => {
                 let Some(parsed) = self.parsed.clone() else {
                     return Ok(Accepted {
@@ -759,15 +806,18 @@ impl Engine {
     }
 
     /// Drop every queued action. Inputs still waiting to be typed fail with
-    /// `error`.
+    /// `error`, panel actions with `panel_stale`.
     fn drop_actions(&mut self, error: Rejected, out: &mut Vec<Out>) {
         for a in self.actions.drain(..) {
-            if let Action::Settle(ticket) = a {
-                out.push(Out::Settled {
-                    ticket,
-                    error: Some(error),
-                });
-            }
+            let (ticket, error) = match a {
+                Action::Settle(ticket) => (ticket, error),
+                Action::PanelKey { ticket, .. } => (ticket, Rejected::PanelStale),
+                _ => continue,
+            };
+            out.push(Out::Settled {
+                ticket,
+                error: Some(error),
+            });
         }
     }
 
@@ -813,7 +863,7 @@ impl Engine {
                         self.actions.push_front(Action::ClosePanel(ticket));
                         break;
                     }
-                    if self.look.panel {
+                    if self.look.panel.is_some() {
                         out.push(Out::Pty(encode(Key::Esc, self.emu.key_mode())));
                         self.last_write_at = Some(now);
                         self.actions_ready_at = now + KEY_GAP_MS;
@@ -833,7 +883,7 @@ impl Engine {
                         .last_write_at
                         .is_none_or(|w| self.last_classified_at > w);
                     if self.fresh_look(now) && looked {
-                        match (self.look.panel, self.look.state) {
+                        match (self.look.panel.is_some(), self.look.state) {
                             (
                                 false,
                                 SessionState::Idle
@@ -856,6 +906,36 @@ impl Engine {
                     self.actions
                         .push_front(Action::WaitPanelClosed(ticket, Some(deadline)));
                     break;
+                }
+                Action::PanelKey {
+                    ticket,
+                    hint,
+                    bytes,
+                } => {
+                    if !self.fresh_look(now) {
+                        self.actions.push_front(Action::PanelKey {
+                            ticket,
+                            hint,
+                            bytes,
+                        });
+                        break;
+                    }
+                    if self.look.panel.as_deref() == Some(hint.as_str()) {
+                        out.push(Out::Pty(bytes));
+                        self.last_write_at = Some(now);
+                        self.actions_ready_at = now + KEY_GAP_MS;
+                        out.push(Out::Settled {
+                            ticket,
+                            error: None,
+                        });
+                    } else {
+                        // The panel closed or changed since the phone saw
+                        // it: the key would land somewhere else.
+                        out.push(Out::Settled {
+                            ticket,
+                            error: Some(Rejected::PanelStale),
+                        });
+                    }
                 }
                 Action::Settle(ticket) => out.push(Out::Settled {
                     ticket,
@@ -1508,5 +1588,201 @@ mod tests {
             settled(&out),
             [(a.ticket.unwrap(), Some(Rejected::CardRequired))]
         );
+    }
+
+    const REVIEW_HINT: &str = "Keyboard: ↑/↓ Navigate  y/n Approve/reject  shift+a Approve all  p Preview  ctrl+g open in editor  esc Done";
+
+    /// A 120-column screen: the empty input box, then `body` rows and the
+    /// key hint `hint` over agy's status line. Without a hint, the idle box.
+    fn wide_frame(body: &[&str], hint: Option<&str>) -> Vec<u8> {
+        let rule = "─".repeat(120);
+        let status = format!("{}auto · Model · high", " ".repeat(100));
+        let mut s = format!(
+            "\x1b[H\x1b[2J\x1b[2;1H  An earlier reply.\x1b[31;1H{rule}\x1b[32;1H>\x1b[33;1H{rule}"
+        );
+        match hint {
+            Some(hint) => {
+                for (i, row) in body.iter().enumerate() {
+                    s.push_str(&format!("\x1b[{};1H{row}", 34 + i));
+                }
+                s.push_str(&format!("\x1b[38;1H{hint}\x1b[40;1H{status}"));
+            }
+            None => s.push_str(&format!("\x1b[34;1H? for shortcuts{}", &status[15..])),
+        }
+        s.into_bytes()
+    }
+
+    fn review(item: &str) -> Vec<u8> {
+        wide_frame(
+            &[
+                "Action required (2 left)",
+                &format!("› □ new {item}   open  approve reject"),
+            ],
+            Some(REVIEW_HINT),
+        )
+    }
+
+    fn panel_action(action: &str, panel_id: &str) -> Input {
+        Input::PanelAction {
+            action: action.into(),
+            panel_id: panel_id.into(),
+        }
+    }
+
+    /// An engine at 120 columns with the review panel open.
+    fn reviewing() -> Engine {
+        let mut e = Engine::new("s", 120, 40, false);
+        e.on_output(b"\x1b[>5u", 0); // agy's kitty flags
+        e.on_output(&wide_frame(&[], None), 0);
+        run(&mut e, 0, 300);
+        e.on_output(&review("plan.md"), 400);
+        run(&mut e, 400, 700);
+        e
+    }
+
+    #[test]
+    fn a_panel_lists_its_actions_under_an_id() {
+        let e = reviewing();
+        let p = e.panel().expect("review open");
+        assert_eq!(p.id, "p1");
+        let ids: Vec<&str> = p.actions.iter().map(|a| a.id.as_str()).collect();
+        assert_eq!(ids, ["y", "n", "shift+a", "p"]);
+        assert_eq!(p.actions[1].label, "Reject");
+        assert_eq!(p.close_label.as_deref(), Some("Done"));
+    }
+
+    #[test]
+    fn panel_actions_press_their_keys() {
+        let mut e = reviewing();
+        let a = e.on_input(panel_action("y", "p1"), 1000).unwrap();
+        let ticket = a.ticket.expect("answered once typed");
+        assert_eq!(pty(&a.out), b"y");
+        assert_eq!(settled(&a.out), [(ticket, None)]);
+        // The next one waits for agy's redraw after the first: the review
+        // moved to its next item, the hint row is the same.
+        let b = e.on_input(panel_action("n", "p1"), 1010).unwrap();
+        assert!(pty(&b.out).is_empty());
+        let mut out = e.on_output(&review("notes.md"), 1030);
+        out.extend(run(&mut e, 1030, 1300));
+        assert_eq!(pty(&out), b"n");
+        assert_eq!(settled(&out), [(b.ticket.unwrap(), None)]);
+        assert_eq!(e.panel().unwrap().id, "p1", "same hint row, same panel");
+        // shift+a is the capital letter, p itself.
+        for (at, (action, bytes)) in [("shift+a", b"A"), ("p", b"p")].into_iter().enumerate() {
+            let now = 2000 + 500 * at as u64;
+            let a = e.on_input(panel_action(action, "p1"), now).unwrap();
+            let out = run(&mut e, now, now + 200);
+            let mut typed = pty(&a.out);
+            typed.extend(pty(&out));
+            assert_eq!(typed, bytes, "{action}");
+        }
+    }
+
+    #[test]
+    fn enter_selects_in_a_picker() {
+        let mut e = Engine::new("s", 120, 40, false);
+        e.on_output(&wide_frame(&[], None), 0);
+        run(&mut e, 0, 300);
+        let hint = "Keyboard: ↑/↓ Navigate  ←/→ Effort  enter Select  esc Go Back";
+        e.on_output(
+            &wide_frame(&["Switch Model", "> Model One", "  Model Two"], Some(hint)),
+            400,
+        );
+        run(&mut e, 400, 700);
+        let p = e.panel().unwrap().clone();
+        assert_eq!(
+            p.actions
+                .iter()
+                .map(|a| (a.id.as_str(), a.label.as_str()))
+                .collect::<Vec<_>>(),
+            [("enter", "Select")]
+        );
+        assert_eq!(p.close_label.as_deref(), Some("Go Back"));
+        let a = e.on_input(panel_action("enter", &p.id), 1000).unwrap();
+        assert_eq!(pty(&a.out), b"\r");
+    }
+
+    #[test]
+    fn a_stale_panel_action_types_nothing() {
+        // No panel open.
+        let mut idle = Engine::new("s", 120, 40, false);
+        idle.on_output(&wide_frame(&[], None), 0);
+        run(&mut idle, 0, 300);
+        assert_eq!(
+            idle.on_input(panel_action("y", "p1"), 400),
+            Err(Rejected::PanelStale)
+        );
+        assert_eq!(Rejected::PanelStale.code(), "panel_stale");
+
+        let mut e = reviewing();
+        // Another panel's id, a key this panel does not list, Esc, a ctrl key.
+        for (action, id) in [
+            ("y", "p2"),
+            ("z", "p1"),
+            ("esc", "p1"),
+            ("ctrl+g", "p1"),
+            ("enter", "p1"),
+        ] {
+            assert_eq!(
+                e.on_input(panel_action(action, id), 1000),
+                Err(Rejected::PanelStale),
+                "{action} {id}"
+            );
+        }
+        assert!(!e.has_pending_input());
+
+        // The panel closes before the action's turn: it fails, nothing typed.
+        e.on_output(&wide_frame(&[], None), 1100);
+        let a = e.on_input(panel_action("y", "p1"), 1105).unwrap();
+        assert!(a.out.is_empty(), "waits for a look at the new screen");
+        let out = run(&mut e, 1105, 1400);
+        assert!(pty(&out).is_empty(), "{:?}", pty(&out));
+        assert_eq!(
+            settled(&out),
+            [(a.ticket.unwrap(), Some(Rejected::PanelStale))]
+        );
+        // And once it is gone, the id is refused at once.
+        assert_eq!(
+            e.on_input(panel_action("y", "p1"), 1500),
+            Err(Rejected::PanelStale)
+        );
+    }
+
+    #[test]
+    fn another_hint_row_is_another_panel() {
+        let mut e = reviewing();
+        // The same keys behind another hint row (the review's last item):
+        // a new id, and the old one no longer counts.
+        let other = REVIEW_HINT.replace("  shift+a Approve all", "");
+        e.on_output(
+            &wide_frame(
+                &["Action required (1 left)", "› □ new plan.md"],
+                Some(&other),
+            ),
+            1000,
+        );
+        run(&mut e, 1000, 1300);
+        assert_eq!(e.panel().unwrap().id, "p2");
+        assert_eq!(
+            e.on_input(panel_action("y", "p1"), 1400),
+            Err(Rejected::PanelStale)
+        );
+        assert_eq!(
+            e.on_input(panel_action("shift+a", "p2"), 1400),
+            Err(Rejected::PanelStale)
+        );
+        assert_eq!(
+            pty(&e.on_input(panel_action("y", "p2"), 1400).unwrap().out),
+            b"y"
+        );
+    }
+
+    #[test]
+    fn text_still_closes_the_review_first() {
+        // A "y" typed in the reply box is a message, not an approval: Esc
+        // first, as with any panel.
+        let mut e = reviewing();
+        let a = e.on_input(free_text("y"), 1000).unwrap();
+        assert_eq!(pty(&a.out), b"\x1b[27u");
     }
 }

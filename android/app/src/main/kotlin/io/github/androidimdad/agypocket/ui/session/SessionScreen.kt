@@ -125,6 +125,8 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
                         ErrorCodes.CARD_REQUIRED -> context.getString(R.string.session_error_card_required)
                         // An agy panel did not close for the message, which was not typed.
                         ErrorCodes.PANEL_OPEN -> context.getString(R.string.session_error_panel_open)
+                        // The panel changed or closed on the Mac before the button's key went in.
+                        ErrorCodes.PANEL_STALE -> context.getString(R.string.session_error_panel_stale)
                         else -> context.getString(R.string.session_error_other, notice.message ?: notice.code)
                     }
                     snackbar.showSnackbar(text)
@@ -152,6 +154,8 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
             onClose = { send(Input.KeyPress(Key.ESC)) },
             onPageUp = { send(Input.KeyPress(Key.PAGE_UP)) },
             onPageDown = { send(Input.KeyPress(Key.PAGE_DOWN)) },
+            // Only an action the Mac listed for this panel, named by its id.
+            onAction = { send(it) },
             modifier = modifier,
         )
     }

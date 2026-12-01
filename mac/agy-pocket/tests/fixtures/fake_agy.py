@@ -22,6 +22,10 @@ what arrived while the panel showed (up to Esc), closes the panel at Esc,
 waits for the next prompt (up to Enter), logs it, and exits with status 3.
 With "--stuck-panel LOG", the panel ignores Esc: it logs everything that
 arrives for 4 s, then exits with status 3.
+With "--review LOG", it opens a review panel like agy's /artifact review, with
+y/n and other keys in its hint row. It redraws the panel at every key, logs
+what arrived up to Esc, closes the panel, logs what arrives in the next
+1.5 s, and exits with status 3.
 """
 import json
 import os
@@ -109,6 +113,48 @@ if sys.argv[1] == "--chat":
     with open(sys.argv[2], "w") as f:
         f.write(prompt)
     os.read(fd, 64)
+    out("\x1b[?1049l")
+    sys.exit(3)
+
+if sys.argv[1] == "--review":
+    import select
+
+    fd = sys.stdin.fileno()
+    tty.setraw(fd)
+
+    def out(s):
+        os.write(1, s.encode("utf-8"))
+
+    def show(rows):
+        out("\x1b[H\x1b[2J" + "".join(f"\x1b[{r + 1};1H{t}" for r, t in sorted(rows.items())))
+
+    rule = "─" * 120
+    status = " " * 100 + "plan · Model · high"
+    idle = {30: rule, 31: ">", 32: rule, 39: "? for shortcuts" + status[15:]}
+    hint = ("Keyboard: ↑/↓ Navigate  y/n Approve/reject  shift+a Approve all  p Preview"
+            "  ctrl+g open in editor  esc Done")
+
+    def review(marks):
+        return {30: rule, 31: ">", 32: rule, 33: "Action required (1 left)",
+                34: f"› {marks} new plan.md   open  approve reject", 36: hint, 38: status}
+
+    out("\x1b[?1049h")
+    show(idle)
+    time.sleep(0.3)
+    show(review("□"))
+    got = b""
+    while b"\x1b" not in got:
+        got += os.read(fd, 64)
+        show(review("✓" if b"y" in got else "□"))
+    show(idle)
+    after = b""
+    deadline = time.time() + 1.5
+    while time.time() < deadline:
+        ready, _, _ = select.select([fd], [], [], max(0, deadline - time.time()))
+        if ready:
+            after += os.read(fd, 64)
+    with open(sys.argv[2], "wb") as f:
+        f.write(got + b"\n" + after)
     out("\x1b[?1049l")
     sys.exit(3)
 

@@ -91,6 +91,8 @@ struct Session {
     chat: ChatMirror,
     /// The last `panel` message (open or closed), for subscribers.
     panel: Option<String>,
+    /// The id of the open panel, for `panel_action`.
+    panel_id: Option<String>,
     input: mpsc::UnboundedSender<String>,
     /// The wrapper connection that registered it. A wrapper that reconnects
     /// registers the same id again from a new connection.
@@ -110,6 +112,7 @@ enum InputError {
     UnknownSession,
     CardStale,
     CardRequired,
+    PanelStale,
 }
 
 type ChangeFn = Arc<dyn Fn() + Send + Sync>;
@@ -152,6 +155,7 @@ fn input_error_json(code: &str, session_id: &str, card_id: Option<String>) -> St
         "card_stale" => "this card was already answered",
         "card_required" => "an answer must name its card (card_id)",
         "panel_open" => "an agy panel stayed open, so nothing was typed",
+        "panel_stale" => "this panel is no longer open on the Mac",
         _ => "the Mac refused this input",
     };
     serde_json::to_string(&ServerMsg::Error {
@@ -265,6 +269,7 @@ impl Hub {
                 screen: None,
                 chat: ChatMirror::default(),
                 panel: None,
+                panel_id: None,
                 input,
                 local,
             },
@@ -331,7 +336,7 @@ impl Hub {
 
     /// A `panel` message from the wrapper: keep it, and pass it on to every
     /// phone subscribed to the session (with or without the chat).
-    fn panel(&mut self, sid: &str, json: String) {
+    fn panel(&mut self, sid: &str, json: String, panel_id: Option<String>) {
         let Some(s) = self.sessions.get_mut(sid) else {
             return;
         };
@@ -339,6 +344,7 @@ impl Hub {
             let _ = c.tx.send(WsOut::Text(json.clone()));
         }
         s.panel = Some(json);
+        s.panel_id = panel_id;
     }
 
     /// A chat message from the wrapper (`chat_snapshot`, `chat_append`,
@@ -410,6 +416,13 @@ impl Hub {
         if let Some(id) = &card_id {
             if s.info.card.as_ref().map(|c| &c.id) != Some(id) {
                 return Err(InputError::CardStale);
+            }
+        }
+        // A panel action for a panel that is no longer open. The wrapper
+        // checks again against the screen.
+        if let Input::PanelAction { panel_id, .. } = &input {
+            if s.panel_id.as_ref() != Some(panel_id) {
+                return Err(InputError::PanelStale);
             }
         }
         self.next_req += 1;
@@ -771,6 +784,10 @@ impl Handle {
                         let json = input_error_json("card_required", &session_id, None);
                         let _ = tx.send(WsOut::Text(json));
                     }
+                    Err(InputError::PanelStale) => {
+                        let json = input_error_json("panel_stale", &session_id, None);
+                        let _ = tx.send(WsOut::Text(json));
+                    }
                 }
             }
             Ok(PhoneMsg::Unpair) => {
@@ -940,8 +957,8 @@ async fn serve_local(stream: UnixStream, h: Handle) {
                     Ok(LocalMsg::Screen { session_id, .. }) if session_id == sid => {
                         h.hub().screen(&sid, line)
                     }
-                    Ok(LocalMsg::Panel { session_id, .. }) if session_id == sid => {
-                        h.hub().panel(&sid, line)
+                    Ok(LocalMsg::Panel { session_id, panel }) if session_id == sid => {
+                        h.hub().panel(&sid, line, panel.map(|p| p.id))
                     }
                     Ok(m) if m.chat_session() == Some(sid.as_str()) => h.hub().chat(&sid, &m),
                     Ok(m @ LocalMsg::SessionEnded { .. }) => {

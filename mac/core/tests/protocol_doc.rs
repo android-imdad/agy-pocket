@@ -179,7 +179,11 @@ fn the_chat_view_is_documented_where_phones_look() {
         .is_some_and(|c| c.iter().any(|c| c["aliases"].is_array())));
     let panels: Vec<&Value> = examples.iter().filter(|e| e["type"] == "panel").collect();
     assert!(panels.iter().any(|p| p["panel"]["scroll"].is_object()));
+    assert!(panels.iter().any(|p| p["panel"]["actions"].is_array()));
     assert!(panels.iter().any(|p| p["panel"].is_null()));
+    assert!(examples
+        .iter()
+        .any(|e| e["type"] == "input" && e["input"]["kind"] == "panel_action"));
     // A plain subscribe still parses, without the chat.
     let m: PhoneMsg = serde_json::from_str(r#"{"type":"subscribe","session_id":"s"}"#).unwrap();
     assert_eq!(

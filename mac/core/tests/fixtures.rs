@@ -394,7 +394,25 @@ fn plan_review() {
         review.hint
     );
     assert_eq!(review.scroll, None);
+    // Its keys, from the hint row: the phone shows them as buttons.
+    let actions: Vec<(&str, &str)> = review
+        .actions
+        .iter()
+        .map(|a| (a.id.as_str(), a.label.as_str()))
+        .collect();
+    assert_eq!(
+        actions,
+        [
+            ("y", "Approve"),
+            ("n", "Reject"),
+            ("shift+a", "Approve all"),
+            ("p", "Preview")
+        ]
+    );
+    assert_eq!(review.close_label.as_deref(), Some("Done"));
+    assert_eq!(review.id, "p1");
     let rejected = p[1].as_ref().expect("still open");
+    assert_eq!(rejected.id, "p1", "the same panel, its item marked");
     assert_eq!(
         rejected.rows,
         ["› ✗ rejected implementation_plan.md   open  approve reject"]
