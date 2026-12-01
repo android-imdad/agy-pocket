@@ -112,6 +112,9 @@ object ErrorCodes {
 
     /** A card answer without `card_id`: an option, or text while a write-in card is open. */
     const val CARD_REQUIRED = "card_required"
+
+    /** Text found an agy panel holding the keyboard that did not close, so nothing was typed. */
+    const val PANEL_OPEN = "panel_open"
 }
 
 // ---------------------------------------------------------------------------
@@ -189,6 +192,10 @@ enum class Key {
     @SerialName("shift-tab") SHIFT_TAB,
     @SerialName("backspace") BACKSPACE,
     @SerialName("ctrl-c") CTRL_C,
+
+    /** Page Up and Down scroll a panel; sent only to a Mac with [FEATURE_PANEL]. */
+    @SerialName("page-up") PAGE_UP,
+    @SerialName("page-down") PAGE_DOWN,
 }
 
 /** The `input` object of an [InputMessage], discriminated by `kind`. */
@@ -259,12 +266,31 @@ data class Welcome(
     val epoch: String,
     @SerialName("last_seq") val lastSeq: Long = 0,
     val sessions: List<Session> = emptyList(),
-    /** Optional parts of the protocol the daemon speaks ([FEATURE_CHAT]); empty from a daemon before M4. */
+    /**
+     * Optional parts of the protocol the daemon speaks ([FEATURE_CHAT], [FEATURE_PANEL],
+     * [FEATURE_COMMANDS]); empty from a daemon before M4.
+     */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val features: List<String> = emptyList(),
+    /** agy's built-in slash commands, for the reply box's `/` list; empty from a Mac without [FEATURE_COMMANDS]. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val commands: List<SlashCommand> = emptyList(),
 ) : ServerMessage
 
 /** The `features` entry of a daemon that sends the chat view. */
 const val FEATURE_CHAT: String = "chat"
+
+/** The `features` entry of a daemon that sends panels and takes the page keys. */
+const val FEATURE_PANEL: String = "panel"
+
+/** The `features` entry of a daemon whose `welcome` lists agy's slash commands. */
+const val FEATURE_COMMANDS: String = "commands"
+
+/** One of agy's built-in slash commands: [name] and [aliases] without the slash. */
+@Serializable
+data class SlashCommand(
+    val name: String,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val aliases: List<String> = emptyList(),
+    val description: String = "",
+)
 
 /** Reply to [Unpair]: the Mac forgot this phone and closes the connection. */
 @Serializable
@@ -330,6 +356,31 @@ data class SessionEnded(
     @SerialName("session_id") override val sessionId: String,
     @SerialName("exit_code") val exitCode: Int? = null,
 ) : ServerMessage, Event
+
+/** `(1–27 of 30 lines)`: the panel shows lines [first] to [last] of [total]. */
+@Serializable
+data class PanelScroll(val first: Int, val last: Int, val total: Int)
+
+/**
+ * A panel that holds agy's keyboard (`/usage`, the `/model` picker, the `/artifact`
+ * review): its [title] (empty when it has none), its [rows] as plain text, agy's key
+ * [hint] row, and where it is scrolled to when it scrolls.
+ */
+@Serializable
+data class Panel(
+    val title: String = "",
+    val rows: List<String> = emptyList(),
+    val hint: String = "",
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val scroll: PanelScroll? = null,
+)
+
+/** The session's [panel] opened or changed, or it closed ([panel] null). Not queued, no `seq`. */
+@Serializable
+@SerialName("panel")
+data class PanelMessage(
+    @SerialName("session_id") val sessionId: String,
+    val panel: Panel? = null,
+) : ServerMessage
 
 /** A screen mirror frame. Not queued, no `seq`. */
 @Serializable

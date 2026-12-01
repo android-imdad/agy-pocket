@@ -24,11 +24,14 @@ import io.github.androidimdad.agypocket.protocol.HostPort
 import io.github.androidimdad.agypocket.protocol.Input
 import io.github.androidimdad.agypocket.protocol.InputMessage
 import io.github.androidimdad.agypocket.protocol.PairingInfo
+import io.github.androidimdad.agypocket.protocol.Panel
+import io.github.androidimdad.agypocket.protocol.PanelMessage
 import io.github.androidimdad.agypocket.protocol.Screen
 import io.github.androidimdad.agypocket.protocol.Session
 import io.github.androidimdad.agypocket.protocol.SessionEnded
 import io.github.androidimdad.agypocket.protocol.SessionStarted
 import io.github.androidimdad.agypocket.protocol.SessionState
+import io.github.androidimdad.agypocket.protocol.SlashCommand
 import io.github.androidimdad.agypocket.protocol.StateChanged
 import io.github.androidimdad.agypocket.protocol.Welcome
 import kotlinx.coroutines.CoroutineScope
@@ -89,7 +92,8 @@ enum class ForgetResult {
 /**
  * Owns one [MacConnection] per paired Mac while the connection service runs, and the
  * live state built from `welcome` and events: sessions per Mac, screen mirrors, chat views,
- * and the bookkeeping for notifications.
+ * the panels that hold agy's keyboard, each Mac's slash commands, and the bookkeeping for
+ * notifications.
  *
  * A session's chat lives in memory only: it is never stored, logged or put in a
  * notification. It goes once the session no longer runs on the Mac (it ended, or the
@@ -157,6 +161,12 @@ class MacHub(
 
     /** Each Mac's `features` from its last `welcome` in this process; absent before the first. */
     private val features = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
+
+    /** Each Mac's slash commands from its last `welcome`. */
+    private val commandLists = MutableStateFlow<Map<String, List<SlashCommand>>>(emptyMap())
+
+    /** The open panel per session, from `panel` messages (subscribed sessions only). */
+    private val panels = ConcurrentHashMap<SessionKey, MutableStateFlow<Panel?>>()
     private val noticeFlow = MutableSharedFlow<HubNotice>(extraBufferCapacity = 32)
 
     val macs: Flow<List<MacView>> = combine(store.records, statuses, sessionsByMac) { records, status, sessions ->
@@ -204,6 +214,13 @@ class MacHub(
 
     /** The session's chat view, kept up to date while the session is subscribed. */
     fun chat(macId: String, sessionId: String): StateFlow<Chat> = chatFlow(SessionKey(macId, sessionId))
+
+    /** The panel that holds the session's keyboard, or null; known while the session is subscribed. */
+    fun panel(macId: String, sessionId: String): StateFlow<Panel?> = panelFlow(SessionKey(macId, sessionId))
+
+    /** agy's built-in slash commands, from [macId]'s last `welcome`; empty from a Mac without them. */
+    fun commands(macId: String): Flow<List<SlashCommand>> =
+        commandLists.map { it[macId].orEmpty() }.distinctUntilChanged()
 
     /** Whether [macId] sends the chat view; [ChatSupport.UNKNOWN] until its first `welcome`. */
     fun chatSupport(macId: String): Flow<ChatSupport> =
@@ -379,6 +396,8 @@ class MacHub(
         sessionsByMac.update { it - macId }
         endedSessions.update { all -> all.filterKeys { it.macId != macId } }
         screens.keys.removeAll { it.macId == macId }
+        panels.keys.filter { it.macId == macId }.forEach { panels.remove(it)?.value = null }
+        commandLists.update { it - macId }
         chats.keys.filter { it.macId == macId }.forEach { chats.remove(it)?.value = Chat() }
         chatStates.keys.removeAll { it.macId == macId }
         chatHolders.keys.removeAll { it.macId == macId }
@@ -435,6 +454,7 @@ class MacHub(
             // says so, so nothing that sees "removed" still finds them.
             sessionsByMac.update { it - macId }
             chatStates.keys.filter { it.macId == macId }.forEach { chatSessionGone(it) }
+            panels.filterKeys { it.macId == macId }.values.forEach { it.value = null }
             notifiedCards.keys.removeAll { it.macId == macId }
             pendingAlerts.remove(macId)
             notifier.cancelAll(macId)
@@ -447,8 +467,10 @@ class MacHub(
         welcome.sessions.forEach { sessions[it.id] = it }
         sessionsByMac.update { it + (macId to sessions) }
         features.update { it + (macId to welcome.features.toSet()) }
+        commandLists.update { it + (macId to welcome.commands) }
         // Sessions that ended while this phone was away.
         chatStates.keys.filter { it.macId == macId && it.sessionId !in sessions }.forEach { chatSessionGone(it) }
+        panels.filterKeys { it.macId == macId && it.sessionId !in sessions }.values.forEach { it.value = null }
         if (epochChanged) {
             // Card ids restart with the daemon, so an old id must not suppress a new alert.
             notifiedCards.keys.removeAll { it.macId == macId }
@@ -505,6 +527,7 @@ class MacHub(
                 pendingAlerts[macId]?.keys?.removeAll { it.first == event.sessionId }
                 notifiedCards.remove(key)
                 chatSessionGone(key)
+                panels[key]?.value = null
                 // Any alert of an ended session is stale, "finished" included.
                 notifier.sessionEnded(macId, event.sessionId)
             }
@@ -517,6 +540,10 @@ class MacHub(
 
     override fun onScreen(macId: String, screen: Screen) {
         screens.getOrPut(SessionKey(macId, screen.sessionId)) { MutableStateFlow(null) }.value = screen
+    }
+
+    override fun onPanel(macId: String, message: PanelMessage) {
+        panelFlow(SessionKey(macId, message.sessionId)).value = message.panel
     }
 
     override fun onChat(macId: String, event: ChatEvent) {
@@ -543,6 +570,8 @@ class MacHub(
     // -----------------------------------------------------------------------
 
     private fun chatFlow(key: SessionKey): MutableStateFlow<Chat> = chats.getOrPut(key) { MutableStateFlow(Chat()) }
+
+    private fun panelFlow(key: SessionKey): MutableStateFlow<Panel?> = panels.getOrPut(key) { MutableStateFlow(null) }
 
     private fun isRunning(key: SessionKey): Boolean = sessionsByMac.value[key.macId]?.containsKey(key.sessionId) == true
 

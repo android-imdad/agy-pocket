@@ -63,6 +63,7 @@
     <string name="state_interrupted">Interrupted</string>
     <string name="state_exit_pending">Exiting</string>
     <string name="state_unknown">Other</string>
+    <string name="state_panel">Panel open</string>
     <string name="state_ended">Ended</string>
     <string name="state_not_running">Not running</string>
 
@@ -147,6 +148,7 @@
     <string name="session_already_answered">Already answered on another device or at the Mac</string>
     <string name="session_error_card_required">A prompt opened on the Mac. Answer it on its card.</string>
     <string name="session_error_other">The Mac reported an error: %1$s</string>
+    <string name="session_error_panel_open">agy\'s panel stayed open, so your message wasn\'t sent.</string>
     <string name="session_input_hint">Send text and Enter</string>
     <string name="session_send">Send</string>
     <string name="terminal_waiting">Waiting for the screen…</string>
@@ -175,6 +177,13 @@
     <string name="chat_jump_latest">Jump to latest</string>
     <string name="chat_reply_hint">Reply to agy</string>
     <string name="chat_reply_hint_card">Answer the prompt above</string>
+    <string name="chat_panel_send_hint">Send closes the panel first</string>
+    <string name="slash_row_description">/%1$s: %2$s</string>
+    <string name="panel_untitled">agy panel</string>
+    <string name="panel_close">Close</string>
+    <string name="panel_lines">Lines %1$d–%2$d of %3$d</string>
+    <string name="panel_page_up">Page up</string>
+    <string name="panel_page_down">Page down</string>
     <string name="chat_keys_show">Show keys</string>
     <string name="chat_keys_hide">Hide keys</string>
     <string name="chat_stop_description">Stop agy (sends Esc)</string>

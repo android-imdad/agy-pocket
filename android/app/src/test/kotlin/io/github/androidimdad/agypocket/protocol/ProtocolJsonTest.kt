@@ -109,7 +109,9 @@ class ProtocolJsonTest {
 
     @Test
     fun everyKeyNameMatchesTheSpec() {
-        val expected = listOf("enter", "esc", "up", "down", "left", "right", "tab", "shift-tab", "backspace", "ctrl-c")
+        val expected = listOf(
+            "enter", "esc", "up", "down", "left", "right", "tab", "shift-tab", "backspace", "ctrl-c", "page-up", "page-down",
+        )
         val actual = Key.entries.map { key ->
             val encoded = ProtocolJson.encode(InputMessage("s", Input.KeyPress(key)))
             Regex(""""key":"([^"]+)"""").find(encoded)!!.groupValues[1]
@@ -151,7 +153,12 @@ class ProtocolJsonTest {
               "addrs": ["192.168.1.20:47347", "100.101.102.103:47347"],
               "epoch": "e_Lw0q8Rk2",
               "last_seq": 57,
-              "features": ["chat"],
+              "features": ["chat", "panel", "commands"],
+              "commands": [
+                {"name": "add-dir", "description": "Add a directory to the workspace"},
+                {"name": "clear", "aliases": ["new"], "description": "Clear conversation and start a new one"},
+                {"name": "usage", "aliases": ["quota"], "description": "View model quota usage"}
+              ],
               "sessions": [
                 {
                   "id": "4f1c2b9a7e6d5c4b3a291807f6e5d4c3",
@@ -173,7 +180,15 @@ class ProtocolJsonTest {
         assertEquals(listOf("192.168.1.20:47347", "100.101.102.103:47347"), message.addrs)
         assertEquals("e_Lw0q8Rk2", message.epoch)
         assertEquals(57L, message.lastSeq)
-        assertEquals(listOf(FEATURE_CHAT), message.features)
+        assertEquals(listOf(FEATURE_CHAT, FEATURE_PANEL, FEATURE_COMMANDS), message.features)
+        assertEquals(
+            listOf(
+                SlashCommand("add-dir", description = "Add a directory to the workspace"),
+                SlashCommand("clear", listOf("new"), "Clear conversation and start a new one"),
+                SlashCommand("usage", listOf("quota"), "View model quota usage"),
+            ),
+            message.commands,
+        )
         val session = message.sessions.single()
         assertEquals("shop", session.project)
         assertEquals(1795955930322L, session.startedAt)
@@ -214,6 +229,8 @@ class ProtocolJsonTest {
         assertEquals(emptyList<String>(), message.addrs)
         // Nor features: a daemon from before M4 has no chat view.
         assertEquals(emptyList<String>(), message.features)
+        // Nor commands, so the reply box offers none.
+        assertEquals(emptyList<SlashCommand>(), message.commands)
     }
 
     @Test
@@ -228,6 +245,38 @@ class ProtocolJsonTest {
         assertClientRoundTrip("""{"type":"unpair"}""", Unpair)
         assertEquals(Unpaired, decodeAs<Unpaired>("""{"type":"unpaired"}"""))
         assertServerRoundTrip("""{"type":"unpaired"}""", Unpaired)
+    }
+
+    @Test
+    fun aPanelOpensAndCloses() {
+        val open = """{"type":"panel","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","panel":{"title":"Models & Quota","rows":["  Account: someone@example.com","","  Weekly Limit Remaining","    [██████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 20.00%","    Refreshes in 2d 4h"],"hint":"↑/↓ Scroll · pgup/pgdown Page · ctrl+end Bottom · ctrl+home Top · esc Close","scroll":{"first":1,"last":27,"total":30}}}"""
+        val message = decodeAs<PanelMessage>(open)
+        assertEquals("4f1c2b9a7e6d5c4b3a291807f6e5d4c3", message.sessionId)
+        val panel = message.panel!!
+        assertEquals("Models & Quota", panel.title)
+        assertEquals(5, panel.rows.size)
+        assertTrue(panel.rows[3].endsWith("] 20.00%"))
+        assertEquals(PanelScroll(1, 27, 30), panel.scroll)
+        assertTrue(panel.hint.endsWith("esc Close"))
+        assertServerRoundTrip(open, message)
+
+        val closed = """{"type":"panel","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3","panel":null}"""
+        val gone = decodeAs<PanelMessage>(closed)
+        assertNull(gone.panel)
+        assertServerRoundTrip(closed, gone)
+        // A panel that does not scroll leaves `scroll` out; unknown fields are skipped.
+        val picker = decodeAs<PanelMessage>("""{"type":"panel","session_id":"s","panel":{"title":"Switch Model","rows":["> Model One"],"hint":"Keyboard: esc Go Back","colour":"x"}}""")
+        assertNull(picker.panel!!.scroll)
+        assertFalse("scroll" in ProtocolJson.encodeServer(picker))
+    }
+
+    @Test
+    fun panelOpenNamesTheSession() {
+        val doc = """{"type":"error","code":"panel_open","message":"an agy panel stayed open, so nothing was typed","session_id":"4f1c2b9a7e6d5c4b3a291807f6e5d4c3"}"""
+        val message = decodeAs<ErrorMessage>(doc)
+        assertEquals(ErrorCodes.PANEL_OPEN, message.code)
+        assertEquals("4f1c2b9a7e6d5c4b3a291807f6e5d4c3", message.sessionId)
+        assertServerRoundTrip(doc, message)
     }
 
     @Test

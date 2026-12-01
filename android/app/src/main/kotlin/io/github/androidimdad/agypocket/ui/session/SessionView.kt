@@ -62,6 +62,9 @@ object SessionView {
         /** A card waits for an answer: amber. */
         NEEDS_INPUT,
 
+        /** A panel holds agy's keyboard (`/usage`, `/model`): tertiary. */
+        PANEL,
+
         /** The turn ended and agy waits for the next prompt: green. */
         READY,
 
@@ -69,11 +72,18 @@ object SessionView {
         QUIET,
     }
 
-    /** The status dot's [Tone] for a session in [state]; null when it ended or is not running. */
-    fun tone(state: SessionState?): Tone = when (state) {
-        SessionState.STARTING, SessionState.WORKING -> Tone.WORKING
-        SessionState.CARD -> Tone.NEEDS_INPUT
-        SessionState.IDLE, SessionState.INTERRUPTED -> Tone.READY
-        SessionState.EXIT_PENDING, SessionState.UNKNOWN, null -> Tone.QUIET
+    /**
+     * The status dot's [Tone] for a session in [state] (null when it ended or is not running),
+     * with a panel open ([panelOpen]) or not. A card waiting for an answer comes first.
+     */
+    fun tone(state: SessionState?, panelOpen: Boolean = false): Tone = when {
+        state == SessionState.CARD -> Tone.NEEDS_INPUT
+        panelOpen && state != null -> Tone.PANEL
+        else -> when (state) {
+            SessionState.STARTING, SessionState.WORKING -> Tone.WORKING
+            SessionState.CARD -> Tone.NEEDS_INPUT
+            SessionState.IDLE, SessionState.INTERRUPTED -> Tone.READY
+            SessionState.EXIT_PENDING, SessionState.UNKNOWN, null -> Tone.QUIET
+        }
     }
 }

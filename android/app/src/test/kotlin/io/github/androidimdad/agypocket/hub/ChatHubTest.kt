@@ -13,6 +13,7 @@ import io.github.androidimdad.agypocket.net.TlsWebSocketServer
 import io.github.androidimdad.agypocket.protocol.Card
 import io.github.androidimdad.agypocket.protocol.ChatMessage
 import io.github.androidimdad.agypocket.protocol.Session
+import io.github.androidimdad.agypocket.protocol.SlashCommand
 import io.github.androidimdad.agypocket.net.eventually
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -36,7 +37,10 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
-/** The real MacHub's chat view against a fake daemon: subscribe, snapshots, and when a chat goes. */
+/**
+ * The real MacHub's chat view against a fake daemon: subscribe, snapshots, and when a chat
+ * goes; and the panels and slash commands that come with it.
+ */
 class ChatHubTest {
     @get:Rule
     val tmp = TemporaryFolder()
@@ -75,9 +79,15 @@ class ChatHubTest {
     private fun session(id: String) =
         """{"id":"$id","cwd":"/Volumes/work/$id","project":"$id","started_at":1,"state":"idle","card":null}"""
 
-    private fun welcome(features: String?, epoch: String = "e", sessions: List<String> = listOf("shop", "blog")) =
+    private fun welcome(
+        features: String?,
+        epoch: String = "e",
+        sessions: List<String> = listOf("shop", "blog"),
+        commands: String? = null,
+    ) =
         """{"type":"welcome","v":1,"mac_id":"m","mac_name":"Studio Mac","epoch":"$epoch","last_seq":0,""" +
             (features?.let { """"features":$it,""" } ?: "") +
+            (commands?.let { """"commands":$it,""" } ?: "") +
             """"sessions":[${sessions.joinToString(",") { session(it) }}]}"""
 
     private fun snapshot(sessionId: String, reply: String = "Hel") =
@@ -265,6 +275,76 @@ class ChatHubTest {
         hub.forget("m")
         assertEquals(ChatSupport.UNKNOWN, withTimeout(5_000) { hub.chatSupport("m").first { it == ChatSupport.UNKNOWN } })
         assertTrue(hub.chat("m", "shop").value == Chat())
+        hub.stop()
+    }
+
+    private fun panel(sessionId: String, first: Int = 1) =
+        """{"type":"panel","session_id":"$sessionId","panel":{"title":"Models & Quota","rows":["  Account: someone@example.com"],"hint":"↑/↓ Scroll · esc Close","scroll":{"first":$first,"last":12,"total":20}}}"""
+
+    @Test
+    fun panelsAndSlashCommandsComeFromTheMac() = runBlocking {
+        val mac = TlsWebSocketServer().start().also { servers += it }
+        val socket = AtomicReference<WebSocket>()
+        mac.enqueueWebSocket { ws, text ->
+            val msg = obj(text)
+            when (msg["type"]?.jsonPrimitive?.content) {
+                "hello" -> {
+                    socket.set(ws)
+                    ws.send(
+                        welcome(
+                            """["chat","panel","commands"]""",
+                            commands = """[{"name":"usage","aliases":["quota"],"description":"View model quota usage"}]""",
+                        ),
+                    )
+                }
+                // A subscribe gets the open panel (or null) after the screen.
+                "subscribe" -> ws.send(panel(msg["session_id"]!!.jsonPrimitive.content))
+            }
+        }
+        val hub = hub(mac)
+        hub.start()
+        withTimeout(10_000) { hub.status("m").first { it is LinkStatus.Connected } }
+        assertEquals(
+            listOf(SlashCommand("usage", listOf("quota"), "View model quota usage")),
+            withTimeout(5_000) { hub.commands("m").first { it.isNotEmpty() } },
+        )
+
+        hub.subscribe("m", "shop")
+        val open = withTimeout(5_000) { hub.panel("m", "shop").first { it != null } }!!
+        assertEquals("Models & Quota", open.title)
+        assertEquals(1, open.scroll!!.first)
+        // Scrolled, then closed.
+        socket.get().send(panel("shop", first = 9))
+        withTimeout(5_000) { hub.panel("m", "shop").first { it?.scroll?.first == 9 } }
+        socket.get().send("""{"type":"panel","session_id":"shop","panel":null}""")
+        withTimeout(5_000) { hub.panel("m", "shop").first { it == null } }
+        // Open again; the session ends: the panel goes with it.
+        socket.get().send(panel("shop"))
+        withTimeout(5_000) { hub.panel("m", "shop").first { it != null } }
+        socket.get().send("""{"type":"session_ended","seq":1,"session_id":"shop","exit_code":0}""")
+        withTimeout(5_000) { hub.panel("m", "shop").first { it == null } }
+        // Another session never had one.
+        assertEquals(null, hub.panel("m", "blog").value)
+
+        // Forgetting the Mac forgets its commands.
+        hub.forget("m")
+        assertEquals(emptyList<SlashCommand>(), withTimeout(5_000) { hub.commands("m").first { it.isEmpty() } })
+        hub.stop()
+    }
+
+    @Test
+    fun aMacWithoutPanelsOrCommandsGivesNone() = runBlocking {
+        val mac = TlsWebSocketServer().start().also { servers += it }
+        mac.enqueueWebSocket { ws, text ->
+            if (obj(text)["type"]?.jsonPrimitive?.content == "hello") ws.send(welcome("""["chat"]"""))
+        }
+        val hub = hub(mac)
+        hub.start()
+        withTimeout(10_000) { hub.status("m").first { it is LinkStatus.Connected } }
+        hub.subscribe("m", "shop")
+        delay(300)
+        assertEquals(emptyList<SlashCommand>(), hub.commands("m").first())
+        assertEquals(null, hub.panel("m", "shop").value)
         hub.stop()
     }
 }

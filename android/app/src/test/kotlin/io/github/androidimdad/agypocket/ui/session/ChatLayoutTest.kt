@@ -100,4 +100,12 @@ class ChatLayoutTest {
         assertEquals(ToolType.OTHER, ChatLayout.toolType("WebSearch"))
         assertEquals(ToolType.OTHER, ChatLayout.toolType(""))
     }
+
+    @Test
+    fun aPanelSitsLikeTheCardAndDoesNotNameAgy() {
+        assertEquals(12, ChatLayout.gapBefore(Kind.AGENT, Kind.PANEL))
+        assertEquals(16, ChatLayout.gapBefore(Kind.USER, Kind.PANEL))
+        val placements = ChatLayout.place(listOf(Kind.USER, Kind.PANEL, Kind.AGENT))
+        assertEquals(listOf(false, false, true), placements.map { it.showsAgy })
+    }
 }

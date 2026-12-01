@@ -44,6 +44,9 @@ object ChatLayout {
         /** The open prompt card. */
         CARD,
 
+        /** A panel that holds agy's keyboard (`/usage`, `/model`). */
+        PANEL,
+
         /** "agy is working" at the end of the list. */
         WORKING,
     }
@@ -71,7 +74,7 @@ object ChatLayout {
     /**
      * The placement of every row of [kinds], in order. agy's name shows once per turn, on
      * its first reply or tool row after the user's prompt (or after the start of the list or
-     * a cleared conversation); notices, the card and the working line do not count.
+     * a cleared conversation); notices, the card, a panel and the working line do not count.
      */
     fun place(kinds: List<Kind>): List<Placement> {
         var agyInTurn = false

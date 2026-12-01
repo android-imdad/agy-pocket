@@ -74,6 +74,8 @@ import io.github.androidimdad.agypocket.net.LinkStatus
 import io.github.androidimdad.agypocket.protocol.Card
 import io.github.androidimdad.agypocket.protocol.ErrorCodes
 import io.github.androidimdad.agypocket.protocol.Input
+import io.github.androidimdad.agypocket.protocol.Key
+import io.github.androidimdad.agypocket.protocol.Panel
 import io.github.androidimdad.agypocket.protocol.SessionState
 import io.github.androidimdad.agypocket.ui.linkStatusText
 import io.github.androidimdad.agypocket.ui.sessionStateText
@@ -90,6 +92,9 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
     val ended by remember(macId, sessionId) { hub.ended(macId, sessionId) }.collectAsStateWithLifecycle(initialValue = false)
     val screen by remember(macId, sessionId) { hub.screen(macId, sessionId) }.collectAsStateWithLifecycle()
     val chat by remember(macId, sessionId) { hub.chat(macId, sessionId) }.collectAsStateWithLifecycle()
+    // A Mac without panels sends none, and one without the list sends no commands.
+    val panel by remember(macId, sessionId) { hub.panel(macId, sessionId) }.collectAsStateWithLifecycle()
+    val commands by remember(macId) { hub.commands(macId) }.collectAsStateWithLifecycle(initialValue = emptyList())
     val chatSupport by remember(macId) { hub.chatSupport(macId) }
         .collectAsStateWithLifecycle(initialValue = remember(macId) { hub.chatSupportNow(macId) })
     var chosenView by rememberSaveable { mutableStateOf(SessionView.Mode.CHAT) }
@@ -118,6 +123,8 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
                         ErrorCodes.UNKNOWN_SESSION -> context.getString(R.string.session_error_unknown)
                         // A write-in prompt opened on the Mac before this screen showed it.
                         ErrorCodes.CARD_REQUIRED -> context.getString(R.string.session_error_card_required)
+                        // An agy panel did not close for the message, which was not typed.
+                        ErrorCodes.PANEL_OPEN -> context.getString(R.string.session_error_panel_open)
                         else -> context.getString(R.string.session_error_other, notice.message ?: notice.code)
                     }
                     snackbar.showSnackbar(text)
@@ -135,6 +142,18 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
                 snackbar.showSnackbar(context.getString(R.string.session_not_connected))
             }
         }
+    }
+
+    // A panel that holds agy's keyboard, in the chat. Close and the page keys go straight to it.
+    val panelCard: @Composable (Panel, Modifier) -> Unit = { shown, modifier ->
+        PanelCard(
+            panel = shown,
+            enabled = connected,
+            onClose = { send(Input.KeyPress(Key.ESC)) },
+            onPageUp = { send(Input.KeyPress(Key.PAGE_UP)) },
+            onPageDown = { send(Input.KeyPress(Key.PAGE_DOWN)) },
+            modifier = modifier,
+        )
     }
 
     // The open card, in either view. Answers name their card, so a late one cannot land on the next card.
@@ -162,13 +181,15 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
                             overflow = TextOverflow.Ellipsis,
                         )
                         val current = session
+                        val tone = SessionView.tone(current?.state, panelOpen = panel != null)
                         val stateText = when {
+                            current != null && tone == SessionView.Tone.PANEL -> stringResource(R.string.state_panel)
                             current != null -> sessionStateText(current.state)
                             ended -> stringResource(R.string.state_ended)
                             connected -> stringResource(R.string.state_not_running)
                             else -> null
                         }
-                        if (stateText != null) StatusLine(SessionView.tone(current?.state), stateText)
+                        if (stateText != null) StatusLine(tone, stateText)
                     }
                 },
                 navigationIcon = {
@@ -226,7 +247,7 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
                     if (inputControls) {
                         KeyChips(enabled = canType, onKey = { send(Input.KeyPress(it)) }, modifier = Modifier.padding(top = 4.dp))
                         if (PromptLayout.showsTextRow(card)) {
-                            TerminalTextRow(enabled = canType, onSend = { send(Input.Text(it, submit = true)) })
+                            TerminalTextRow(enabled = canType, onSend = { send(Input.Text(it, submit = true)) }, commands = commands)
                         } else {
                             Spacer(Modifier.height(8.dp))
                         }
@@ -247,6 +268,8 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
                         placeholderDetail = session?.let { sessionStateText(it.state) },
                         cardContent = promptCard,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
+                        panel = panel.takeIf { session != null },
+                        panelContent = panelCard,
                     )
                     if (inputControls) {
                         ChatComposer(
@@ -255,6 +278,8 @@ fun SessionScreen(macId: String, sessionId: String, onBack: () -> Unit) {
                             state = session?.state,
                             onSend = { send(Input.Text(it, submit = true)) },
                             onKey = { send(Input.KeyPress(it)) },
+                            commands = commands,
+                            panelOpen = panel != null && session != null,
                         )
                     }
                 }
@@ -270,6 +295,7 @@ private fun StatusLine(tone: SessionView.Tone, text: String) {
     val color = when (tone) {
         SessionView.Tone.WORKING -> scheme.primary
         SessionView.Tone.NEEDS_INPUT -> statusColors().waiting
+        SessionView.Tone.PANEL -> scheme.tertiary
         SessionView.Tone.READY -> statusColors().done
         SessionView.Tone.QUIET -> scheme.outline
     }

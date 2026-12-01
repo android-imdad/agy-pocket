@@ -28,6 +28,7 @@ object ProtocolJson {
     val serverTypes: Set<String> = setOf(
         "paired", "welcome", "unpaired", "error", "session_started", "state", "card",
         "card_resolved", "finished", "session_ended", "screen", "chat_snapshot", "chat_append", "chat_update",
+        "panel",
     )
 
     fun encode(message: ClientMessage): String {

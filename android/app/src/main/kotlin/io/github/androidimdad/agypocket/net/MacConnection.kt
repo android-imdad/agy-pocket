@@ -10,6 +10,7 @@ import io.github.androidimdad.agypocket.protocol.Hello
 import io.github.androidimdad.agypocket.protocol.HostPort
 import io.github.androidimdad.agypocket.protocol.PROTOCOL_VERSION
 import io.github.androidimdad.agypocket.protocol.Paired
+import io.github.androidimdad.agypocket.protocol.PanelMessage
 import io.github.androidimdad.agypocket.protocol.ProtocolException
 import io.github.androidimdad.agypocket.protocol.ProtocolJson
 import io.github.androidimdad.agypocket.protocol.Screen
@@ -141,6 +142,9 @@ class MacConnection(
 
         /** A chat-view message (`chat_snapshot`, `chat_append`, `chat_update`). Not queued, no `seq`. */
         fun onChat(macId: String, event: ChatEvent)
+
+        /** A session's panel opened, changed or closed. Not queued, no `seq`. */
+        fun onPanel(macId: String, message: PanelMessage) = Unit
 
         fun onServerError(macId: String, error: ErrorMessage)
     }
@@ -472,6 +476,7 @@ class MacConnection(
                             }
                             is Screen -> host.onScreen(macId, message)
                             is ChatEvent -> host.onChat(macId, message)
+                            is PanelMessage -> host.onPanel(macId, message)
                             else -> if (message is Event) {
                                 if (cursor.accept(message.seq)) {
                                     host.onEvent(macId, message, replayed = !caughtUp)

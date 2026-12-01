@@ -74,4 +74,18 @@ class SessionViewTest {
         // Ended, or not running on the Mac.
         assertEquals(Tone.QUIET, SessionView.tone(null))
     }
+
+    @Test
+    fun aPanelHasItsOwnToneButACardComesFirst() {
+        // The Mac says "unknown" while a panel holds agy's keyboard.
+        assertEquals(Tone.PANEL, SessionView.tone(SessionState.UNKNOWN, panelOpen = true))
+        for (state in SessionState.entries.filter { it != SessionState.CARD }) {
+            assertEquals("$state", Tone.PANEL, SessionView.tone(state, panelOpen = true))
+        }
+        assertEquals(Tone.NEEDS_INPUT, SessionView.tone(SessionState.CARD, panelOpen = true))
+        // A panel left over from a session that is gone does not count.
+        assertEquals(Tone.QUIET, SessionView.tone(null, panelOpen = true))
+        // Without a panel, as before.
+        assertEquals(Tone.QUIET, SessionView.tone(SessionState.UNKNOWN, panelOpen = false))
+    }
 }

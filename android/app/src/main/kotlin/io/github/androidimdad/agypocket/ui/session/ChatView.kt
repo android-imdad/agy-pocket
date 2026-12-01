@@ -126,6 +126,7 @@ import io.github.androidimdad.agypocket.chat.MdText
 import io.github.androidimdad.agypocket.chat.ParseCache
 import io.github.androidimdad.agypocket.protocol.Card
 import io.github.androidimdad.agypocket.protocol.ChatMessage
+import io.github.androidimdad.agypocket.protocol.Panel
 import io.github.androidimdad.agypocket.protocol.ToolStatus
 import io.github.androidimdad.agypocket.ui.theme.isDark
 import io.github.androidimdad.agypocket.ui.theme.statusColors
@@ -146,11 +147,12 @@ internal const val MOTION_MS = 180
 private const val COPIED_MS = 1500L
 
 /**
- * A session's chat: the messages oldest first, the open [card] (drawn by [cardContent]) as
- * the newest item, and "agy is working" at the end while agy [working] on a turn. While the
- * user is at, or near, the bottom it follows new messages, streaming replies and the card
- * opening or closing; once they scroll up it stays put and offers "Jump to latest". It opens
- * at the bottom.
+ * A session's chat: the messages oldest first, a [panel] that holds agy's keyboard (drawn
+ * by [panelContent]) and the open [card] (drawn by [cardContent]) as the newest items, and
+ * "agy is working" at the end while agy [working] on a turn. While the user is at, or near,
+ * the bottom it follows new messages, streaming replies and the card or panel opening or
+ * closing; once they scroll up it stays put and offers "Jump to latest". It opens at the
+ * bottom.
  */
 @Composable
 fun ChatList(
@@ -161,6 +163,8 @@ fun ChatList(
     placeholderDetail: String?,
     cardContent: @Composable (Card, Modifier) -> Unit,
     modifier: Modifier = Modifier,
+    panel: Panel? = null,
+    panelContent: @Composable (Panel, Modifier) -> Unit = { _, _ -> },
 ) {
     val styles = rememberChatStyles()
     // Parsed replies per (id, text): a streaming update re-parses only the message it changed.
@@ -175,13 +179,14 @@ fun ChatList(
         expandedTools.value = if (id in expandedTools.value) expandedTools.value - id else expandedTools.value + id
     }
 
-    // The list's rows: the "earlier messages are gone" line, the messages, the card, and
-    // "agy is working" while agy works on a turn and no card waits for the user.
-    val showsWorking = working && card == null && chat.messages.isNotEmpty()
-    val kinds = remember(chat.messages, chat.trimmed, card != null, showsWorking) {
+    // The list's rows: the "earlier messages are gone" line, the messages, a panel, the card,
+    // and "agy is working" while agy works on a turn and nothing waits for the user.
+    val showsWorking = working && card == null && panel == null && chat.messages.isNotEmpty()
+    val kinds = remember(chat.messages, chat.trimmed, panel != null, card != null, showsWorking) {
         buildList {
             if (chat.trimmed) add(ChatLayout.Kind.NOTICE)
             chat.messages.mapTo(this, ChatLayout::kindOf)
+            if (panel != null) add(ChatLayout.Kind.PANEL)
             if (card != null) add(ChatLayout.Kind.CARD)
             if (showsWorking) add(ChatLayout.Kind.WORKING)
         }
@@ -248,9 +253,15 @@ fun ChatList(
                         )
                     }
                 }
+                if (panel != null) {
+                    item(key = "panel", contentType = "panel") {
+                        ChatRow(placement(first + chat.messages.size)) { panelContent(panel, Modifier.heightIn(max = cardMax)) }
+                    }
+                }
                 if (card != null) {
+                    val at = first + chat.messages.size + (if (panel != null) 1 else 0)
                     item(key = "card", contentType = "card") {
-                        ChatRow(placement(first + chat.messages.size)) { cardContent(card, Modifier.heightIn(max = cardMax)) }
+                        ChatRow(placement(at)) { cardContent(card, Modifier.heightIn(max = cardMax)) }
                     }
                 }
                 if (showsWorking) {
@@ -269,7 +280,7 @@ fun ChatList(
                 .height(16.dp)
                 .background(Brush.verticalGradient(listOf(surface.copy(alpha = 0f), surface))),
         )
-        if (chat.messages.isEmpty() && card == null) {
+        if (chat.messages.isEmpty() && card == null && panel == null) {
             EmptyChat(placeholder, placeholderDetail, Modifier.align(Alignment.Center))
         }
         AnimatedVisibility(
